@@ -15,16 +15,17 @@ export const DEFAULT_STEER_CONFIG = {
 };
 
 export const GATE_META = {
-  "currentGate": "G5",
+  "currentGate": "G6",
   "gateStatus": "in_progress",
   "completedGates": [
     "G0",
     "G1",
     "G2",
     "G3",
-    "G4"
+    "G4",
+    "G5"
   ],
-  "gateName": "Elemental Factions, Energy Grid & Stationary Combat Structures"
+  "gateName": "High Priest Capture, Altar Sacrifice & Tech Progression"
 };
 
 export const steerConfig = {

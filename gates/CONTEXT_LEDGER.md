@@ -67,3 +67,10 @@
 - **Summary**: Implemented ResourceGatheringSystem, High Priest & automated Golem harvesting state machine, and Storm Crystal economy.
 - **Active Steer Snapshot**: `{"gridTopology": "hex-isometric", "rendererMode": "layered-canvas-webgl-ready", "defaultFaction": "sun", "tileWidth": 64, "tileHeight": 32, "bridgeStabilizeSeconds": 4.0, "unconnectedBridgeDecaySeconds": 16.0, "startingStormCrystals": 750, "cameraZoomDefault": 1.0, "audioEnabled": true}`
 - **Now Entering**: `G5` — Elemental Factions, Energy Grid & Stationary Combat Structures
+
+### [Gate G5 -> G6] Handoff Snapshot (2026-11-15)
+- **Completed Gate**: `G5` — Elemental Factions, Energy Grid & Stationary Combat Structures
+- **Verification**: All required files & JSC suites (`tests/g0_ecs_and_grid.test.js, tests/g5_factions_and_combat.test.js`) passed.
+- **Summary**: Implemented EnergyManagementSystem (universal Sun power + 4 Furies), bridge-mountable structure construction, and CombatSystem with High Priest stunning.
+- **Active Steer Snapshot**: `{"gridTopology": "hex-isometric", "rendererMode": "layered-canvas-webgl-ready", "defaultFaction": "sun", "tileWidth": 64, "tileHeight": 32, "bridgeStabilizeSeconds": 4.0, "unconnectedBridgeDecaySeconds": 16.0, "startingStormCrystals": 750, "cameraZoomDefault": 1.0, "audioEnabled": true}`
+- **Now Entering**: `G6` — High Priest Capture, Altar Sacrifice & Tech Progression
