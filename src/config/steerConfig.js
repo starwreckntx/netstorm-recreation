@@ -21,7 +21,7 @@ export const DEFAULT_STEER_CONFIG = {
 
 export const GATE_META = {
   "currentGate": "G9",
-  "gateStatus": "completed",
+  "gateStatus": "awaiting_gate_approval",
   "completedGates": [
     "G0",
     "G1",

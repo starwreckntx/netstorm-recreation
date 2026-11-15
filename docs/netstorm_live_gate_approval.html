@@ -3,28 +3,31 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NetStorm: Islands at War — Live Gate G8 Approval &amp; Steer Render</title>
+  <title>NetStorm: Islands at War — Live Gate G9 Approval &amp; Steer Render</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
 </head>
 <body class="bg-transparent text-[var(--foreground)] antialiased p-2 select-none">
   <div class="bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] rounded-xl p-3 shadow-sm">
-    <!-- Top Header: Gate Approval Status + Campaign Scenario + Steer Controls -->
+    <!-- Top Header: Gate Approval Status + Checkpoints + Campaign Scenario + Steer Controls -->
     <div class="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-[var(--border)]">
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="flex flex-wrap items-center gap-1.5">
         <span id="gate-status-pill" class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-amber-500/20 text-amber-400 border border-amber-500/40">
-          ⏸ AWAITING GATE G8 APPROVAL
+          ⏸ AWAITING GATE G9 APPROVAL
         </span>
-        <button id="btn-approve-gate" class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 hover:bg-emerald-500/30 cursor-pointer" title="Mark Gate G8 Approved">
+        <button id="btn-approve-gate" class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 hover:bg-emerald-500/30 cursor-pointer" title="Mark Gate G9 Approved">
           ✓ Approve Gate
         </button>
         <button id="btn-steer-rebuild" class="px-2 py-0.5 rounded text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/50 hover:bg-sky-500/30 cursor-pointer" title="Apply Steer &amp; Rebuild Active Scenario">
           ↻ Steer &amp; Rebuild
         </button>
-        <h2 class="text-[var(--foreground)] font-semibold text-sm">
-          NetStorm: Nimbus Engine
-        </h2>
-        <span class="text-xs text-[var(--muted-foreground)]" id="gate-focus-desc">
-          All 9 Gates (G0–G8) + WebGL2 Shaders Live
+        <button id="btn-save-checkpoint" class="px-2 py-0.5 rounded text-xs font-semibold bg-purple-500/20 text-purple-300 border border-purple-500/50 hover:bg-purple-500/30 cursor-pointer" title="Save Deterministic World Snapshot Checkpoint">
+          💾 Save Checkpoint
+        </button>
+        <button id="btn-restore-checkpoint" class="px-2 py-0.5 rounded text-xs font-semibold bg-pink-500/20 text-pink-300 border border-pink-500/50 hover:bg-pink-500/30 cursor-pointer" title="Restore Saved World Snapshot Checkpoint">
+          ⏪ Restore Checkpoint
+        </button>
+        <span class="text-xs text-[var(--muted-foreground)] hidden sm:inline" id="gate-focus-desc">
+          All 10 Gates (G0–G9) Live
         </span>
       </div>
 
@@ -35,8 +38,15 @@
           <option value="mission_3_four_furies">⚡ M3: Duel of 4 Furies (6 Isles)</option>
         </select>
 
+        <select id="steer-ai-difficulty" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded px-2 py-1 text-xs" title="Steer AI Siege Planner Difficulty">
+          <option value="relaxed">🤖 AI: Relaxed</option>
+          <option value="standard" selected>🤖 AI: Standard</option>
+          <option value="aggressive">🤖 AI: Aggressive</option>
+        </select>
+
         <select id="gate-Preset-select" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded px-2 py-1 text-xs" title="Inspect Gate">
-          <option value="ALL">G0–G8: Full Build</option>
+          <option value="ALL">G0–G9: Full Build</option>
+          <option value="G9">G9: AI Siege, Tutorial &amp; Snapshots</option>
           <option value="G8">G8: WebGL2 &amp; Campaigns</option>
           <option value="G7">G7: Audio, Atlas &amp; Lockstep</option>
           <option value="G6">G6: Priest Capture &amp; Sacrifice</option>
@@ -65,6 +75,22 @@
           <span>WebGL2</span>
         </label>
       </div>
+    </div>
+
+    <!-- Interactive Tutorial Onboarding Step Bar (Blueprint §2.3) -->
+    <div id="tutorial-step-bar" class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 mb-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs">
+      <div class="flex flex-wrap items-center gap-2 min-w-0">
+        <span id="tutorial-progress-badge" class="px-1.5 py-0.5 rounded font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+          🎓 STEP 1/5
+        </span>
+        <strong id="tutorial-step-title" class="text-[var(--foreground)]">
+          Step 1: Select &amp; Rotate a Tetris Bridge Piece
+        </strong>
+        <span id="tutorial-step-instruction" class="text-[var(--muted-foreground)] truncate">
+          Select the Bridge tool [1] and press [R] (or click Rotate) to orient your polyomino bridge segment.
+        </span>
+      </div>
+      <div id="tutorial-step-pills" class="flex flex-wrap items-center gap-1"></div>
     </div>
 
     <!-- Tactical Tool Strip + Live Economy Metrics -->
@@ -98,8 +124,8 @@
       </div>
     </div>
 
-    <!-- Main Interactive Isometric + WebGL2 Canvas Viewport (Fixed 264px height so total card stays < 460px) -->
-    <div id="viewport" style="position: relative; width: 100%; height: 264px; border-radius: 8px; overflow: hidden; border: 1px solid rgba(148,163,184,0.28); background: #080d1a;">
+    <!-- Main Interactive Isometric + WebGL2 Canvas Viewport -->
+    <div id="viewport" style="position: relative; width: 100%; height: 244px; border-radius: 8px; overflow: hidden; border: 1px solid rgba(148,163,184,0.28); background: #080d1a;">
       <canvas id="sky-canvas" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1;"></canvas>
       <canvas id="world-canvas" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 2; cursor: crosshair;"></canvas>
       <canvas id="fx-webgl-canvas" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none;"></canvas>
@@ -132,6 +158,9 @@
         <button id="btn-demo-bridge" style="background: rgba(14,116,144,0.88); color: #fff; border: 1px solid rgba(56,189,248,0.5); border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: 600; cursor: pointer;">
           🌉 Auto-Span Bridge Demo
         </button>
+        <button id="btn-demo-ai-step" style="background: rgba(180,83,9,0.88); color: #fff; border: 1px solid rgba(251,191,36,0.5); border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: 600; cursor: pointer;">
+          🤖 Step AI Siege Planner
+        </button>
         <button id="btn-demo-stun" style="background: rgba(109,40,217,0.85); color: #fff; border: 1px solid rgba(192,132,252,0.5); border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: 600; cursor: pointer;">
           ⚡ Demo Lightning &amp; Capture
         </button>
@@ -142,10 +171,10 @@
     <div class="flex flex-wrap items-center justify-between gap-2 mt-2 pt-1.5 border-t border-[var(--border)] text-xs text-[var(--muted-foreground)]">
       <div class="truncate">
         <strong class="text-[var(--foreground)]" id="cursor-coords">(0, 0)</strong> —
-        <span id="tile-inspector">Switch Campaign Missions (M1–M3), toggle WebGL2 Storm Shaders, or click island rims to build Tetris bridges.</span>
+        <span id="tile-inspector">Complete the 5 Tutorial Steps, steer AI Difficulty, or Save/Restore Checkpoints at any tick.</span>
       </div>
       <div class="font-mono text-xs text-sky-400 truncate" id="lockstep-log-preview">
-        [Tick 0] Gate G8 Ready for Approval
+        [Tick 0] Gate G9 Ready for Approval
       </div>
     </div>
   </div>
@@ -475,10 +504,12 @@ const DEFAULT_STEER_CONFIG = {
   "audioEnabled": true,
   "webglShadersEnabled": true,
   "stormIntensity": 1.0,
-  "activeScenario": "mission_1_sun_sanctuary"
+  "activeScenario": "mission_1_sun_sanctuary",
+  "aiDifficulty": "standard",
+  "tutorialEnabled": true
 };
 const GATE_META = {
-  "currentGate": "G8",
+  "currentGate": "G9",
   "gateStatus": "awaiting_gate_approval",
   "completedGates": [
     "G0",
@@ -489,9 +520,10 @@ const GATE_META = {
     "G5",
     "G6",
     "G7",
-    "G8"
+    "G8",
+    "G9"
   ],
-  "gateName": "WebGL2 GPU Shader Pipeline, Multi-Island Campaign Scenarios & Gate-Steer Studio"
+  "gateName": "Autonomous AI Bridge & Siege Planner, Interactive Tutorial Onboarding & Deterministic State Save/Replay"
 };
 const steerConfig = {
   ...DEFAULT_STEER_CONFIG
@@ -1059,12 +1091,17 @@ function createStructureComponent(options = {}) {
 // and Storm Crystal Geysers.
 function createSeededRng(seed = 1997) {
   let state = (Number(seed) >>> 0) || 1997;
-  return function nextRandom() {
+  function nextRandom() {
     state = (state + 0x6d2b79f5) >>> 0;
     let t = Math.imul(state ^ (state >>> 15), 1 | state);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  nextRandom.getState = () => state;
+  nextRandom.setState = (nextState) => {
+    state = (Number(nextState) >>> 0) || 1997;
   };
+  return nextRandom;
 }
 const DEFAULT_ARCHIPELAGO_SPEC = [
   {
@@ -1346,7 +1383,7 @@ const CAMPAIGN_SCENARIOS = {
       golems: [{ q: -7, r: 3 }],
       structures: [
         { q: -8, r: 2, type: 'altar', faction: 'sun' },
-        { q: -6, r: 2, type: 'generator', faction: 'sun' },
+        { q: -6, r: 3, type: 'generator', faction: 'sun' },
       ],
     },
     enemyStart: {
@@ -1356,7 +1393,7 @@ const CAMPAIGN_SCENARIOS = {
       golems: [{ q: 7, r: -3 }],
       structures: [
         { q: 8, r: -2, type: 'altar', faction: 'thunder' },
-        { q: 6, r: -2, type: 'generator', faction: 'sun' },
+        { q: 6, r: -3, type: 'generator', faction: 'sun' },
         { q: 5, r: -2, type: 'tower', faction: 'thunder' },
       ],
     },
@@ -1446,7 +1483,7 @@ const CAMPAIGN_SCENARIOS = {
       ],
       structures: [
         { q: -8, r: 2, type: 'altar', faction: 'wind' },
-        { q: -6, r: 2, type: 'generator', faction: 'sun' },
+        { q: -6, r: 3, type: 'generator', faction: 'sun' },
         { q: -5, r: 2, type: 'tower', faction: 'wind' },
       ],
     },
@@ -1457,9 +1494,9 @@ const CAMPAIGN_SCENARIOS = {
       golems: [{ q: 7, r: -3 }],
       structures: [
         { q: 8, r: -2, type: 'altar', faction: 'rain' },
-        { q: 6, r: -2, type: 'generator', faction: 'sun' },
+        { q: 6, r: -3, type: 'generator', faction: 'sun' },
         { q: 5, r: -2, type: 'tower', faction: 'rain' },
-        { q: 6, r: -3, type: 'barricade', faction: 'rain' },
+        { q: 5, r: -1, type: 'barricade', faction: 'rain' },
       ],
     },
   },
@@ -1559,7 +1596,7 @@ const CAMPAIGN_SCENARIOS = {
       ],
       structures: [
         { q: -8, r: 2, type: 'altar', faction: 'sun' },
-        { q: -6, r: 2, type: 'generator', faction: 'sun' },
+        { q: -6, r: 3, type: 'generator', faction: 'sun' },
         { q: -5, r: 2, type: 'tower', faction: 'thunder' },
       ],
     },
@@ -1573,7 +1610,7 @@ const CAMPAIGN_SCENARIOS = {
       ],
       structures: [
         { q: 8, r: -2, type: 'altar', faction: 'thunder' },
-        { q: 6, r: -2, type: 'generator', faction: 'sun' },
+        { q: 6, r: -3, type: 'generator', faction: 'sun' },
         { q: 5, r: -2, type: 'tower', faction: 'thunder' },
         { q: 6, r: -1, type: 'tower', faction: 'rain' },
       ],
@@ -1719,6 +1756,7 @@ class BridgeBuildingSystem {
   }
 
   init(world) {
+    this.world = world;
     world.setResource('bridgeSystem', this);
     if (!world.getResource('islandConnectivity')) {
       world.setResource('islandConnectivity', new Map());
@@ -1745,6 +1783,12 @@ class BridgeBuildingSystem {
   rotateActivePiece(steps = 1) {
     const mod = this.grid.topology === 'hex-isometric' ? 6 : 4;
     this.rotationSteps = (((this.rotationSteps + steps) % mod) + mod) % mod;
+    if (this.world) {
+      this.world.emit('bridge:rotated', {
+        rotationSteps: this.rotationSteps,
+        topology: this.grid.topology,
+      });
+    }
     return this.rotationSteps;
   }
 
@@ -3894,7 +3938,7 @@ class ProgressionSystem {
   }
 
   update(world, dt) {
-    if (!this.aiEnabled) return;
+    if (!this.aiEnabled || world.getResource('aiSiegePlanner')) return;
     this.aiDecisionTimer += dt;
     if (this.aiDecisionTimer < this.aiDecisionInterval) return;
     this.aiDecisionTimer = 0;
@@ -3944,6 +3988,792 @@ class ProgressionSystem {
         });
         break;
       }
+    }
+  }
+}
+
+
+// --- MODULE: src/systems/AISiegePlannerSystem.js ---
+// Autonomous AI Bridge & Siege Planner System — Blueprint §6.4
+// Gives the enemy faction spatial evaluation across both hex-isometric and
+// square-isometric topologies so it actively spans bridges toward Storm Geysers
+// and the player's sanctuary, constructs generators and offensive towers along
+// its advancing network, and dispatches capture transports when the player's
+// High Priest is stunned. Governed by steerConfig.aiDifficulty.
+const AI_DIFFICULTY_PROFILES = {
+  relaxed: {
+    id: 'relaxed',
+    label: 'Relaxed (Novice Sky)',
+    decisionInterval: 7.5,
+    crystalBonusPerCycle: 15,
+    minReserveCrystals: 80,
+    maxTowers: 3,
+    bridgeCostDiscount: 0,
+  },
+  standard: {
+    id: 'standard',
+    label: 'Standard (Nimbus Tactician)',
+    decisionInterval: 4.5,
+    crystalBonusPerCycle: 35,
+    minReserveCrystals: 40,
+    maxTowers: 5,
+    bridgeCostDiscount: 4,
+  },
+  aggressive: {
+    id: 'aggressive',
+    label: 'Aggressive (Tempest Warlord)',
+    decisionInterval: 2.4,
+    crystalBonusPerCycle: 65,
+    minReserveCrystals: 15,
+    maxTowers: 8,
+    bridgeCostDiscount: 8,
+  },
+};
+class AISiegePlannerSystem {
+  constructor(grid, pathfinder, options = {}) {
+    this.name = 'AISiegePlannerSystem';
+    this.grid = grid;
+    this.pathfinder = pathfinder;
+    this.owner = options.owner || 'enemy';
+    this.aiEnabled = options.aiEnabled !== undefined ? Boolean(options.aiEnabled) : true;
+    this.decisionTimer = 0;
+    this.lastActionType = null;
+    this.decisionHistory = [];
+  }
+
+  init(world) {
+    world.setResource('aiSiegePlanner', this);
+  }
+
+  getDifficultyProfile() {
+    const key = steerConfig.aiDifficulty || 'standard';
+    return AI_DIFFICULTY_PROFILES[key] || AI_DIFFICULTY_PROFILES.standard;
+  }
+
+  getEnemyFaction(world) {
+    const economy = world.getResource('economy');
+    if (economy && economy[this.owner] && economy[this.owner].faction) {
+      return economy[this.owner].faction;
+    }
+    for (const pid of world.query(['Priest'])) {
+      const pr = world.getComponent(pid, 'Priest');
+      if (pr && pr.owner === this.owner) return pr.faction || 'thunder';
+    }
+    return 'thunder';
+  }
+
+  /**
+   * Collects the AI's current frontier tiles (rim island tiles + active bridge tiles)
+   * and identifies primary (player sanctuary/priest) and stepping-stone (storm geyser) targets.
+   */
+  findStrategicObjectives(world) {
+    const frontierTiles = [];
+    const aiIslandIds = new Set();
+
+    for (const tid of world.query(['Position', 'IslandTile'])) {
+      const it = world.getComponent(tid, 'IslandTile');
+      const pos = world.getComponent(tid, 'Position');
+      if (it.owner === this.owner) {
+        aiIslandIds.add(it.islandId);
+        if (it.isRim) {
+          frontierTiles.push({ q: pos.q, r: pos.r, kind: 'rim', islandId: it.islandId });
+        }
+      }
+    }
+
+    for (const bid of world.query(['Position', 'BridgeTile'])) {
+      const bt = world.getComponent(bid, 'BridgeTile');
+      const pos = world.getComponent(bid, 'Position');
+      if (bt.owner === this.owner && bt.state !== 'crumbling') {
+        frontierTiles.push({ q: pos.q, r: pos.r, kind: 'bridge', state: bt.state });
+        for (const cid of bt.connectedIslandIds || []) {
+          aiIslandIds.add(cid);
+        }
+      }
+    }
+
+    // Locate Player primary target (Altar -> High Priest -> Player Island center)
+    let primaryTarget = { q: -8, r: 3, label: 'player_sanctuary' };
+    for (const aid of world.query(['Position', 'Altar'])) {
+      const altar = world.getComponent(aid, 'Altar');
+      if (altar.owner !== this.owner) {
+        const pos = world.getComponent(aid, 'Position');
+        primaryTarget = { q: pos.q, r: pos.r, label: 'player_altar' };
+        break;
+      }
+    }
+    for (const pid of world.query(['Position', 'Priest'])) {
+      const pr = world.getComponent(pid, 'Priest');
+      if (pr.owner !== this.owner) {
+        const pos = world.getComponent(pid, 'Position');
+        primaryTarget = { q: pos.q, r: pos.r, label: 'player_priest', priestId: pid, state: pr.state };
+        break;
+      }
+    }
+
+    // Locate neutral/unconnected Storm Geyser islands as stepping stones
+    const tileIndex = world.getResource('tileIndex') || new Map();
+    const geyserTargets = [];
+    for (const gid of world.query(['Position', 'StormGeyser'])) {
+      const geyser = world.getComponent(gid, 'StormGeyser');
+      if (!geyser || geyser.crystals < 50) continue;
+      const gPos = world.getComponent(gid, 'Position');
+      const rec = tileIndex.get(tileKey(gPos.q, gPos.r));
+      const islandId = rec ? rec.islandId : null;
+      if (islandId && !aiIslandIds.has(islandId)) {
+        geyserTargets.push({
+          q: gPos.q,
+          r: gPos.r,
+          islandId,
+          crystals: geyser.crystals,
+          label: `geyser_island_${islandId}`,
+        });
+      }
+    }
+
+    // Pick closest stepping-stone geyser if one lies between AI frontier and player sanctuary
+    let activeTarget = primaryTarget;
+    if (frontierTiles.length > 0 && geyserTargets.length > 0) {
+      let bestGeyser = null;
+      let bestDist = Infinity;
+      for (const gt of geyserTargets) {
+        for (const f of frontierTiles) {
+          const d = this.grid.distance(f.q, f.r, gt.q, gt.r);
+          if (d < bestDist) {
+            bestDist = d;
+            bestGeyser = gt;
+          }
+        }
+      }
+      if (bestGeyser) {
+        activeTarget = bestGeyser;
+      }
+    }
+
+    return {
+      frontierTiles,
+      primaryTarget,
+      geyserTargets,
+      activeTarget,
+      aiIslandIds: Array.from(aiIslandIds),
+    };
+  }
+
+  /**
+   * Evaluates candidate bridge placements in the active grid topology (hex-isometric or square-isometric)
+   * and scores them by distance reduction toward `activeTarget` and `primaryTarget`.
+   */
+  evaluateBridgeCandidates(world) {
+    const bridgeSys = world.getResource('bridgeSystem');
+    if (!bridgeSys) return [];
+
+    const { frontierTiles, activeTarget, primaryTarget, aiIslandIds } = this.findStrategicObjectives(world);
+    if (frontierTiles.length === 0) return [];
+
+    const tileIndex = world.getResource('tileIndex') || new Map();
+    const candidateAnchors = new Map();
+
+    let currentMinDistActive = Infinity;
+    let currentMinDistPrimary = Infinity;
+    for (const f of frontierTiles) {
+      const da = this.grid.distance(f.q, f.r, activeTarget.q, activeTarget.r);
+      if (da < currentMinDistActive) currentMinDistActive = da;
+      const dp = this.grid.distance(f.q, f.r, primaryTarget.q, primaryTarget.r);
+      if (dp < currentMinDistPrimary) currentMinDistPrimary = dp;
+
+      for (const n of this.grid.getNeighbors(f.q, f.r)) {
+        const key = tileKey(n.q, n.r);
+        const existing = tileIndex.get(key);
+        if (!existing || (!existing.islandTileId && !existing.bridgeTileId)) {
+          candidateAnchors.set(key, { q: n.q, r: n.r });
+        }
+      }
+    }
+
+    const mod = this.grid.topology === 'hex-isometric' ? 6 : 4;
+    const candidatePieces = BRIDGE_PIECE_CATALOG.filter((p) =>
+      p.id === 'span_2' || p.id === 'bend_l' || p.id === 'span_3' || p.id === 'pad_single'
+    );
+
+    const scoredCandidates = [];
+
+    for (const anchor of candidateAnchors.values()) {
+      for (const piece of candidatePieces) {
+        const maxRot = piece.offsets.length === 1 ? 1 : mod;
+        for (let rot = 0; rot < maxRot; rot += 1) {
+          const check = bridgeSys.canPlacePiece(world, anchor.q, anchor.r, piece, rot);
+          if (!check.valid) continue;
+
+          let minPieceDistActive = Infinity;
+          let minPieceDistPrimary = Infinity;
+          for (const c of check.coords) {
+            const da = this.grid.distance(c.q, c.r, activeTarget.q, activeTarget.r);
+            if (da < minPieceDistActive) minPieceDistActive = da;
+            const dp = this.grid.distance(c.q, c.r, primaryTarget.q, primaryTarget.r);
+            if (dp < minPieceDistPrimary) minPieceDistPrimary = dp;
+          }
+
+          const gainActive = currentMinDistActive - minPieceDistActive;
+          const gainPrimary = currentMinDistPrimary - minPieceDistPrimary;
+          if (gainActive <= 0 && gainPrimary <= 0) continue;
+
+          let newIslandBonus = 0;
+          for (const tid of check.touchedIslandIds || []) {
+            if (!aiIslandIds.includes(tid)) {
+              newIslandBonus += 25;
+            }
+          }
+
+          const crackedPenalty = check.touchesCrackedBridge ? -2.5 : 0;
+          const lengthBonus = check.coords.length * 1.2;
+          const score = gainActive * 8 + gainPrimary * 5 + newIslandBonus + lengthBonus + crackedPenalty;
+
+          scoredCandidates.push({
+            q: anchor.q,
+            r: anchor.r,
+            piece,
+            rotationSteps: rot,
+            coords: check.coords,
+            score: Math.round(score * 100) / 100,
+            targetLabel: activeTarget.label,
+          });
+        }
+      }
+    }
+
+    scoredCandidates.sort((a, b) => b.score - a.score);
+    return scoredCandidates;
+  }
+
+  /**
+   * Evaluates buildable AI island and bridge tiles to place Sun Generators (to power unpowered
+   * towers or extend the bridge power grid) and Fury Offensive Towers facing the player.
+   */
+  evaluateStructureCandidates(world) {
+    const profile = this.getDifficultyProfile();
+    const faction = this.getEnemyFaction(world);
+    const { primaryTarget } = this.findStrategicObjectives(world);
+
+    // Collect all buildable tiles belonging to AI (island tiles + non-crumbling bridge tiles)
+    const buildableSites = [];
+    for (const tid of world.query(['Position', 'IslandTile'])) {
+      const it = world.getComponent(tid, 'IslandTile');
+      if (it.owner !== this.owner || !it.buildable) continue;
+      const pos = world.getComponent(tid, 'Position');
+      if (canConstructStructure(world, this.grid, pos.q, pos.r, 'tower', this.owner).valid) {
+        buildableSites.push({ q: pos.q, r: pos.r, onBridge: false, isRim: it.isRim });
+      }
+    }
+    for (const bid of world.query(['Position', 'BridgeTile'])) {
+      const bt = world.getComponent(bid, 'BridgeTile');
+      if (bt.owner !== this.owner || bt.state === 'crumbling') continue;
+      const pos = world.getComponent(bid, 'Position');
+      if (canConstructStructure(world, this.grid, pos.q, pos.r, 'tower', this.owner).valid) {
+        buildableSites.push({ q: pos.q, r: pos.r, onBridge: true, isRim: false });
+      }
+    }
+
+    if (buildableSites.length === 0) return [];
+
+    // Inspect existing AI EnergySources and EnergyConsumers
+    const aiSources = [];
+    for (const sid of world.query(['Position', 'EnergySource'])) {
+      const src = world.getComponent(sid, 'EnergySource');
+      if (src.owner === this.owner) {
+        const pos = world.getComponent(sid, 'Position');
+        aiSources.push({ id: sid, q: pos.q, r: pos.r, radius: src.radius, load: src.poweredConsumers.length, output: src.output });
+      }
+    }
+
+    const unpoweredConsumers = [];
+    let aiTowerCount = 0;
+    for (const cid of world.query(['Position', 'Structure'])) {
+      const st = world.getComponent(cid, 'Structure');
+      if (st.owner !== this.owner) continue;
+      if (st.structureType === 'tower') aiTowerCount += 1;
+      const ec = world.getComponent(cid, 'EnergyConsumer');
+      if (ec && !ec.powered) {
+        const pos = world.getComponent(cid, 'Position');
+        unpoweredConsumers.push({ id: cid, q: pos.q, r: pos.r });
+      }
+    }
+
+    const candidates = [];
+
+    // Case A: An existing AI tower/barricade is unpowered -> high priority to place a Sun Generator within radius 3
+    if (unpoweredConsumers.length > 0) {
+      const targetConsumer = unpoweredConsumers[0];
+      for (const site of buildableSites) {
+        const dist = this.grid.distance(site.q, site.r, targetConsumer.q, targetConsumer.r);
+        if (dist <= 3) {
+          candidates.push({
+            q: site.q,
+            r: site.r,
+            structureType: 'generator',
+            faction: 'sun',
+            onBridge: site.onBridge,
+            score: 120 - dist * 5,
+            reason: 'power_unpowered_structure',
+          });
+        }
+      }
+    }
+
+    // Case B: Build offensive tower within radius of an active AI EnergySource facing primaryTarget
+    if (aiTowerCount < profile.maxTowers) {
+      for (const site of buildableSites) {
+        const poweredBySource = aiSources.some(
+          (src) => src.load < src.output && this.grid.distance(src.q, src.r, site.q, site.r) <= src.radius
+        );
+        if (!poweredBySource) continue;
+
+        const distToPlayer = this.grid.distance(site.q, site.r, primaryTarget.q, primaryTarget.r);
+        const bridgeBonus = site.onBridge ? 14 : (site.isRim ? 8 : 0);
+        const score = 85 - distToPlayer * 2.5 + bridgeBonus;
+        candidates.push({
+          q: site.q,
+          r: site.r,
+          structureType: 'tower',
+          faction,
+          onBridge: site.onBridge,
+          score: Math.round(score * 100) / 100,
+          reason: site.onBridge ? 'forward_bridge_tower' : 'rim_defense_tower',
+        });
+      }
+    }
+
+    // Case C: Forward bridge generator to extend power radius along an advancing bridge
+    for (const site of buildableSites) {
+      if (!site.onBridge) continue;
+      const alreadyCovered = aiSources.some((src) => this.grid.distance(src.q, src.r, site.q, site.r) <= 2);
+      if (!alreadyCovered) {
+        const distToPlayer = this.grid.distance(site.q, site.r, primaryTarget.q, primaryTarget.r);
+        candidates.push({
+          q: site.q,
+          r: site.r,
+          structureType: 'generator',
+          faction: 'sun',
+          onBridge: true,
+          score: Math.round((72 - distToPlayer * 2) * 100) / 100,
+          reason: 'forward_bridge_generator',
+        });
+      }
+    }
+
+    candidates.sort((a, b) => b.score - a.score);
+    return candidates;
+  }
+
+  /**
+   * Executes one AI planning & siege decision cycle.
+   */
+  executeDecisionCycle(world) {
+    const profile = this.getDifficultyProfile();
+    if (profile.crystalBonusPerCycle > 0) {
+      addStormCrystals(world, this.owner, profile.crystalBonusPerCycle);
+    }
+
+    // 1. Check if the opposing High Priest is stunned and can be captured!
+    const captureSys = world.getResource('priestCaptureSystem');
+    if (captureSys) {
+      for (const pid of world.query(['Position', 'Priest'])) {
+        const pr = world.getComponent(pid, 'Priest');
+        if (pr.owner !== this.owner && pr.state === 'stunned') {
+          const capRes = captureSys.dispatchCaptureTransport(world, this.owner, pid);
+          if (capRes.ok) {
+            return this._recordDecision(world, {
+              action: 'DISPATCH_CAPTURE',
+              priestId: pid,
+              transportId: capRes.transportId,
+              difficulty: profile.id,
+              topology: this.grid.topology,
+            });
+          }
+        }
+      }
+    }
+
+    const crystals = getStormCrystals(world, this.owner);
+    const bridgeSys = world.getResource('bridgeSystem');
+    const bridgeCandidates = this.evaluateBridgeCandidates(world);
+    const structureCandidates = this.evaluateStructureCandidates(world);
+
+    const aiBridgeCount = world.query(['BridgeTile']).filter((id) => {
+      const bt = world.getComponent(id, 'BridgeTile');
+      return bt && bt.owner === this.owner;
+    }).length;
+
+    const tryBuildStructure = () => {
+      if (structureCandidates.length === 0) return null;
+      const bestStruct = structureCandidates[0];
+      const res = constructStructure(
+        world,
+        this.grid,
+        bestStruct.q,
+        bestStruct.r,
+        bestStruct.structureType,
+        {
+          owner: this.owner,
+          faction: bestStruct.faction,
+        }
+      );
+      if (res.ok) {
+        this.lastActionType = 'BUILD_STRUCTURE';
+        return this._recordDecision(world, {
+          action: 'BUILD_STRUCTURE',
+          structureType: bestStruct.structureType,
+          faction: bestStruct.faction,
+          q: bestStruct.q,
+          r: bestStruct.r,
+          onBridge: bestStruct.onBridge,
+          reason: bestStruct.reason,
+          entityId: res.entityId,
+          difficulty: profile.id,
+          topology: this.grid.topology,
+        });
+      }
+      return null;
+    };
+
+    const tryPlaceBridge = () => {
+      if (!bridgeSys || bridgeCandidates.length === 0) return null;
+      const bestBridge = bridgeCandidates[0];
+      const cost = Math.max(8, (bestBridge.piece.cost || 20) - profile.bridgeCostDiscount);
+      if (crystals < cost + profile.minReserveCrystals) return null;
+      if (!spendStormCrystals(world, this.owner, cost)) return null;
+
+      const res = bridgeSys.placePiece(world, bestBridge.q, bestBridge.r, {
+        piece: bestBridge.piece,
+        rotationSteps: bestBridge.rotationSteps,
+        owner: this.owner,
+        keepQueue: true,
+      });
+      if (res.ok) {
+        this.lastActionType = 'PLACE_BRIDGE';
+        return this._recordDecision(world, {
+          action: 'PLACE_BRIDGE',
+          pieceId: bestBridge.piece.id,
+          q: bestBridge.q,
+          r: bestBridge.r,
+          rotationSteps: bestBridge.rotationSteps,
+          coords: res.coords,
+          targetLabel: bestBridge.targetLabel,
+          difficulty: profile.id,
+          topology: this.grid.topology,
+        });
+      }
+      return null;
+    };
+
+    // Alternate between bridge expansion and forward tower/generator construction
+    const preferBridgeFirst = aiBridgeCount === 0 || this.lastActionType === 'BUILD_STRUCTURE';
+    if (preferBridgeFirst) {
+      const br = tryPlaceBridge();
+      if (br) return br;
+      const st = tryBuildStructure();
+      if (st) return st;
+    } else {
+      const st = tryBuildStructure();
+      if (st) return st;
+      const br = tryPlaceBridge();
+      if (br) return br;
+    }
+
+    return {
+      action: 'IDLE',
+      tick: world.tickCount,
+      difficulty: profile.id,
+      topology: this.grid.topology,
+    };
+  }
+
+  _recordDecision(world, details) {
+    const record = {
+      tick: world.tickCount,
+      time: world.elapsedTime,
+      ...details,
+    };
+    this.decisionHistory.push(record);
+    if (this.decisionHistory.length > 64) {
+      this.decisionHistory.shift();
+    }
+    world.emit('ai:decision', record);
+    return record;
+  }
+
+  getDecisionHistory() {
+    return this.decisionHistory.slice();
+  }
+
+  serialize() {
+    return {
+      owner: this.owner,
+      aiEnabled: this.aiEnabled,
+      decisionTimer: this.decisionTimer,
+      lastActionType: this.lastActionType,
+      decisionHistory: JSON.parse(JSON.stringify(this.decisionHistory)),
+    };
+  }
+
+  deserialize(data = {}) {
+    if (data.owner) this.owner = data.owner;
+    if (data.aiEnabled !== undefined) this.aiEnabled = Boolean(data.aiEnabled);
+    this.decisionTimer = Number(data.decisionTimer) || 0;
+    this.lastActionType = data.lastActionType || null;
+    this.decisionHistory = Array.isArray(data.decisionHistory)
+      ? JSON.parse(JSON.stringify(data.decisionHistory))
+      : [];
+  }
+
+  update(world, dt) {
+    if (!this.aiEnabled) return;
+    const profile = this.getDifficultyProfile();
+    this.decisionTimer += dt;
+    if (this.decisionTimer < profile.decisionInterval) return;
+    this.decisionTimer = 0;
+    this.executeDecisionCycle(world);
+  }
+}
+
+
+// --- MODULE: src/systems/TutorialCoachSystem.js ---
+// Interactive Tutorial & Onboarding Coach System — Blueprint §2.3
+// Guides new players step-by-step through NetStorm's unique mechanics:
+// (1) Selecting & rotating a Tetris bridge piece
+// (2) Anchoring a bridge to an island rim
+// (3) Building a Sun Generator & Fury Tower
+// (4) Harvesting Storm Crystals with High Priest/Golems
+// (5) Stunning & capturing the enemy High Priest for Altar Sacrifice
+const TUTORIAL_STEPS = [
+  {
+    id: 'step_1_rotate_bridge',
+    order: 1,
+    shortLabel: '1. Rotate Piece',
+    title: 'Step 1: Select & Rotate a Tetris Bridge Piece',
+    instruction: 'Select the Bridge tool [1] and press [R] (or click Rotate) to orient your polyomino bridge segment.',
+    hintTool: 'bridge',
+  },
+  {
+    id: 'step_2_anchor_bridge',
+    order: 2,
+    shortLabel: '2. Anchor Bridge',
+    title: 'Step 2: Anchor a Bridge to an Island Rim',
+    instruction: 'Click an empty sky tile adjacent to your island rim to extend a bridge toward a Storm Geyser.',
+    hintTool: 'bridge',
+  },
+  {
+    id: 'step_3_build_power_and_tower',
+    order: 3,
+    shortLabel: '3. Generator & Tower',
+    title: 'Step 3: Build a Sun Generator & Fury Tower',
+    instruction: 'Construct a Sun Generator [2] and a Fury Attack Tower [4] on your island or solid bridge.',
+    hintTool: 'tower',
+  },
+  {
+    id: 'step_4_harvest_crystals',
+    order: 4,
+    shortLabel: '4. Harvest Crystals',
+    title: 'Step 4: Harvest Storm Crystals with Priest/Golems',
+    instruction: 'Collect Storm Crystals from a pulsing Storm Geyser using your High Priest [P] or autonomous Golems.',
+    hintTool: 'priest',
+  },
+  {
+    id: 'step_5_stun_and_sacrifice',
+    order: 5,
+    shortLabel: '5. Capture & Sacrifice',
+    title: 'Step 5: Stun & Capture Enemy Priest for Altar Sacrifice',
+    instruction: 'Stun the enemy High Priest with tower fire, dispatch a Transport [C], and sacrifice them at your Altar!',
+    hintTool: 'capture',
+  },
+];
+class TutorialCoachSystem {
+  constructor(options = {}) {
+    this.name = 'TutorialCoachSystem';
+    this.enabled = options.enabled !== undefined
+      ? Boolean(options.enabled)
+      : (steerConfig.tutorialEnabled !== false);
+    this.builtGenerator = false;
+    this.builtTower = false;
+    this.steps = TUTORIAL_STEPS.map((s) => ({
+      ...s,
+      completed: false,
+      completedAtTick: null,
+    }));
+  }
+
+  init(world) {
+    this.world = world;
+    world.setResource('tutorialSystem', this);
+
+    world.on('bridge:rotated', () => {
+      if (!this.enabled) return;
+      this.completeStep(world, 'step_1_rotate_bridge');
+    });
+
+    world.on('bridge:changed', (payload) => {
+      if (!this.enabled || !payload) return;
+      if (payload.type === 'placed' && payload.owner === 'player') {
+        this.completeStep(world, 'step_2_anchor_bridge');
+      }
+    });
+
+    world.on('structure:changed', (payload) => {
+      if (!this.enabled || !payload) return;
+      if (payload.type === 'constructed' && payload.owner === 'player') {
+        if (payload.structureType === 'generator') {
+          this.builtGenerator = true;
+        } else if (payload.structureType === 'tower') {
+          this.builtTower = true;
+        }
+
+        if (payload.structureType === 'generator' || payload.structureType === 'tower') {
+          this.completeStep(world, 'step_3_build_power_and_tower');
+        }
+      }
+    });
+
+    world.on('crystal:deposited', (payload) => {
+      if (!this.enabled || !payload) return;
+      if (payload.owner === 'player' && payload.amount > 0) {
+        this.completeStep(world, 'step_4_harvest_crystals');
+      }
+    });
+
+    world.on('priest:stunned', (payload) => {
+      if (!this.enabled || !payload) return;
+      if (payload.owner === 'enemy') {
+        this.completeStep(world, 'step_5_stun_and_sacrifice');
+      }
+    });
+
+    world.on('priest:capture_dispatched', (payload) => {
+      if (!this.enabled || !payload) return;
+      if (payload.captorOwner === 'player') {
+        this.completeStep(world, 'step_5_stun_and_sacrifice');
+      }
+    });
+
+    world.on('priest:sacrificed', (payload) => {
+      if (!this.enabled || !payload) return;
+      if (payload.victorOwner === 'player') {
+        this.completeStep(world, 'step_5_stun_and_sacrifice');
+      }
+    });
+  }
+
+  reset() {
+    this.builtGenerator = false;
+    this.builtTower = false;
+    for (const step of this.steps) {
+      step.completed = false;
+      step.completedAtTick = null;
+    }
+    return this.getProgress();
+  }
+
+  completeStep(world, stepIdOrOrder) {
+    const target = this.steps.find(
+      (s) => s.id === stepIdOrOrder || s.order === Number(stepIdOrOrder)
+    );
+    if (!target) return false;
+    if (target.completed) return true;
+
+    target.completed = true;
+    target.completedAtTick = world ? world.tickCount : 0;
+
+    const progress = this.getProgress();
+    if (world) {
+      world.emit('tutorial:step_completed', {
+        stepId: target.id,
+        order: target.order,
+        title: target.title,
+        progress,
+      });
+      if (progress.allCompleted) {
+        world.emit('tutorial:completed', {
+          completedAtTick: world.tickCount,
+          totalSteps: this.steps.length,
+        });
+      }
+    }
+    return true;
+  }
+
+  recordAction(world, actionType, payload = {}) {
+    if (!this.enabled) return false;
+    if (actionType === 'select_or_rotate_bridge' || actionType === 'rotate_bridge') {
+      return this.completeStep(world, 'step_1_rotate_bridge');
+    }
+    if (actionType === 'anchor_bridge') {
+      return this.completeStep(world, 'step_2_anchor_bridge');
+    }
+    if (actionType === 'build_generator_and_tower') {
+      this.builtGenerator = true;
+      this.builtTower = true;
+      return this.completeStep(world, 'step_3_build_power_and_tower');
+    }
+    if (actionType === 'harvest_crystals') {
+      return this.completeStep(world, 'step_4_harvest_crystals');
+    }
+    if (actionType === 'stun_and_sacrifice') {
+      return this.completeStep(world, 'step_5_stun_and_sacrifice');
+    }
+    return false;
+  }
+
+  getProgress() {
+    const completedCount = this.steps.filter((s) => s.completed).length;
+    const totalSteps = this.steps.length;
+    const firstIncompleteIdx = this.steps.findIndex((s) => !s.completed);
+    const currentStepIndex = firstIncompleteIdx === -1 ? totalSteps - 1 : firstIncompleteIdx;
+    const currentStep = this.steps[currentStepIndex] || null;
+    const allCompleted = completedCount === totalSteps;
+
+    return {
+      enabled: this.enabled,
+      currentStepIndex,
+      currentStep,
+      completedCount,
+      totalSteps,
+      percent: Math.round((completedCount / totalSteps) * 100),
+      allCompleted,
+      steps: this.steps.map((s) => ({ ...s })),
+    };
+  }
+
+  serialize() {
+    return {
+      enabled: this.enabled,
+      builtGenerator: this.builtGenerator,
+      builtTower: this.builtTower,
+      steps: this.steps.map((s) => ({
+        id: s.id,
+        completed: s.completed,
+        completedAtTick: s.completedAtTick,
+      })),
+    };
+  }
+
+  deserialize(data = {}) {
+    if (data.enabled !== undefined) this.enabled = Boolean(data.enabled);
+    this.builtGenerator = Boolean(data.builtGenerator);
+    this.builtTower = Boolean(data.builtTower);
+    if (Array.isArray(data.steps)) {
+      for (const saved of data.steps) {
+        const target = this.steps.find((s) => s.id === saved.id);
+        if (target) {
+          target.completed = Boolean(saved.completed);
+          target.completedAtTick = saved.completedAtTick ?? null;
+        }
+      }
+    }
+  }
+
+  update(world) {
+    if (!this.enabled) return;
+    const bridgeSys = world.getResource('bridgeSystem');
+    if (bridgeSys && bridgeSys.rotationSteps !== 0 && !this.steps[0].completed) {
+      this.completeStep(world, 'step_1_rotate_bridge');
     }
   }
 }
@@ -4313,6 +5143,424 @@ class LockstepCommandManager {
     }
 
     return (`00000000${hash.toString(16)}`).slice(-8);
+  }
+}
+
+
+// --- MODULE: src/net/StateSnapshotManager.js ---
+// Deterministic World Snapshot Save / Load & Replay Scrubbing — Blueprint §5, §8
+// Serializes and restores the full ECS World + IsometricGrid + Economy + Progression +
+// Bridge Queue + Lockstep Command Log + AI Siege Planner + Tutorial Coach state
+// to/from JSON snapshots for instant Gate/Checkpoint bookmarking and time-travel scrubbing.
+class StateSnapshotManager {
+  constructor(worldOrSession, grid = null, options = {}) {
+    if (worldOrSession && worldOrSession.world) {
+      this.session = worldOrSession;
+      this.world = worldOrSession.world;
+      this.grid = grid || worldOrSession.grid || this.world.getResource('grid');
+    } else {
+      this.session = null;
+      this.world = worldOrSession;
+      this.grid = grid || (this.world ? this.world.getResource('grid') : null);
+    }
+
+    this.maxSnapshots = options.maxSnapshots ?? 32;
+    this.snapshots = [];
+    this.namedCheckpoints = new Map();
+    this.nextSnapshotSeq = 1;
+
+    if (this.world) {
+      this.world.setResource('snapshotManager', this);
+    }
+  }
+
+  /**
+   * Computes a deterministic FNV-1a 32-bit state hash across entities, economy, and progression.
+   */
+  computeChecksum(world = this.world) {
+    const lockstep = world.getResource('lockstep');
+    let hash = 0x811c9dc5;
+    const feed = (str) => {
+      for (let i = 0; i < str.length; i += 1) {
+        hash ^= str.charCodeAt(i);
+        hash = Math.imul(hash, 0x01000193) >>> 0;
+      }
+    };
+
+    const baseHash = lockstep ? lockstep.computeStateChecksum() : `tick:${world.tickCount}`;
+    feed(`${baseHash};`);
+
+    const econ = world.getResource('economy');
+    if (econ) {
+      feed(`P_CR:${Math.floor(econ.player?.crystals || 0)};E_CR:${Math.floor(econ.enemy?.crystals || 0)};`);
+    }
+    const prog = world.getResource('progression');
+    if (prog) {
+      feed(`P_T:${prog.player?.tier || 1}:${prog.player?.sacrifices || 0};E_T:${prog.enemy?.tier || 1}:${prog.enemy?.sacrifices || 0};`);
+    }
+
+    return (`00000000${hash.toString(16)}`).slice(-8);
+  }
+
+  /**
+   * Captures a full deterministic snapshot of the current world, grid, resources, and systems.
+   */
+  createSnapshot(label = 'checkpoint') {
+    const world = this.world;
+    const grid = this.grid || world.getResource('grid');
+    if (!world) {
+      throw new Error('StateSnapshotManager requires an active World instance');
+    }
+
+    const bridgeSys = world.getResource('bridgeSystem');
+    const lockstep = world.getResource('lockstep');
+    const aiPlanner = world.getResource('aiSiegePlanner');
+    const tutorialSys = world.getResource('tutorialSystem');
+    const combatSys = world.getResource('combatSystem');
+    const progSys = world.getResource('progressionSystem');
+
+    const tileIndex = world.getResource('tileIndex');
+    const islands = world.getResource('islands');
+    const scenario = world.getResource('scenario');
+
+    const snapshot = {
+      version: '1.0.0',
+      id: `snap_${this.nextSnapshotSeq++}`,
+      label: String(label || 'checkpoint'),
+      createdAt: Date.now(),
+      tick: world.tickCount,
+      elapsedTime: world.elapsedTime,
+      checksum: this.computeChecksum(world),
+      steer: JSON.parse(JSON.stringify(steerConfig)),
+      grid: grid
+        ? {
+            topology: grid.topology,
+            customTopology: grid.customTopology,
+            tileWidth: grid.tileWidth,
+            tileHeight: grid.tileHeight,
+            elevationStep: grid.elevationStep,
+          }
+        : null,
+      world: world.serialize(),
+      resources: {
+        economy: JSON.parse(JSON.stringify(world.getResource('economy') || null)),
+        progression: JSON.parse(JSON.stringify(world.getResource('progression') || null)),
+        matchResult: JSON.parse(JSON.stringify(world.getResource('matchResult') || null)),
+        scenarioId: scenario ? scenario.id : (steerConfig.activeScenario || 'mission_1_sun_sanctuary'),
+        islands: islands ? JSON.parse(JSON.stringify(Array.from(islands.entries()))) : [],
+        tileIndex: tileIndex ? JSON.parse(JSON.stringify(Array.from(tileIndex.entries()))) : [],
+      },
+      systems: {
+        bridge: bridgeSys
+          ? {
+              pieceQueue: JSON.parse(JSON.stringify(bridgeSys.pieceQueue)),
+              rotationSteps: bridgeSys.rotationSteps,
+              placedGroupCounter: bridgeSys.placedGroupCounter,
+              rngState: typeof bridgeSys.rng?.getState === 'function' ? bridgeSys.rng.getState() : null,
+            }
+          : null,
+        lockstep: lockstep
+          ? {
+              commandLog: JSON.parse(JSON.stringify(lockstep.commandLog)),
+              nextSeq: lockstep.nextSeq,
+            }
+          : null,
+        aiSiegePlanner: aiPlanner ? aiPlanner.serialize() : null,
+        tutorial: tutorialSys ? tutorialSys.serialize() : null,
+        combat: combatSys
+          ? {
+              activeProjectiles: JSON.parse(JSON.stringify(combatSys.activeProjectiles || [])),
+            }
+          : null,
+        progressionSystem: progSys
+          ? {
+              aiDecisionTimer: progSys.aiDecisionTimer,
+            }
+          : null,
+      },
+    };
+
+    this.snapshots.push(snapshot);
+    if (this.snapshots.length > this.maxSnapshots) {
+      this.snapshots.shift();
+    }
+    this.namedCheckpoints.set(snapshot.label, snapshot);
+
+    world.emit('snapshot:saved', {
+      id: snapshot.id,
+      label: snapshot.label,
+      tick: snapshot.tick,
+      checksum: snapshot.checksum,
+    });
+
+    return snapshot;
+  }
+
+  /**
+   * Resolves a snapshot by object, ID, label, or `'latest'`.
+   */
+  resolveSnapshot(snapshotOrIdOrLabel = 'latest') {
+    if (!snapshotOrIdOrLabel || snapshotOrIdOrLabel === 'latest') {
+      return this.snapshots.length > 0 ? this.snapshots[this.snapshots.length - 1] : null;
+    }
+    if (typeof snapshotOrIdOrLabel === 'object' && snapshotOrIdOrLabel.world) {
+      return snapshotOrIdOrLabel;
+    }
+    const key = String(snapshotOrIdOrLabel);
+    if (this.namedCheckpoints.has(key)) {
+      return this.namedCheckpoints.get(key);
+    }
+    return this.snapshots.find((s) => s.id === key || s.label === key) || null;
+  }
+
+  /**
+   * Restores a previously captured snapshot back into the live ECS World, Grid, and Systems.
+   */
+  restoreSnapshot(snapshotOrIdOrLabel = 'latest') {
+    const snapshot = this.resolveSnapshot(snapshotOrIdOrLabel);
+    if (!snapshot || !snapshot.world || !Array.isArray(snapshot.world.entities)) {
+      throw new Error('Invalid or missing state snapshot to restore');
+    }
+
+    const world = this.world;
+    const grid = this.grid || world.getResource('grid');
+
+    // 1. Restore Steer & Grid Topology
+    if (snapshot.steer) {
+      updateSteerConfig(JSON.parse(JSON.stringify(snapshot.steer)));
+    }
+    if (grid && snapshot.grid) {
+      if (snapshot.grid.customTopology) {
+        grid.customTopology = snapshot.grid.customTopology;
+      } else {
+        grid.customTopology = null;
+      }
+    }
+
+    // 2. Restore ECS Entities & Component Stores
+    world.deserialize(snapshot.world);
+
+    // 3. Restore World Resources (economy, progression, matchResult, scenario, islands, tileIndex)
+    const res = snapshot.resources || {};
+    if (res.economy) {
+      world.setResource('economy', JSON.parse(JSON.stringify(res.economy)));
+    }
+    if (res.progression) {
+      world.setResource('progression', JSON.parse(JSON.stringify(res.progression)));
+    }
+    if (res.matchResult) {
+      world.setResource('matchResult', JSON.parse(JSON.stringify(res.matchResult)));
+    } else {
+      world.resources.delete('matchResult');
+    }
+    if (res.scenarioId) {
+      world.setResource('scenario', getScenarioSpec(res.scenarioId));
+    }
+
+    const restoredIslands = new Map();
+    if (Array.isArray(res.islands)) {
+      for (const [k, v] of res.islands) {
+        restoredIslands.set(k, JSON.parse(JSON.stringify(v)));
+      }
+    }
+    world.setResource('islands', restoredIslands);
+
+    const restoredTileIndex = new Map();
+    if (Array.isArray(res.tileIndex) && res.tileIndex.length > 0) {
+      for (const [k, v] of res.tileIndex) {
+        restoredTileIndex.set(k, JSON.parse(JSON.stringify(v)));
+      }
+    } else {
+      this._rebuildTileIndexFromEntities(world, restoredTileIndex);
+    }
+    world.setResource('tileIndex', restoredTileIndex);
+
+    // 4. Restore System State
+    const sys = snapshot.systems || {};
+    const bridgeSys = world.getResource('bridgeSystem');
+    if (bridgeSys && sys.bridge) {
+      bridgeSys.pieceQueue = JSON.parse(JSON.stringify(sys.bridge.pieceQueue || []));
+      bridgeSys.rotationSteps = Number(sys.bridge.rotationSteps) || 0;
+      bridgeSys.placedGroupCounter = Number(sys.bridge.placedGroupCounter) || 1;
+      if (sys.bridge.rngState !== null && typeof bridgeSys.rng?.setState === 'function') {
+        bridgeSys.rng.setState(sys.bridge.rngState);
+      }
+      bridgeSys.recomputeConnectivity(world);
+    }
+
+    const lockstep = world.getResource('lockstep');
+    if (lockstep && sys.lockstep) {
+      lockstep.commandLog = JSON.parse(JSON.stringify(sys.lockstep.commandLog || []));
+      lockstep.nextSeq = Number(sys.lockstep.nextSeq) || 1;
+    }
+
+    const aiPlanner = world.getResource('aiSiegePlanner');
+    if (aiPlanner && sys.aiSiegePlanner) {
+      aiPlanner.deserialize(sys.aiSiegePlanner);
+    }
+
+    const tutorialSys = world.getResource('tutorialSystem');
+    if (tutorialSys && sys.tutorial) {
+      tutorialSys.deserialize(sys.tutorial);
+    }
+
+    const combatSys = world.getResource('combatSystem');
+    if (combatSys && sys.combat) {
+      combatSys.activeProjectiles = JSON.parse(JSON.stringify(sys.combat.activeProjectiles || []));
+    }
+
+    const progSys = world.getResource('progressionSystem');
+    if (progSys && sys.progressionSystem) {
+      progSys.aiDecisionTimer = Number(sys.progressionSystem.aiDecisionTimer) || 0;
+    }
+
+    const energySys = world.getResource('energySystem');
+    if (energySys) {
+      energySys.update(world);
+    }
+
+    // Refresh session entity handle references if attached to a session
+    if (this.session) {
+      for (const pid of world.query(['Priest'])) {
+        const pr = world.getComponent(pid, 'Priest');
+        if (pr.owner === 'player') this.session.playerPriestId = pid;
+        if (pr.owner === 'enemy') this.session.enemyPriestId = pid;
+      }
+      for (const gid of world.query(['ResourceGatherer'])) {
+        if (world.hasComponent(gid, 'Priest')) continue;
+        const rg = world.getComponent(gid, 'ResourceGatherer');
+        if (rg.owner === 'player') {
+          this.session.playerGolemId = gid;
+          break;
+        }
+      }
+    }
+
+    const checksum = this.computeChecksum(world);
+    world.emit('snapshot:restored', {
+      id: snapshot.id,
+      label: snapshot.label,
+      tick: world.tickCount,
+      checksum,
+      expectedChecksum: snapshot.checksum,
+    });
+
+    return {
+      ok: true,
+      id: snapshot.id,
+      label: snapshot.label,
+      tick: world.tickCount,
+      elapsedTime: world.elapsedTime,
+      checksum,
+      expectedChecksum: snapshot.checksum,
+      checksumMatch: checksum === snapshot.checksum,
+    };
+  }
+
+  _rebuildTileIndexFromEntities(world, tileIndex) {
+    const ensureRec = (q, r) => {
+      const key = tileKey(q, r);
+      let rec = tileIndex.get(key);
+      if (!rec) {
+        rec = {
+          q,
+          r,
+          islandId: null,
+          islandTileId: null,
+          bridgeTileId: null,
+          geyserId: null,
+          structureId: null,
+        };
+        tileIndex.set(key, rec);
+      }
+      return rec;
+    };
+
+    for (const id of world.query(['Position', 'IslandTile'])) {
+      const pos = world.getComponent(id, 'Position');
+      const it = world.getComponent(id, 'IslandTile');
+      const rec = ensureRec(pos.q, pos.r);
+      rec.islandId = it.islandId;
+      rec.islandTileId = id;
+    }
+    for (const id of world.query(['Position', 'BridgeTile'])) {
+      const pos = world.getComponent(id, 'Position');
+      const rec = ensureRec(pos.q, pos.r);
+      rec.bridgeTileId = id;
+    }
+    for (const id of world.query(['Position', 'StormGeyser'])) {
+      const pos = world.getComponent(id, 'Position');
+      const rec = ensureRec(pos.q, pos.r);
+      rec.geyserId = id;
+    }
+    for (const id of world.query(['Position', 'Structure'])) {
+      const pos = world.getComponent(id, 'Position');
+      const rec = ensureRec(pos.q, pos.r);
+      rec.structureId = id;
+    }
+  }
+
+  /**
+   * Serializes a snapshot (or creates one if none exist) into a JSON string.
+   */
+  exportJSON(snapshotOrIdOrLabel = 'latest') {
+    let snap = this.resolveSnapshot(snapshotOrIdOrLabel);
+    if (!snap) {
+      snap = this.createSnapshot('auto_export');
+    }
+    return JSON.stringify(snap);
+  }
+
+  /**
+   * Parses a JSON snapshot string, records it, and restores it into the World.
+   */
+  importJSON(jsonString) {
+    if (typeof jsonString !== 'string' || !jsonString.trim()) {
+      throw new Error('Snapshot JSON string must be non-empty');
+    }
+    let parsed = null;
+    try {
+      parsed = JSON.parse(jsonString);
+    } catch (err) {
+      throw new Error(`Failed to parse snapshot JSON: ${err.message}`);
+    }
+    if (!parsed || !parsed.world || !Array.isArray(parsed.world.entities)) {
+      throw new Error('Invalid snapshot schema: missing world.entities array');
+    }
+    this.snapshots.push(parsed);
+    if (parsed.label) {
+      this.namedCheckpoints.set(parsed.label, parsed);
+    }
+    return this.restoreSnapshot(parsed);
+  }
+
+  /**
+   * Scrubs simulation state to the saved snapshot closest to `targetTick`.
+   */
+  scrubToTick(targetTick) {
+    if (this.snapshots.length === 0) {
+      return { ok: false, reason: 'No snapshots recorded for replay scrubbing' };
+    }
+    let best = this.snapshots[0];
+    let bestDiff = Math.abs(best.tick - targetTick);
+    for (const snap of this.snapshots) {
+      const diff = Math.abs(snap.tick - targetTick);
+      if (diff < bestDiff) {
+        best = snap;
+        bestDiff = diff;
+      }
+    }
+    return this.restoreSnapshot(best);
+  }
+
+  listSnapshots() {
+    return this.snapshots.map((s) => ({
+      id: s.id,
+      label: s.label,
+      tick: s.tick,
+      elapsedTime: s.elapsedTime,
+      checksum: s.checksum,
+    }));
   }
 }
 
@@ -5476,12 +6724,13 @@ class IsometricRenderer {
 
 
 // --- MODULE: src/main.js ---
-// NetStorm: Islands at War — Complete Browser Recreation Entry Point (Gates G0–G8)
+// NetStorm: Islands at War — Complete Browser Recreation Entry Point (Gates G0–G9)
 // Wires the ECS World, Dual-Mode IsometricGrid, Seeded IslandGenerator,
 // CampaignScenarios, BridgeBuildingSystem, AStarPathfinder + NavigationSystem,
 // ResourceGatheringSystem, EnergyManagementSystem, CombatSystem, PriestCaptureSystem,
-// ProgressionSystem, WebAudioSystem, AssetManager + LockstepCommandManager,
-// WebGLStormPipeline, IsometricRenderer, and the live Gate & Steer Continuity HUD.
+// ProgressionSystem, AISiegePlannerSystem, TutorialCoachSystem, WebAudioSystem,
+// AssetManager + LockstepCommandManager, StateSnapshotManager, WebGLStormPipeline,
+// IsometricRenderer, and the live Gate & Steer Continuity HUD.
 function createNetStormSession(options = {}) {
   const scenarioId = options.scenarioId || steerConfig.activeScenario || 'mission_1_sun_sanctuary';
   const scenarioSpec = getScenarioSpec(scenarioId);
@@ -5491,6 +6740,7 @@ function createNetStormSession(options = {}) {
   const assetManager = new AssetManager();
   assetManager.preloadEssential();
 
+  const aiEnabled = options.aiEnabled !== undefined ? Boolean(options.aiEnabled) : true;
   const islandGenerator = new IslandGenerator(grid, { seed: options.seed ?? 1997 });
   const geyserSystem = new StormGeyserSystem();
   const bridgeSystem = new BridgeBuildingSystem(grid, { seed: options.seed ?? 2025 });
@@ -5501,8 +6751,17 @@ function createNetStormSession(options = {}) {
   const combatSystem = new CombatSystem(grid);
   const priestCaptureSystem = new PriestCaptureSystem(grid, pathfinder);
   const progressionSystem = new ProgressionSystem(grid, {
-    aiEnabled: options.aiEnabled !== undefined ? options.aiEnabled : true,
+    aiEnabled,
     aiDecisionInterval: scenarioSpec.aiDecisionInterval ?? 6.5,
+  });
+  const aiSiegePlanner = new AISiegePlannerSystem(grid, pathfinder, {
+    owner: 'enemy',
+    aiEnabled,
+  });
+  const tutorialSystem = new TutorialCoachSystem({
+    enabled: options.tutorialEnabled !== undefined
+      ? Boolean(options.tutorialEnabled)
+      : (steerConfig.tutorialEnabled !== false),
   });
   const audioSystem = new WebAudioSystem();
   const webglPipeline = new WebGLStormPipeline(grid, {
@@ -5524,8 +6783,10 @@ function createNetStormSession(options = {}) {
   world.addSystem(combatSystem, 35);
   world.addSystem(priestCaptureSystem, 40);
   world.addSystem(progressionSystem, 45);
+  world.addSystem(aiSiegePlanner, 47);
   world.addSystem(audioSystem, 50);
   world.addSystem(webglPipeline, 55);
+  world.addSystem(tutorialSystem, 60);
 
   // Generate Nimbus Archipelago & initial starting bases for the selected Campaign Scenario
   islandGenerator.generateArchipelago(world, scenarioSpec.islands);
@@ -5537,6 +6798,7 @@ function createNetStormSession(options = {}) {
   initEconomy(world, {
     startingCrystals,
     playerFaction: steerConfig.defaultFaction,
+    enemyFaction: scenarioSpec.enemyStart?.faction || 'thunder',
   });
 
   // Player Sanctuary starting setup
@@ -5575,7 +6837,11 @@ function createNetStormSession(options = {}) {
     });
   }
 
-  return {
+  // Reset tutorial state after initial map structures are spawned so onboarding starts at Step 1
+  tutorialSystem.reset();
+  energySystem.update(world);
+
+  const session = {
     world,
     grid,
     assetManager,
@@ -5587,9 +6853,12 @@ function createNetStormSession(options = {}) {
     combatSystem,
     priestCaptureSystem,
     progressionSystem,
+    aiSiegePlanner,
+    tutorialSystem,
     audioSystem,
     webglPipeline,
     lockstep,
+    snapshotManager: null,
     scenarioSpec,
     listScenarios,
     evaluateObjectives: () => evaluateScenarioObjectives(world, scenarioSpec.id),
@@ -5600,6 +6869,12 @@ function createNetStormSession(options = {}) {
     GATE_META,
     updateSteerConfig,
   };
+
+  const snapshotManager = new StateSnapshotManager(session, grid);
+  snapshotManager.createSnapshot('initial_start');
+  session.snapshotManager = snapshotManager;
+
+  return session;
 }
 
 function mountBrowserUI(session) {
@@ -5669,6 +6944,14 @@ function mountBrowserUI(session) {
 
     sess.world.on('tech:unlocked', (p) => {
       showBanner(`📜 Technology Unlocked: ${p.tech.name} — ${p.tech.description}`);
+    });
+
+    sess.world.on('tutorial:step_completed', (p) => {
+      showBanner(`🎓 Tutorial Complete: ${p.title} (${p.progress.completedCount}/${p.progress.totalSteps})`);
+    });
+
+    sess.world.on('tutorial:completed', () => {
+      showBanner('🏅 All 5 Nimbus Onboarding Steps Mastered!');
     });
   };
   bindSessionEvents(activeSession);
@@ -5762,7 +7045,7 @@ function mountBrowserUI(session) {
     }
     const cliBox = document.getElementById('steer-cli-preview');
     if (cliBox) {
-      cliBox.textContent = `python3 scripts/gate.py steer --set gridTopology=${steerConfig.gridTopology} --set defaultFaction=${steerConfig.defaultFaction} --set activeScenario=${steerConfig.activeScenario || 'mission_1_sun_sanctuary'}`;
+      cliBox.textContent = `python3 scripts/gate.py steer --set gridTopology=${steerConfig.gridTopology} --set defaultFaction=${steerConfig.defaultFaction} --set aiDifficulty=${steerConfig.aiDifficulty || 'standard'} --set activeScenario=${steerConfig.activeScenario || 'mission_1_sun_sanctuary'}`;
     }
   };
   syncSteerHud();
@@ -5782,6 +7065,12 @@ function mountBrowserUI(session) {
   document.getElementById('steer-scenario')?.addEventListener('change', (e) => {
     switchScenario(e.target.value);
     syncSteerHud();
+  });
+
+  document.getElementById('steer-ai-difficulty')?.addEventListener('change', (e) => {
+    updateSteerConfig({ aiDifficulty: e.target.value });
+    syncSteerHud();
+    showBanner(`🤖 Steered AI Siege Planner Difficulty → ${e.target.value.toUpperCase()}`);
   });
 
   document.getElementById('steer-webgl')?.addEventListener('change', (e) => {
@@ -5809,6 +7098,20 @@ function mountBrowserUI(session) {
 
   document.getElementById('steer-audio')?.addEventListener('change', (e) => {
     updateSteerConfig({ audioEnabled: Boolean(e.target.checked) });
+  });
+
+  document.getElementById('btn-save-checkpoint')?.addEventListener('click', () => {
+    const snap = activeSession.snapshotManager.createSnapshot('user_checkpoint');
+    showBanner(`💾 Saved Checkpoint @ Tick ${snap.tick} (Hash #${snap.checksum})`);
+  });
+
+  document.getElementById('btn-restore-checkpoint')?.addEventListener('click', () => {
+    const target = activeSession.snapshotManager.resolveSnapshot('user_checkpoint')
+      ? 'user_checkpoint'
+      : 'latest';
+    const res = activeSession.snapshotManager.restoreSnapshot(target);
+    syncSteerHud();
+    showBanner(`⏪ Restored Checkpoint @ Tick ${res.tick} (Hash #${res.checksum})`);
   });
 
   document.getElementById('btn-approve-gate')?.addEventListener('click', () => {
@@ -5963,7 +7266,7 @@ function mountBrowserUI(session) {
     const dt = Math.min(0.1, (now - lastTime) / 1000);
     lastTime = now;
 
-    const { world, bridgeSystem, progressionSystem, lockstep } = activeSession;
+    const { world, bridgeSystem, progressionSystem, tutorialSystem, lockstep } = activeSession;
     world.tick(dt);
     renderer.renderSky(world.elapsedTime);
     renderer.renderWorld(world, uiState);
@@ -6010,6 +7313,42 @@ function mountBrowserUI(session) {
       }
     }
 
+    if (tutorialSystem) {
+      const tut = tutorialSystem.getProgress();
+      const tutBadge = document.getElementById('tutorial-progress-badge');
+      if (tutBadge) {
+        tutBadge.textContent = tut.allCompleted
+          ? '🏅 5/5 COMPLETE'
+          : `🎓 STEP ${tut.completedCount + 1}/${tut.totalSteps}`;
+      }
+      const tutTitle = document.getElementById('tutorial-step-title');
+      if (tutTitle && tut.currentStep) {
+        tutTitle.textContent = tut.allCompleted
+          ? 'All Onboarding Objectives Complete!'
+          : tut.currentStep.title;
+      }
+      const tutInst = document.getElementById('tutorial-step-instruction');
+      if (tutInst && tut.currentStep) {
+        tutInst.textContent = tut.allCompleted
+          ? 'Conquer all 3 Nimbus Campaign Scenarios or challenge Aggressive AI!'
+          : tut.currentStep.instruction;
+      }
+      const tutPills = document.getElementById('tutorial-step-pills');
+      if (tutPills) {
+        tutPills.innerHTML = tut.steps
+          .map((s) => {
+            const mark = s.completed ? '✓' : s.order;
+            const style = s.completed
+              ? 'background:rgba(16,185,129,0.22);color:#34d399;border:1px solid rgba(52,211,153,0.45);'
+              : (tut.currentStep && tut.currentStep.id === s.id
+                ? 'background:rgba(245,158,11,0.22);color:#fbbf24;border:1px solid rgba(245,158,11,0.5);'
+                : 'background:rgba(30,41,59,0.6);color:#94a3b8;border:1px solid rgba(148,163,184,0.25);');
+            return `<span style="padding:1px 6px;border-radius:4px;font-size:11px;font-weight:600;${style}" title="${s.title}">[${mark}] ${s.shortLabel.replace(/^\d+\.\s*/, '')}</span>`;
+          })
+          .join('');
+      }
+    }
+
     const logEl = document.getElementById('lockstep-log-preview');
     if (logEl) {
       const tail = lockstep.getCommandLog().slice(-5);
@@ -6038,7 +7377,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 if (typeof window !== "undefined" && window.netstormSession) {
   const descEl = document.getElementById("gate-focus-desc");
   const gateDescriptions = {
-    ALL: "All 9 Gates (G0–G8) + WebGL2 Shaders Live",
+    ALL: "All 10 Gates (G0–G9) Live",
+    G9: "G9: AI Bridge & Siege Planner, 5-Step Tutorial & State Snapshots",
     G8: "G8: WebGL2 GPU Storm Shaders, 3 Campaign Missions & 4-Fury VFX",
     G7: "G7: Web Audio Synth, Offscreen Sprite Atlas & Lockstep Netcode",
     G6: "G6: Enemy Priest Stun, Transport Capture & Altar Sacrifice",
@@ -6057,6 +7397,7 @@ if (typeof window !== "undefined" && window.netstormSession) {
 
   document.getElementById("btn-demo-bridge")?.addEventListener("click", () => {
     const s = window.netstormSession;
+    s.bridgeSystem.rotateActivePiece(1);
     const coords = [[-5, 2], [-4, 1], [-3, 0]];
     for (const [q, r] of coords) {
       s.bridgeSystem.placePiece(s.world, q, r, { owner: "player", free: true, instantSolid: true });
@@ -6064,7 +7405,17 @@ if (typeof window !== "undefined" && window.netstormSession) {
     s.webglPipeline.spawnParticleBurst(-4, 1, s.steerConfig.defaultFaction || "sun", 16);
     const banner = document.getElementById("event-banner");
     if (banner) {
-      banner.textContent = "🌉 Placed Tetris Bridge Span & Triggered WebGL2 Elemental Burst!";
+      banner.textContent = "🌉 Placed Tetris Bridge Span & Advanced Tutorial Steps 1–2!";
+      banner.classList.remove("hidden");
+    }
+  });
+
+  document.getElementById("btn-demo-ai-step")?.addEventListener("click", () => {
+    const s = window.netstormSession;
+    const dec = s.aiSiegePlanner.executeDecisionCycle(s.world);
+    const banner = document.getElementById("event-banner");
+    if (banner) {
+      banner.textContent = `🤖 AI Siege Planner [${dec.difficulty}]: ${dec.action} ${dec.q !== undefined ? `at (${dec.q}, ${dec.r})` : ""}`;
       banner.classList.remove("hidden");
     }
   });
