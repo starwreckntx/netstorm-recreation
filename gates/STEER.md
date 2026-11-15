@@ -20,3 +20,8 @@ Whenever `python3 scripts/gate.py steer` is invoked (or edited here), these para
 | :--- | :--- | :--- | :--- | :--- |
 | `2026-11-15` | `G0` | `gridTopology` | `hex-isometric` (with runtime `square-isometric` toggle) | Blueprint §4.3 recommends comparing Hexagonal vs Square isometric grids against bridge branching; supporting both in `IsometricGrid.js` lets us steer or compare live at any gate. |
 | `2026-11-15` | `G0` | `Runtime & Tests` | Zero-dependency ES Modules + macOS `jsc` test runner + `python3` gate CLI | Runs 100% offline/sandboxed with instant browser reload and fast deterministic CLI gate verification. |
+| `2026-11-15` | `G7` | `gridTopology` | `square-isometric` (was `hex-isometric`) | Test full 8-gate verification under square-isometric topology |
+| `2026-11-15` | `G7` | `gridTopology` | `square-isometric` (was `square-isometric`) | Verify all 8 gates under square-isometric topology |
+| `2026-11-15` | `G7` | `gridTopology` | `hex-isometric` (was `square-isometric`) | Restore default hex-isometric topology after passing all 8 gates in square-isometric mode |
+| `2026-11-15` | `G7` | `gridTopology` | `square-isometric` (was `hex-isometric`) | Dual-topology verification pass (square-isometric) |
+| `2026-11-15` | `G7` | `gridTopology` | `hex-isometric` (was `square-isometric`) | Restore default hex-isometric topology after passing all 8 gates in both topologies |

@@ -56,10 +56,11 @@ function runG2Tests() {
   assert(bComp1.state === 'solid', `Expected solid state after 4.2s, got ${bComp1.state}`);
 
   // 6. Connect Island 1 (-5, 0) to Island 2 (center 0, -4, radius 2 -> rim at -2, -2)
-  // Path across sky gap: (-4, 0) [already placed], (-3, -1), (-2, -1) which touches (-2, -2) on Island 2!
-  const place2 = bridgeSys.placePiece(world, -3, -1, { piece: singlePad, rotationSteps: 0 });
+  // Orthogonal/hex-compatible path across sky gap: (-4, 0) [already placed], (-4, -1), (-3, -1), (-2, -1) -> touches (-2, -2)
+  const place2a = bridgeSys.placePiece(world, -4, -1, { piece: singlePad, rotationSteps: 0 });
+  const place2b = bridgeSys.placePiece(world, -3, -1, { piece: singlePad, rotationSteps: 0 });
   const place3 = bridgeSys.placePiece(world, -2, -1, { piece: singlePad, rotationSteps: 0 });
-  assert(place2.ok && place3.ok, 'Should complete bridge chain across sky gap to Island 2');
+  assert(place2a.ok && place2b.ok && place3.ok, 'Should complete bridge chain across sky gap to Island 2');
 
   assert(
     bridgeSys.areIslandsConnected(world, 1, 2) === true,

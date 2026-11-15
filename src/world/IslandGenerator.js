@@ -102,7 +102,7 @@ export class IslandGenerator {
         for (let dr = -r; dr <= r; dr += 1) {
           const q = spec.centerQ + dq;
           const tileR = spec.centerR + dr;
-          const dist = this.grid.distance(spec.centerQ, spec.centerR, q, tileR);
+          const dist = (Math.abs(dq) + Math.abs(dq + dr) + Math.abs(dr)) / 2;
           if (dist <= r) {
             coords.push({ q, r: tileR, dist });
           }
@@ -121,6 +121,14 @@ export class IslandGenerator {
 
     const createdTileIds = [];
     const createdGeyserIds = [];
+    const rimCheckDirs = [
+      { dq: 1, dr: 0 },
+      { dq: 1, dr: -1 },
+      { dq: 0, dr: -1 },
+      { dq: -1, dr: 0 },
+      { dq: -1, dr: 1 },
+      { dq: 0, dr: 1 },
+    ];
 
     for (const [islandId, { spec, coords }] of rawIslandTiles.entries()) {
       const geyserMap = new Map();
@@ -143,8 +151,7 @@ export class IslandGenerator {
 
       for (const c of coords) {
         const key = tileKey(c.q, c.r);
-        const neighbors = this.grid.getNeighbors(c.q, c.r);
-        const isRim = neighbors.some((n) => !occupiedCoords.has(tileKey(n.q, n.r)));
+        const isRim = rimCheckDirs.some((d) => !occupiedCoords.has(tileKey(c.q + d.dq, c.r + d.dr)));
         const hasGeyser = geyserMap.has(key);
 
         // Inner sanctuary tiles sit slightly higher visually unless they host a geyser or rim

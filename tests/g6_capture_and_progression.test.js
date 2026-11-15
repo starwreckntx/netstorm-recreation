@@ -48,15 +48,16 @@ function runG6Tests() {
   world.addSystem(captureSys, 40);
   world.addSystem(progSys, 45);
 
-  // 1. Build Player Altar at (-8, 2), Sun Generator at (-6, 1), and Sun Cannon at (-5, 0)
+  // 1. Build Player Altar at (-8, 2), Sun Generator at (-6, 1), and Sun Cannon at (-5, 1) leaving bridgehead (-5, 0) open
   const altarRes = constructStructure(world, grid, -8, 2, 'altar', { owner: 'player', faction: 'sun' });
   const genRes = constructStructure(world, grid, -6, 1, 'generator', { owner: 'player', faction: 'sun' });
-  const towerRes = constructStructure(world, grid, -5, 0, 'tower', { owner: 'player', faction: 'sun' });
+  const towerRes = constructStructure(world, grid, -5, 1, 'tower', { owner: 'player', faction: 'sun' });
   assert(altarRes.ok && genRes.ok && towerRes.ok, 'Player Altar, Generator, and Sun Cannon must build cleanly');
 
-  // 2. Build bridge off (-5, 0) to (-4, 0) and (-3, -1) where enemy High Priest stands
+  // 2. Build bridge off (-5, 0) to (-4, 0), (-4, -1), and (-3, -1) where enemy High Priest stands
   const singlePad = BRIDGE_PIECE_CATALOG.find((p) => p.id === 'pad_single');
   bridgeSys.placePiece(world, -4, 0, { piece: singlePad, instantSolid: true });
+  bridgeSys.placePiece(world, -4, -1, { piece: singlePad, instantSolid: true });
   bridgeSys.placePiece(world, -3, -1, { piece: singlePad, instantSolid: true });
 
   // 3. Spawn Player High Priest at (-8, 3), Player Transport/Golem at (-6, 2), and Enemy High Priest at (-3, -1)

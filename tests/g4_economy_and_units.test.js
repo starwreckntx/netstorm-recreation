@@ -78,9 +78,10 @@ function runG4Tests() {
     }
   }
 
-  // Build bridge from Island 1 (-5, 0) to Island 2 (-2, -2): (-4, 0), (-3, -1), (-2, -1)
+  // Build bridge from Island 1 (-5, 0) to Island 2 (-2, -2): (-4, 0), (-4, -1), (-3, -1), (-2, -1)
   const singlePad = BRIDGE_PIECE_CATALOG.find((p) => p.id === 'pad_single');
   bridgeSys.placePiece(world, -4, 0, { piece: singlePad, instantSolid: true });
+  bridgeSys.placePiece(world, -4, -1, { piece: singlePad, instantSolid: true });
   bridgeSys.placePiece(world, -3, -1, { piece: singlePad, instantSolid: true });
   bridgeSys.placePiece(world, -2, -1, { piece: singlePad, instantSolid: true });
 

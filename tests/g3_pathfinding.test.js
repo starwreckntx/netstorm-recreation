@@ -34,9 +34,10 @@ function runG3Tests() {
   assert(noBridgePath.found === false, 'Cannot pathfind across open sky void without a bridge');
 
   // 3. Construct primary bridge between Island 1 rim (-5, 0) and Island 2 rim (-2, -2)
-  // Tiles: (-4, 0) -> (-3, -1) -> (-2, -1)
+  // Tiles: (-4, 0) -> (-4, -1) -> (-3, -1) -> (-2, -1)
   const singlePad = BRIDGE_PIECE_CATALOG.find((p) => p.id === 'pad_single');
   bridgeSys.placePiece(world, -4, 0, { piece: singlePad, instantSolid: true });
+  bridgeSys.placePiece(world, -4, -1, { piece: singlePad, instantSolid: true });
   bridgeSys.placePiece(world, -3, -1, { piece: singlePad, instantSolid: true });
   bridgeSys.placePiece(world, -2, -1, { piece: singlePad, instantSolid: true });
 
@@ -48,9 +49,11 @@ function runG3Tests() {
   );
 
   // 4. Construct a parallel cracked bridge branch and verify A* prefers the lower-cost solid bridge
-  // Parallel branch from (-5, 1) -> (-4, 1) -> (-3, 0) -> (-2, -1) [cracked cost 1.5 vs solid cost 1.0]
+  // Parallel branch from (-5, 1) -> (-4, 1) -> (-3, 1) -> (-3, 0) -> (-2, 0) -> (-2, -1) [cracked cost 1.5 vs solid cost 1.0]
   bridgeSys.placePiece(world, -4, 1, { piece: singlePad, instantSolid: false });
+  bridgeSys.placePiece(world, -3, 1, { piece: singlePad, instantSolid: false });
   bridgeSys.placePiece(world, -3, 0, { piece: singlePad, instantSolid: false });
+  bridgeSys.placePiece(world, -2, 0, { piece: singlePad, instantSolid: false });
 
   const preferredPath = pathfinder.findPath(world, -5, 0, -2, -2);
   assert(
@@ -78,10 +81,10 @@ function runG3Tests() {
   // 6. Verify High-Cost Blocking Structure evaluation (Blueprint §6.5)
   const tileIndex = world.getResource('tileIndex');
   const dummyWallId = world.createEntity('blocking_barricade');
-  tileIndex.get(tileKey(-3, 0)).structureId = dummyWallId;
+  tileIndex.get(tileKey(-2, -1)).structureId = dummyWallId;
 
   const blockedStrict = pathfinder.findPath(world, -5, 0, -2, -2, { allowHighCostObstacles: false });
-  assert(blockedStrict.found === false, 'Strict pathfinding should be blocked when sole bridge has blocking structure');
+  assert(blockedStrict.found === false, 'Strict pathfinding should be blocked when sole bridge choke point has blocking structure');
 
   const highCostEval = pathfinder.findPath(world, -5, 0, -2, -2, { allowHighCostObstacles: true });
   assert(
