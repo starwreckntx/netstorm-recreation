@@ -19,7 +19,7 @@ export const DEFAULT_STEER_CONFIG = {
 
 export const GATE_META = {
   "currentGate": "G8",
-  "gateStatus": "in_progress",
+  "gateStatus": "completed",
   "completedGates": [
     "G0",
     "G1",
@@ -28,7 +28,8 @@ export const GATE_META = {
     "G4",
     "G5",
     "G6",
-    "G7"
+    "G7",
+    "G8"
   ],
   "gateName": "WebGL2 GPU Shader Pipeline, Multi-Island Campaign Scenarios & Gate-Steer Studio"
 };
