@@ -15,14 +15,15 @@ export const DEFAULT_STEER_CONFIG = {
 };
 
 export const GATE_META = {
-  "currentGate": "G3",
+  "currentGate": "G4",
   "gateStatus": "in_progress",
   "completedGates": [
     "G0",
     "G1",
-    "G2"
+    "G2",
+    "G3"
   ],
-  "gateName": "Bridge-Aware A* Pathfinding & Dynamic Obstacle Navigation"
+  "gateName": "High Priest, Golems/Transports & Storm Crystal Economy"
 };
 
 export const steerConfig = {

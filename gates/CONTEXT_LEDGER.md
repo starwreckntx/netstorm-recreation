@@ -53,3 +53,10 @@
 - **Summary**: Implemented Tetris-style BridgeBuildingSystem with polyomino rotation, stability state machine (cracked->stabilizing->solid), unconnected bridge decay, and island connectivity graph.
 - **Active Steer Snapshot**: `{"gridTopology": "hex-isometric", "rendererMode": "layered-canvas-webgl-ready", "defaultFaction": "sun", "tileWidth": 64, "tileHeight": 32, "bridgeStabilizeSeconds": 4.0, "unconnectedBridgeDecaySeconds": 16.0, "startingStormCrystals": 750, "cameraZoomDefault": 1.0, "audioEnabled": true}`
 - **Now Entering**: `G3` — Bridge-Aware A* Pathfinding & Dynamic Obstacle Navigation
+
+### [Gate G3 -> G4] Handoff Snapshot (2026-11-15)
+- **Completed Gate**: `G3` — Bridge-Aware A* Pathfinding & Dynamic Obstacle Navigation
+- **Verification**: All required files & JSC suites (`tests/g0_ecs_and_grid.test.js, tests/g3_pathfinding.test.js`) passed.
+- **Summary**: Implemented bridge-aware AStarPathfinder and NavigationSystem with stability traversal weights, dynamic path invalidation on bridge collapse, high-cost obstacle evaluation, and local steering.
+- **Active Steer Snapshot**: `{"gridTopology": "hex-isometric", "rendererMode": "layered-canvas-webgl-ready", "defaultFaction": "sun", "tileWidth": 64, "tileHeight": 32, "bridgeStabilizeSeconds": 4.0, "unconnectedBridgeDecaySeconds": 16.0, "startingStormCrystals": 750, "cameraZoomDefault": 1.0, "audioEnabled": true}`
+- **Now Entering**: `G4` — High Priest, Golems/Transports & Storm Crystal Economy
