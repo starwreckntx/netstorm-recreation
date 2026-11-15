@@ -46,3 +46,10 @@
 - **Summary**: Implemented seeded floating IslandGenerator with multi-tier elevations, cliff rims, StormGeyserSystem, and full ECS component catalog.
 - **Active Steer Snapshot**: `{"gridTopology": "hex-isometric", "rendererMode": "layered-canvas-webgl-ready", "defaultFaction": "sun", "tileWidth": 64, "tileHeight": 32, "bridgeStabilizeSeconds": 4.0, "unconnectedBridgeDecaySeconds": 16.0, "startingStormCrystals": 750, "cameraZoomDefault": 1.0, "audioEnabled": true}`
 - **Now Entering**: `G2` — Tetris-Style Bridge-Building & Structural Stability System
+
+### [Gate G2 -> G3] Handoff Snapshot (2026-11-15)
+- **Completed Gate**: `G2` — Tetris-Style Bridge-Building & Structural Stability System
+- **Verification**: All required files & JSC suites (`tests/g0_ecs_and_grid.test.js, tests/g1_islands_and_geysers.test.js, tests/g2_bridge_mechanics.test.js`) passed.
+- **Summary**: Implemented Tetris-style BridgeBuildingSystem with polyomino rotation, stability state machine (cracked->stabilizing->solid), unconnected bridge decay, and island connectivity graph.
+- **Active Steer Snapshot**: `{"gridTopology": "hex-isometric", "rendererMode": "layered-canvas-webgl-ready", "defaultFaction": "sun", "tileWidth": 64, "tileHeight": 32, "bridgeStabilizeSeconds": 4.0, "unconnectedBridgeDecaySeconds": 16.0, "startingStormCrystals": 750, "cameraZoomDefault": 1.0, "audioEnabled": true}`
+- **Now Entering**: `G3` — Bridge-Aware A* Pathfinding & Dynamic Obstacle Navigation

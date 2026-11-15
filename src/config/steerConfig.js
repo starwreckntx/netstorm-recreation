@@ -15,13 +15,14 @@ export const DEFAULT_STEER_CONFIG = {
 };
 
 export const GATE_META = {
-  "currentGate": "G2",
+  "currentGate": "G3",
   "gateStatus": "in_progress",
   "completedGates": [
     "G0",
-    "G1"
+    "G1",
+    "G2"
   ],
-  "gateName": "Tetris-Style Bridge-Building & Structural Stability System"
+  "gateName": "Bridge-Aware A* Pathfinding & Dynamic Obstacle Navigation"
 };
 
 export const steerConfig = {
