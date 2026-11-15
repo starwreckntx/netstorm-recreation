@@ -1,0 +1,19 @@
+{
+  "gate-context-continuity": {
+    "enabled": true,
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python3 ../scripts/hooks/session_start_gate_brief.py",
+        "timeout": 10
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python3 ../scripts/hooks/pre_invocation_steer_sync.py",
+        "timeout": 5
+      }
+    ]
+  }
+}
