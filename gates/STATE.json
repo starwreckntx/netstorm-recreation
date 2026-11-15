@@ -2,7 +2,7 @@
   "project": "NetStorm: Islands at War \u2014 Browser Recreation",
   "version": "0.1.0",
   "currentGate": "G8",
-  "gateStatus": "completed",
+  "gateStatus": "awaiting_gate_approval",
   "completedGates": [
     "G0",
     "G1",
