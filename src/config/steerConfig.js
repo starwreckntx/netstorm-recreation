@@ -15,15 +15,16 @@ export const DEFAULT_STEER_CONFIG = {
 };
 
 export const GATE_META = {
-  "currentGate": "G4",
+  "currentGate": "G5",
   "gateStatus": "in_progress",
   "completedGates": [
     "G0",
     "G1",
     "G2",
-    "G3"
+    "G3",
+    "G4"
   ],
-  "gateName": "High Priest, Golems/Transports & Storm Crystal Economy"
+  "gateName": "Elemental Factions, Energy Grid & Stationary Combat Structures"
 };
 
 export const steerConfig = {

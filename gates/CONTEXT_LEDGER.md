@@ -60,3 +60,10 @@
 - **Summary**: Implemented bridge-aware AStarPathfinder and NavigationSystem with stability traversal weights, dynamic path invalidation on bridge collapse, high-cost obstacle evaluation, and local steering.
 - **Active Steer Snapshot**: `{"gridTopology": "hex-isometric", "rendererMode": "layered-canvas-webgl-ready", "defaultFaction": "sun", "tileWidth": 64, "tileHeight": 32, "bridgeStabilizeSeconds": 4.0, "unconnectedBridgeDecaySeconds": 16.0, "startingStormCrystals": 750, "cameraZoomDefault": 1.0, "audioEnabled": true}`
 - **Now Entering**: `G4` — High Priest, Golems/Transports & Storm Crystal Economy
+
+### [Gate G4 -> G5] Handoff Snapshot (2026-11-15)
+- **Completed Gate**: `G4` — High Priest, Golems/Transports & Storm Crystal Economy
+- **Verification**: All required files & JSC suites (`tests/g0_ecs_and_grid.test.js, tests/g4_economy_and_units.test.js`) passed.
+- **Summary**: Implemented ResourceGatheringSystem, High Priest & automated Golem harvesting state machine, and Storm Crystal economy.
+- **Active Steer Snapshot**: `{"gridTopology": "hex-isometric", "rendererMode": "layered-canvas-webgl-ready", "defaultFaction": "sun", "tileWidth": 64, "tileHeight": 32, "bridgeStabilizeSeconds": 4.0, "unconnectedBridgeDecaySeconds": 16.0, "startingStormCrystals": 750, "cameraZoomDefault": 1.0, "audioEnabled": true}`
+- **Now Entering**: `G5` — Elemental Factions, Energy Grid & Stationary Combat Structures
