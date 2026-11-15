@@ -130,3 +130,8 @@
 - **Summary**: Implemented FurySpellSystem (4 active elemental spells: sun_flare, wind_cyclone, rain_blizzard, thunder_judgement), MultiplayerRoomAdapter (BroadcastChannel + lockstep room sync & match replay export/import), MapEditorSystem (custom island/rim/geyser sculpting & JSON export/import), and Gate G10 HUD controls.
 - **Active Steer Snapshot**: `{"gridTopology": "hex-isometric", "rendererMode": "layered-canvas-webgl-ready", "defaultFaction": "sun", "tileWidth": 64, "tileHeight": 32, "bridgeStabilizeSeconds": 4.0, "unconnectedBridgeDecaySeconds": 16.0, "startingStormCrystals": 750, "cameraZoomDefault": 1.0, "audioEnabled": true, "webglShadersEnabled": true, "stormIntensity": 1.0, "activeScenario": "mission_1_sun_sanctuary", "aiDifficulty": "standard", "tutorialEnabled": true, "roomCode": "nimbus-room-1"}`
 - **Now Entering**: `G10` — Online Multiplayer Room Adapter, Elemental Fury Active Spells & Custom Archipelago Map Editor
+
+### [Gate G10 -> RELEASE v1.0.0] Final Gate Approval (2026-11-15)
+- **Approved Gate**: `G10` — Online Multiplayer Room Adapter, Elemental Fury Active Spells & Custom Archipelago Map Editor
+- **Milestone**: All 11 Gates (`G0` through `G10`) verified in JSC and approved by user via Live Render Artifact.
+- **Final Steer Snapshot**: `{"gridTopology": "hex-isometric", "rendererMode": "layered-canvas-webgl-ready", "defaultFaction": "sun", "tileWidth": 64, "tileHeight": 32, "bridgeStabilizeSeconds": 4.0, "unconnectedBridgeDecaySeconds": 16.0, "startingStormCrystals": 750, "cameraZoomDefault": 1.0, "audioEnabled": true, "webglShadersEnabled": true, "stormIntensity": 1.0, "activeScenario": "mission_1_sun_sanctuary", "aiDifficulty": "standard", "tutorialEnabled": true, "roomCode": "nimbus-room-1"}`
