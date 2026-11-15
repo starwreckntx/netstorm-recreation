@@ -1,0 +1,619 @@
+// Layered Isometric Canvas Renderer (WebGL-Ready Interface) — Blueprint §3.1, §3.2, §4.1–4.3, §7.1
+// Renders:
+//  1. #sky-canvas: Parallax Nimbus sky atmosphere, drifting clouds, distant spires
+//  2. #world-canvas: Depth-sorted floating islands, multi-tier cliffs, Storm Geysers,
+//     cracked/stabilizing/solid/crumbling bridges, 4-Fury structures, power rings,
+//     High Priests, Golems/Transports, projectiles, Altar sacrifice lightning beams,
+//     and placement ghost previews.
+//  3. #bridge-preview-canvas: Active & queued Tetris-style bridge polyomino pieces
+//  4. #minimap-canvas: Real-time Nimbus archipelago radar
+
+import { FACTIONS } from '../ecs/components.js';
+import { canConstructStructure } from '../systems/EnergyManagementSystem.js';
+
+export class IsometricRenderer {
+  constructor(grid, options = {}) {
+    this.grid = grid;
+    this.skyCanvas = options.skyCanvas || null;
+    this.worldCanvas = options.worldCanvas || null;
+    this.minimapCanvas = options.minimapCanvas || null;
+    this.bridgePreviewCanvas = options.bridgePreviewCanvas || null;
+
+    this.skyCtx = this.skyCanvas ? this.skyCanvas.getContext('2d') : null;
+    this.worldCtx = this.worldCanvas ? this.worldCanvas.getContext('2d') : null;
+    this.minimapCtx = this.minimapCanvas ? this.minimapCanvas.getContext('2d') : null;
+    this.bridgePreviewCtx = this.bridgePreviewCanvas ? this.bridgePreviewCanvas.getContext('2d') : null;
+
+    this.camera = {
+      x: 640,
+      y: 360,
+      zoom: 1.0,
+    };
+
+    this.clouds = [
+      { x: 0.12, y: 0.18, r: 120, speed: 0.008 },
+      { x: 0.45, y: 0.32, r: 160, speed: 0.005 },
+      { x: 0.78, y: 0.22, r: 140, speed: 0.007 },
+      { x: 0.28, y: 0.68, r: 180, speed: 0.004 },
+      { x: 0.68, y: 0.75, r: 150, speed: 0.006 },
+    ];
+  }
+
+  resize(width, height) {
+    if (this.skyCanvas) {
+      this.skyCanvas.width = width;
+      this.skyCanvas.height = height;
+    }
+    if (this.worldCanvas) {
+      this.worldCanvas.width = width;
+      this.worldCanvas.height = height;
+    }
+  }
+
+  centerOnTile(q, r, elevation = 1) {
+    if (!this.worldCanvas) return;
+    const tempCam = { x: 0, y: 0, zoom: this.camera.zoom };
+    const pt = this.grid.gridToScreen(q, r, elevation, tempCam);
+    this.camera.x = Math.round(this.worldCanvas.width * 0.5 - pt.rawX);
+    this.camera.y = Math.round(this.worldCanvas.height * 0.52 - pt.rawY);
+  }
+
+  renderSky(elapsedTime = 0) {
+    if (!this.skyCtx || !this.skyCanvas) return;
+    const ctx = this.skyCtx;
+    const w = this.skyCanvas.width;
+    const h = this.skyCanvas.height;
+
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, '#070b19');
+    grad.addColorStop(0.55, '#0f172a');
+    grad.addColorStop(1, '#1e1b4b');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Drifting Nimbus cloud strata
+    for (const c of this.clouds) {
+      const cx = Math.round(((c.x + elapsedTime * c.speed) % 1.2 - 0.1) * w);
+      const cy = Math.round(c.y * h);
+      const rad = ctx.createRadialGradient(cx, cy, 10, cx, cy, c.r);
+      rad.addColorStop(0, 'rgba(56, 189, 248, 0.09)');
+      rad.addColorStop(0.6, 'rgba(99, 102, 241, 0.04)');
+      rad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+      ctx.fillStyle = rad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, c.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  _drawPolygon(ctx, points, fillStyle, strokeStyle = null, lineWidth = 1) {
+    if (!points || points.length === 0) return;
+    ctx.beginPath();
+    ctx.moveTo(points[0].x, points[0].y);
+    for (let i = 1; i < points.length; i += 1) {
+      ctx.lineTo(points[i].x, points[i].y);
+    }
+    ctx.closePath();
+    if (fillStyle) {
+      ctx.fillStyle = fillStyle;
+      ctx.fill();
+    }
+    if (strokeStyle) {
+      ctx.strokeStyle = strokeStyle;
+      ctx.lineWidth = lineWidth;
+      ctx.stroke();
+    }
+  }
+
+  _drawCliffExtrusion(ctx, poly, depthPx, colorLeft, colorRight) {
+    if (!poly || poly.length < 4) return;
+    // Draw underside cliff faces from the lower-half vertices of the tile polygon
+    const d = Math.round(depthPx * this.camera.zoom);
+    if (poly.length === 6) {
+      // Hex bottom edges: vertices 1->2->3 (right), 3->4->5 (left)
+      const rightFace = [
+        poly[1],
+        poly[2],
+        poly[3],
+        { x: poly[3].x, y: poly[3].y + d },
+        { x: poly[2].x, y: poly[2].y + d },
+        { x: poly[1].x, y: poly[1].y + d },
+      ];
+      const leftFace = [
+        poly[3],
+        poly[4],
+        poly[5],
+        { x: poly[5].x, y: poly[5].y + d },
+        { x: poly[4].x, y: poly[4].y + d },
+        { x: poly[3].x, y: poly[3].y + d },
+      ];
+      this._drawPolygon(ctx, rightFace, colorRight, 'rgba(15,23,42,0.55)', 1);
+      this._drawPolygon(ctx, leftFace, colorLeft, 'rgba(15,23,42,0.55)', 1);
+    } else {
+      // Square diamond bottom edges: 1->2 (right), 2->3 (left)
+      const rightFace = [
+        poly[1],
+        poly[2],
+        { x: poly[2].x, y: poly[2].y + d },
+        { x: poly[1].x, y: poly[1].y + d },
+      ];
+      const leftFace = [
+        poly[2],
+        poly[3],
+        { x: poly[3].x, y: poly[3].y + d },
+        { x: poly[2].x, y: poly[2].y + d },
+      ];
+      this._drawPolygon(ctx, rightFace, colorRight, 'rgba(15,23,42,0.55)', 1);
+      this._drawPolygon(ctx, leftFace, colorLeft, 'rgba(15,23,42,0.55)', 1);
+    }
+  }
+
+  renderWorld(world, uiState = {}) {
+    if (!this.worldCtx || !this.worldCanvas) return;
+    const ctx = this.worldCtx;
+    ctx.clearRect(0, 0, this.worldCanvas.width, this.worldCanvas.height);
+
+    // 1. Collect all renderable tiles & entities and sort back-to-front via Painter's Algorithm (Blueprint §4.1)
+    const drawList = [];
+
+    for (const id of world.query(['Position', 'IslandTile'])) {
+      const pos = world.getComponent(id, 'Position');
+      const tile = world.getComponent(id, 'IslandTile');
+      drawList.push({
+        kind: 'island_tile',
+        id,
+        q: pos.q,
+        r: pos.r,
+        elevation: pos.elevation,
+        layerOrder: 0,
+        pos,
+        tile,
+      });
+    }
+
+    for (const id of world.query(['Position', 'BridgeTile'])) {
+      const pos = world.getComponent(id, 'Position');
+      const bridge = world.getComponent(id, 'BridgeTile');
+      drawList.push({
+        kind: 'bridge_tile',
+        id,
+        q: pos.q,
+        r: pos.r,
+        elevation: pos.elevation,
+        layerOrder: 1,
+        pos,
+        bridge,
+      });
+    }
+
+    for (const id of world.query(['Position', 'StormGeyser'])) {
+      const pos = world.getComponent(id, 'Position');
+      const geyser = world.getComponent(id, 'StormGeyser');
+      drawList.push({
+        kind: 'geyser',
+        id,
+        q: pos.q,
+        r: pos.r,
+        elevation: pos.elevation,
+        layerOrder: 2,
+        pos,
+        geyser,
+      });
+    }
+
+    for (const id of world.query(['Position', 'Structure'])) {
+      const pos = world.getComponent(id, 'Position');
+      const structure = world.getComponent(id, 'Structure');
+      drawList.push({
+        kind: 'structure',
+        id,
+        q: pos.q,
+        r: pos.r,
+        elevation: pos.elevation,
+        layerOrder: 3,
+        pos,
+        structure,
+      });
+    }
+
+    for (const id of world.query(['Position', 'ResourceGatherer'])) {
+      if (world.hasComponent(id, 'Priest')) continue;
+      const pos = world.getComponent(id, 'Position');
+      const gatherer = world.getComponent(id, 'ResourceGatherer');
+      drawList.push({
+        kind: 'golem',
+        id,
+        q: pos.visualQ ?? pos.q,
+        r: pos.visualR ?? pos.r,
+        elevation: pos.elevation,
+        layerOrder: 4,
+        pos,
+        gatherer,
+      });
+    }
+
+    for (const id of world.query(['Position', 'Priest'])) {
+      const pos = world.getComponent(id, 'Position');
+      const priest = world.getComponent(id, 'Priest');
+      if (priest.state === 'sacrificed') continue;
+      drawList.push({
+        kind: 'priest',
+        id,
+        q: pos.visualQ ?? pos.q,
+        r: pos.visualR ?? pos.r,
+        elevation: pos.elevation,
+        layerOrder: 5,
+        pos,
+        priest,
+      });
+    }
+
+    drawList.sort((a, b) => this.grid.compareDepth(a, b));
+
+    // 2. Render sorted entities
+    for (const item of drawList) {
+      if (item.kind === 'island_tile') {
+        this._renderIslandTile(ctx, item);
+      } else if (item.kind === 'bridge_tile') {
+        this._renderBridgeTile(ctx, item);
+      } else if (item.kind === 'geyser') {
+        this._renderStormGeyser(ctx, item);
+      } else if (item.kind === 'structure') {
+        this._renderStructure(ctx, world, item);
+      } else if (item.kind === 'golem') {
+        this._renderGolem(ctx, world, item);
+      } else if (item.kind === 'priest') {
+        this._renderPriest(ctx, world, item);
+      }
+    }
+
+    // 3. Render active combat projectiles
+    const combatSys = world.getResource('combatSystem');
+    if (combatSys) {
+      for (const proj of combatSys.getActiveProjectiles()) {
+        const curQ = proj.fromQ + (proj.toQ - proj.fromQ) * proj.progress;
+        const curR = proj.fromR + (proj.toR - proj.fromR) * proj.progress;
+        const scr = this.grid.gridToScreen(curQ, curR, 1.5, this.camera);
+        const fColor = (FACTIONS[proj.faction] || FACTIONS.sun).primaryColor;
+        ctx.save();
+        ctx.fillStyle = fColor;
+        ctx.beginPath();
+        ctx.arc(scr.x, scr.y - Math.round(Math.sin(proj.progress * Math.PI) * 18), 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // 4. Render interactive placement ghost preview
+    if (uiState.hoverTile) {
+      this._renderHoverPreview(ctx, world, uiState);
+    }
+  }
+
+  _renderIslandTile(ctx, item) {
+    const { q, r, elevation, tile } = item;
+    const poly = this.grid.getTilePolygon(q, r, elevation, this.camera);
+    const cliffPx = (tile.cliffDepth || 2) * 11;
+    this._drawCliffExtrusion(ctx, poly, cliffPx, '#1e293b', '#0f172a');
+
+    let fill = '#1e3a2f';
+    let stroke = 'rgba(148, 163, 184, 0.28)';
+    if (tile.terrainType === 'sanctuary') {
+      fill = tile.owner === 'enemy' ? '#3b1d4a' : '#2d4a3e';
+      stroke = 'rgba(250, 204, 21, 0.45)';
+    } else if (tile.terrainType === 'rim') {
+      fill = tile.owner === 'enemy' ? '#2e223d' : '#263c36';
+    } else if (tile.terrainType === 'stone') {
+      fill = '#334155';
+    } else if (tile.terrainType === 'geyser_pad') {
+      fill = '#164e63';
+    }
+
+    this._drawPolygon(ctx, poly, fill, stroke, 1);
+  }
+
+  _renderBridgeTile(ctx, item) {
+    const { q, r, elevation, bridge } = item;
+    const poly = this.grid.getTilePolygon(q, r, elevation, this.camera, 0.88);
+    this._drawCliffExtrusion(ctx, poly, 8, '#334155', '#1e293b');
+
+    let fill = '#64748b';
+    let stroke = '#94a3b8';
+    if (bridge.state === 'cracked') {
+      fill = '#78350f';
+      stroke = '#f59e0b';
+    } else if (bridge.state === 'stabilizing') {
+      fill = '#475569';
+      stroke = '#38bdf8';
+    } else if (bridge.state === 'solid') {
+      fill = bridge.owner === 'enemy' ? '#4c1d95' : '#334155';
+      stroke = bridge.owner === 'enemy' ? '#c084fc' : '#bae6fd';
+    } else if (bridge.state === 'crumbling') {
+      fill = '#7f1d1d';
+      stroke = '#f87171';
+    }
+
+    this._drawPolygon(ctx, poly, fill, stroke, 1.5);
+
+    // Draw fracture lines if cracked or stabilizing
+    const center = this.grid.gridToScreen(q, r, elevation, this.camera);
+    if (bridge.state === 'cracked' || bridge.state === 'stabilizing') {
+      const pct = Math.min(1, bridge.stabilityTimer / Math.max(0.1, bridge.stabilizeDuration));
+      const bw = Math.round(24 * this.camera.zoom);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+      ctx.fillRect(center.x - Math.round(bw / 2), center.y - 4, bw, 4);
+      ctx.fillStyle = bridge.state === 'cracked' ? '#f59e0b' : '#38bdf8';
+      ctx.fillRect(center.x - Math.round(bw / 2), center.y - 4, Math.round(bw * pct), 4);
+    }
+  }
+
+  _renderStormGeyser(ctx, item) {
+    const { q, r, elevation, geyser } = item;
+    const center = this.grid.gridToScreen(q, r, elevation, this.camera);
+    const pulse = 1 + Math.sin(geyser.pulsePhase) * 0.16;
+    const radius = Math.round(10 * this.camera.zoom * pulse);
+
+    ctx.save();
+    const grad = ctx.createRadialGradient(center.x, center.y - 4, 2, center.x, center.y - 4, radius * 1.6);
+    grad.addColorStop(0, '#e0f2fe');
+    grad.addColorStop(0.5, '#38bdf8');
+    grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(center.x, center.y - 4, Math.round(radius * 1.6), 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crystal spire shard
+    ctx.fillStyle = '#7dd3fc';
+    ctx.strokeStyle = '#bae6fd';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(center.x, center.y - Math.round(18 * this.camera.zoom));
+    ctx.lineTo(center.x + Math.round(8 * this.camera.zoom), center.y - 2);
+    ctx.lineTo(center.x, center.y + 4);
+    ctx.lineTo(center.x - Math.round(8 * this.camera.zoom), center.y - 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '10px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${Math.floor(geyser.crystals)}💎`, center.x, center.y + 13);
+    ctx.restore();
+  }
+
+  _renderStructure(ctx, world, item) {
+    const { id, q, r, elevation, structure } = item;
+    const center = this.grid.gridToScreen(q, r, elevation, this.camera);
+    const faction = FACTIONS[structure.faction] || FACTIONS.sun;
+    const consumer = world.getComponent(id, 'EnergyConsumer');
+    const altar = world.getComponent(id, 'Altar');
+    const z = this.camera.zoom;
+
+    ctx.save();
+    // Base pedestal
+    ctx.fillStyle = structure.owner === 'enemy' ? '#311042' : '#1e293b';
+    ctx.strokeStyle = faction.primaryColor;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(center.x, center.y - 4, Math.round(13 * z), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Structure silhouette icon
+    ctx.fillStyle = faction.primaryColor;
+    if (structure.structureType === 'generator') {
+      // Sun / Elemental Generator Obelisk
+      ctx.beginPath();
+      ctx.arc(center.x, center.y - Math.round(16 * z), Math.round(8 * z), 0, Math.PI * 2);
+      ctx.fill();
+    } else if (structure.structureType === 'tower') {
+      // Turret spire
+      ctx.fillRect(
+        center.x - Math.round(6 * z),
+        center.y - Math.round(22 * z),
+        Math.round(12 * z),
+        Math.round(16 * z)
+      );
+      if (consumer && !consumer.powered) {
+        ctx.fillStyle = '#f87171';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('⚡OFF', center.x, center.y - Math.round(26 * z));
+      }
+    } else if (structure.structureType === 'altar') {
+      // Altar of Sacrifice stepped pyramid
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.moveTo(center.x, center.y - Math.round(26 * z));
+      ctx.lineTo(center.x + Math.round(14 * z), center.y - 4);
+      ctx.lineTo(center.x - Math.round(14 * z), center.y - 4);
+      ctx.closePath();
+      ctx.fill();
+
+      // If Sacrifice Ritual is active, draw sky lightning beam!
+      if (altar && altar.ritualActive) {
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(center.x, 0);
+        ctx.lineTo(center.x, center.y - 10);
+        ctx.stroke();
+      }
+    } else {
+      ctx.fillRect(
+        center.x - Math.round(8 * z),
+        center.y - Math.round(16 * z),
+        Math.round(16 * z),
+        Math.round(12 * z)
+      );
+    }
+
+    ctx.restore();
+  }
+
+  _renderGolem(ctx, world, item) {
+    const { id, q, r, elevation, gatherer } = item;
+    const center = this.grid.gridToScreen(q, r, elevation, this.camera);
+    const mov = world.getComponent(id, 'Movement');
+    const ox = mov && mov.localSteerOffset ? mov.localSteerOffset.x : 0;
+    const oy = mov && mov.localSteerOffset ? mov.localSteerOffset.y : 0;
+    const x = center.x + ox;
+    const y = center.y + oy - 6;
+
+    ctx.save();
+    ctx.fillStyle = gatherer.owner === 'enemy' ? '#a855f7' : '#38bdf8';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(x, y, Math.round(7 * this.camera.zoom), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    if (gatherer.carrying > 0) {
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(x, y - 9, 4, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (gatherer.state === 'carrying_priest') {
+      ctx.fillStyle = '#f87171';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('⛓️PRIEST', x, y - 12);
+    }
+    ctx.restore();
+  }
+
+  _renderPriest(ctx, world, item) {
+    const { id, q, r, elevation, priest } = item;
+    const center = this.grid.gridToScreen(q, r, elevation, this.camera);
+    const health = world.getComponent(id, 'Health');
+    const x = center.x;
+    const y = center.y - 10;
+
+    ctx.save();
+    const isEnemy = priest.owner === 'enemy';
+    ctx.fillStyle = isEnemy ? '#ec4899' : '#facc15';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+
+    // High Priest crown/robe silhouette
+    ctx.beginPath();
+    ctx.moveTo(x, y - 16);
+    ctx.lineTo(x + 9, y + 4);
+    ctx.lineTo(x - 9, y + 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = 'bold 10px sans-serif';
+    ctx.textAlign = 'center';
+    if (priest.state === 'stunned') {
+      ctx.fillStyle = '#fca5a5';
+      ctx.fillText(`💫STUNNED (${Math.ceil(priest.stunTimer)}s)`, x, y - 22);
+    } else if (health) {
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText(isEnemy ? 'Enemy Priest' : 'High Priest', x, y - 20);
+    }
+    ctx.restore();
+  }
+
+  _renderHoverPreview(ctx, world, uiState) {
+    const { hoverTile, activeTool, bridgeSystem } = uiState;
+    if (!hoverTile) return;
+    const { q, r } = hoverTile;
+
+    if (activeTool === 'bridge' && bridgeSystem) {
+      const check = bridgeSystem.canPlacePiece(world, q, r);
+      const fill = check.valid ? 'rgba(52, 211, 153, 0.35)' : 'rgba(248, 113, 113, 0.35)';
+      const stroke = check.valid ? '#34d399' : '#f87171';
+      for (const c of check.coords) {
+        const poly = this.grid.getTilePolygon(c.q, c.r, 1, this.camera, 0.9);
+        this._drawPolygon(ctx, poly, fill, stroke, 2);
+      }
+      return;
+    }
+
+    if (['generator', 'workshop', 'tower', 'barricade', 'altar'].includes(activeTool)) {
+      const check = canConstructStructure(world, this.grid, q, r, activeTool, 'player');
+      const poly = this.grid.getTilePolygon(q, r, 1, this.camera, 0.92);
+      const fill = check.valid ? 'rgba(56, 189, 248, 0.35)' : 'rgba(248, 113, 113, 0.35)';
+      const stroke = check.valid ? '#38bdf8' : '#f87171';
+      this._drawPolygon(ctx, poly, fill, stroke, 2);
+      return;
+    }
+
+    const poly = this.grid.getTilePolygon(q, r, 1, this.camera, 0.95);
+    this._drawPolygon(ctx, poly, 'rgba(250, 204, 21, 0.22)', '#facc15', 1.5);
+  }
+
+  renderBridgeQueuePreview(bridgeSystem) {
+    if (!this.bridgePreviewCtx || !this.bridgePreviewCanvas || !bridgeSystem) return;
+    const ctx = this.bridgePreviewCtx;
+    const w = this.bridgePreviewCanvas.width;
+    const h = this.bridgePreviewCanvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    const queue = bridgeSystem.getQueue();
+    queue.slice(0, 3).forEach((piece, idx) => {
+      const baseX = 46 + idx * 78;
+      const baseY = 38;
+      const isCurrent = idx === 0;
+      const rotSteps = isCurrent ? bridgeSystem.rotationSteps : 0;
+
+      ctx.fillStyle = isCurrent ? '#f8fafc' : '#64748b';
+      ctx.font = '10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(piece.name, baseX, 13);
+
+      for (const off of piece.offsets) {
+        const rot = this.grid.rotateOffset(off.dq, off.dr, rotSteps);
+        const px = Math.round(baseX + (rot.dq + rot.dr * 0.5) * 14);
+        const py = Math.round(baseY + rot.dr * 10);
+        ctx.fillStyle = isCurrent ? '#38bdf8' : '#334155';
+        ctx.strokeStyle = '#bae6fd';
+        ctx.fillRect(px - 6, py - 5, 12, 10);
+        ctx.strokeRect(px - 6, py - 5, 12, 10);
+      }
+    });
+  }
+
+  renderMinimap(world) {
+    if (!this.minimapCtx || !this.minimapCanvas) return;
+    const ctx = this.minimapCtx;
+    const w = this.minimapCanvas.width;
+    const h = this.minimapCanvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    const cx = Math.round(w * 0.5);
+    const cy = Math.round(h * 0.5);
+    const scale = 6.5;
+
+    for (const id of world.query(['Position', 'IslandTile'])) {
+      const pos = world.getComponent(id, 'Position');
+      const tile = world.getComponent(id, 'IslandTile');
+      const x = Math.round(cx + (pos.q + pos.r * 0.5) * scale);
+      const y = Math.round(cy + pos.r * scale * 0.75);
+      ctx.fillStyle = tile.owner === 'enemy' ? '#7e22ce' : (tile.owner === 'player' ? '#10b981' : '#475569');
+      ctx.fillRect(x - 2, y - 2, 4, 4);
+    }
+
+    for (const id of world.query(['Position', 'BridgeTile'])) {
+      const pos = world.getComponent(id, 'Position');
+      const x = Math.round(cx + (pos.q + pos.r * 0.5) * scale);
+      const y = Math.round(cy + pos.r * scale * 0.75);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(x - 1, y - 1, 3, 3);
+    }
+
+    for (const id of world.query(['Position', 'Priest'])) {
+      const pos = world.getComponent(id, 'Position');
+      const pr = world.getComponent(id, 'Priest');
+      const x = Math.round(cx + (pos.q + pos.r * 0.5) * scale);
+      const y = Math.round(cy + pos.r * scale * 0.75);
+      ctx.fillStyle = pr.owner === 'enemy' ? '#f43f5e' : '#facc15';
+      ctx.fillRect(x - 3, y - 3, 6, 6);
+    }
+  }
+}

@@ -16,7 +16,7 @@ export const DEFAULT_STEER_CONFIG = {
 
 export const GATE_META = {
   "currentGate": "G7",
-  "gateStatus": "in_progress",
+  "gateStatus": "completed",
   "completedGates": [
     "G0",
     "G1",
@@ -24,7 +24,8 @@ export const GATE_META = {
     "G3",
     "G4",
     "G5",
-    "G6"
+    "G6",
+    "G7"
   ],
   "gateName": "Web Audio Soundscape, Asset Atlas Pipeline & Multiplayer Lockstep"
 };

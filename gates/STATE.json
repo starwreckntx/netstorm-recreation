@@ -2,7 +2,7 @@
   "project": "NetStorm: Islands at War \u2014 Browser Recreation",
   "version": "0.1.0",
   "currentGate": "G7",
-  "gateStatus": "in_progress",
+  "gateStatus": "completed",
   "completedGates": [
     "G0",
     "G1",
@@ -10,7 +10,8 @@
     "G3",
     "G4",
     "G5",
-    "G6"
+    "G6",
+    "G7"
   ],
   "steer": {
     "gridTopology": "hex-isometric",
@@ -160,11 +161,18 @@
       ],
       "testFiles": [
         "tests/g0_ecs_and_grid.test.js",
+        "tests/g1_islands_and_geysers.test.js",
+        "tests/g2_bridge_mechanics.test.js",
+        "tests/g3_pathfinding.test.js",
+        "tests/g4_economy_and_units.test.js",
+        "tests/g5_factions_and_combat.test.js",
+        "tests/g6_capture_and_progression.test.js",
         "tests/g7_audio_and_netcode.test.js"
       ],
       "requiredFiles": [
         "src/audio/WebAudioSystem.js",
-        "src/assets/AssetManager.js"
+        "src/assets/AssetManager.js",
+        "src/render/IsometricRenderer.js"
       ]
     }
   }
