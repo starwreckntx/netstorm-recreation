@@ -16,28 +16,31 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NetStorm: Islands at War — Live Gate G8 Approval &amp; Steer Render</title>
+  <title>NetStorm: Islands at War — Live Gate G9 Approval &amp; Steer Render</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
 </head>
 <body class="bg-transparent text-[var(--foreground)] antialiased p-2 select-none">
   <div class="bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] rounded-xl p-3 shadow-sm">
-    <!-- Top Header: Gate Approval Status + Campaign Scenario + Steer Controls -->
+    <!-- Top Header: Gate Approval Status + Checkpoints + Campaign Scenario + Steer Controls -->
     <div class="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-[var(--border)]">
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="flex flex-wrap items-center gap-1.5">
         <span id="gate-status-pill" class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-amber-500/20 text-amber-400 border border-amber-500/40">
-          ⏸ AWAITING GATE G8 APPROVAL
+          ⏸ AWAITING GATE G9 APPROVAL
         </span>
-        <button id="btn-approve-gate" class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 hover:bg-emerald-500/30 cursor-pointer" title="Mark Gate G8 Approved">
+        <button id="btn-approve-gate" class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 hover:bg-emerald-500/30 cursor-pointer" title="Mark Gate G9 Approved">
           ✓ Approve Gate
         </button>
         <button id="btn-steer-rebuild" class="px-2 py-0.5 rounded text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/50 hover:bg-sky-500/30 cursor-pointer" title="Apply Steer &amp; Rebuild Active Scenario">
           ↻ Steer &amp; Rebuild
         </button>
-        <h2 class="text-[var(--foreground)] font-semibold text-sm">
-          NetStorm: Nimbus Engine
-        </h2>
-        <span class="text-xs text-[var(--muted-foreground)]" id="gate-focus-desc">
-          All 9 Gates (G0–G8) + WebGL2 Shaders Live
+        <button id="btn-save-checkpoint" class="px-2 py-0.5 rounded text-xs font-semibold bg-purple-500/20 text-purple-300 border border-purple-500/50 hover:bg-purple-500/30 cursor-pointer" title="Save Deterministic World Snapshot Checkpoint">
+          💾 Save Checkpoint
+        </button>
+        <button id="btn-restore-checkpoint" class="px-2 py-0.5 rounded text-xs font-semibold bg-pink-500/20 text-pink-300 border border-pink-500/50 hover:bg-pink-500/30 cursor-pointer" title="Restore Saved World Snapshot Checkpoint">
+          ⏪ Restore Checkpoint
+        </button>
+        <span class="text-xs text-[var(--muted-foreground)] hidden sm:inline" id="gate-focus-desc">
+          All 10 Gates (G0–G9) Live
         </span>
       </div>
 
@@ -48,8 +51,15 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
           <option value="mission_3_four_furies">⚡ M3: Duel of 4 Furies (6 Isles)</option>
         </select>
 
+        <select id="steer-ai-difficulty" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded px-2 py-1 text-xs" title="Steer AI Siege Planner Difficulty">
+          <option value="relaxed">🤖 AI: Relaxed</option>
+          <option value="standard" selected>🤖 AI: Standard</option>
+          <option value="aggressive">🤖 AI: Aggressive</option>
+        </select>
+
         <select id="gate-Preset-select" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded px-2 py-1 text-xs" title="Inspect Gate">
-          <option value="ALL">G0–G8: Full Build</option>
+          <option value="ALL">G0–G9: Full Build</option>
+          <option value="G9">G9: AI Siege, Tutorial &amp; Snapshots</option>
           <option value="G8">G8: WebGL2 &amp; Campaigns</option>
           <option value="G7">G7: Audio, Atlas &amp; Lockstep</option>
           <option value="G6">G6: Priest Capture &amp; Sacrifice</option>
@@ -78,6 +88,22 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
           <span>WebGL2</span>
         </label>
       </div>
+    </div>
+
+    <!-- Interactive Tutorial Onboarding Step Bar (Blueprint §2.3) -->
+    <div id="tutorial-step-bar" class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 mb-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs">
+      <div class="flex flex-wrap items-center gap-2 min-w-0">
+        <span id="tutorial-progress-badge" class="px-1.5 py-0.5 rounded font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+          🎓 STEP 1/5
+        </span>
+        <strong id="tutorial-step-title" class="text-[var(--foreground)]">
+          Step 1: Select &amp; Rotate a Tetris Bridge Piece
+        </strong>
+        <span id="tutorial-step-instruction" class="text-[var(--muted-foreground)] truncate">
+          Select the Bridge tool [1] and press [R] (or click Rotate) to orient your polyomino bridge segment.
+        </span>
+      </div>
+      <div id="tutorial-step-pills" class="flex flex-wrap items-center gap-1"></div>
     </div>
 
     <!-- Tactical Tool Strip + Live Economy Metrics -->
@@ -111,8 +137,8 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
       </div>
     </div>
 
-    <!-- Main Interactive Isometric + WebGL2 Canvas Viewport (Fixed 264px height so total card stays < 460px) -->
-    <div id="viewport" style="position: relative; width: 100%; height: 264px; border-radius: 8px; overflow: hidden; border: 1px solid rgba(148,163,184,0.28); background: #080d1a;">
+    <!-- Main Interactive Isometric + WebGL2 Canvas Viewport -->
+    <div id="viewport" style="position: relative; width: 100%; height: 244px; border-radius: 8px; overflow: hidden; border: 1px solid rgba(148,163,184,0.28); background: #080d1a;">
       <canvas id="sky-canvas" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1;"></canvas>
       <canvas id="world-canvas" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 2; cursor: crosshair;"></canvas>
       <canvas id="fx-webgl-canvas" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none;"></canvas>
@@ -145,6 +171,9 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
         <button id="btn-demo-bridge" style="background: rgba(14,116,144,0.88); color: #fff; border: 1px solid rgba(56,189,248,0.5); border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: 600; cursor: pointer;">
           🌉 Auto-Span Bridge Demo
         </button>
+        <button id="btn-demo-ai-step" style="background: rgba(180,83,9,0.88); color: #fff; border: 1px solid rgba(251,191,36,0.5); border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: 600; cursor: pointer;">
+          🤖 Step AI Siege Planner
+        </button>
         <button id="btn-demo-stun" style="background: rgba(109,40,217,0.85); color: #fff; border: 1px solid rgba(192,132,252,0.5); border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: 600; cursor: pointer;">
           ⚡ Demo Lightning &amp; Capture
         </button>
@@ -155,10 +184,10 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
     <div class="flex flex-wrap items-center justify-between gap-2 mt-2 pt-1.5 border-t border-[var(--border)] text-xs text-[var(--muted-foreground)]">
       <div class="truncate">
         <strong class="text-[var(--foreground)]" id="cursor-coords">(0, 0)</strong> —
-        <span id="tile-inspector">Switch Campaign Missions (M1–M3), toggle WebGL2 Storm Shaders, or click island rims to build Tetris bridges.</span>
+        <span id="tile-inspector">Complete the 5 Tutorial Steps, steer AI Difficulty, or Save/Restore Checkpoints at any tick.</span>
       </div>
       <div class="font-mono text-xs text-sky-400 truncate" id="lockstep-log-preview">
-        [Tick 0] Gate G8 Ready for Approval
+        [Tick 0] Gate G9 Ready for Approval
       </div>
     </div>
   </div>
@@ -171,7 +200,8 @@ HTML_TEMPLATE_TAIL = """
 if (typeof window !== "undefined" && window.netstormSession) {
   const descEl = document.getElementById("gate-focus-desc");
   const gateDescriptions = {
-    ALL: "All 9 Gates (G0–G8) + WebGL2 Shaders Live",
+    ALL: "All 10 Gates (G0–G9) Live",
+    G9: "G9: AI Bridge & Siege Planner, 5-Step Tutorial & State Snapshots",
     G8: "G8: WebGL2 GPU Storm Shaders, 3 Campaign Missions & 4-Fury VFX",
     G7: "G7: Web Audio Synth, Offscreen Sprite Atlas & Lockstep Netcode",
     G6: "G6: Enemy Priest Stun, Transport Capture & Altar Sacrifice",
@@ -190,6 +220,7 @@ if (typeof window !== "undefined" && window.netstormSession) {
 
   document.getElementById("btn-demo-bridge")?.addEventListener("click", () => {
     const s = window.netstormSession;
+    s.bridgeSystem.rotateActivePiece(1);
     const coords = [[-5, 2], [-4, 1], [-3, 0]];
     for (const [q, r] of coords) {
       s.bridgeSystem.placePiece(s.world, q, r, { owner: "player", free: true, instantSolid: true });
@@ -197,7 +228,17 @@ if (typeof window !== "undefined" && window.netstormSession) {
     s.webglPipeline.spawnParticleBurst(-4, 1, s.steerConfig.defaultFaction || "sun", 16);
     const banner = document.getElementById("event-banner");
     if (banner) {
-      banner.textContent = "🌉 Placed Tetris Bridge Span & Triggered WebGL2 Elemental Burst!";
+      banner.textContent = "🌉 Placed Tetris Bridge Span & Advanced Tutorial Steps 1–2!";
+      banner.classList.remove("hidden");
+    }
+  });
+
+  document.getElementById("btn-demo-ai-step")?.addEventListener("click", () => {
+    const s = window.netstormSession;
+    const dec = s.aiSiegePlanner.executeDecisionCycle(s.world);
+    const banner = document.getElementById("event-banner");
+    if (banner) {
+      banner.textContent = `🤖 AI Siege Planner [${dec.difficulty}]: ${dec.action} ${dec.q !== undefined ? `at (${dec.q}, ${dec.r})` : ""}`;
       banner.classList.remove("hidden");
     }
   });

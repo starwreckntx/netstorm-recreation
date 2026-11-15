@@ -14,12 +14,14 @@ export const DEFAULT_STEER_CONFIG = {
   "audioEnabled": true,
   "webglShadersEnabled": true,
   "stormIntensity": 1.0,
-  "activeScenario": "mission_1_sun_sanctuary"
+  "activeScenario": "mission_1_sun_sanctuary",
+  "aiDifficulty": "standard",
+  "tutorialEnabled": true
 };
 
 export const GATE_META = {
-  "currentGate": "G8",
-  "gateStatus": "awaiting_gate_approval",
+  "currentGate": "G9",
+  "gateStatus": "completed",
   "completedGates": [
     "G0",
     "G1",
@@ -29,9 +31,10 @@ export const GATE_META = {
     "G5",
     "G6",
     "G7",
-    "G8"
+    "G8",
+    "G9"
   ],
-  "gateName": "WebGL2 GPU Shader Pipeline, Multi-Island Campaign Scenarios & Gate-Steer Studio"
+  "gateName": "Autonomous AI Bridge & Siege Planner, Interactive Tutorial Onboarding & Deterministic State Save/Replay"
 };
 
 export const steerConfig = {

@@ -121,7 +121,7 @@ export class ProgressionSystem {
   }
 
   update(world, dt) {
-    if (!this.aiEnabled) return;
+    if (!this.aiEnabled || world.getResource('aiSiegePlanner')) return;
     this.aiDecisionTimer += dt;
     if (this.aiDecisionTimer < this.aiDecisionInterval) return;
     this.aiDecisionTimer = 0;

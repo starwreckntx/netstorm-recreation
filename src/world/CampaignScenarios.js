@@ -22,7 +22,7 @@ export const CAMPAIGN_SCENARIOS = {
       golems: [{ q: -7, r: 3 }],
       structures: [
         { q: -8, r: 2, type: 'altar', faction: 'sun' },
-        { q: -6, r: 2, type: 'generator', faction: 'sun' },
+        { q: -6, r: 3, type: 'generator', faction: 'sun' },
       ],
     },
     enemyStart: {
@@ -32,7 +32,7 @@ export const CAMPAIGN_SCENARIOS = {
       golems: [{ q: 7, r: -3 }],
       structures: [
         { q: 8, r: -2, type: 'altar', faction: 'thunder' },
-        { q: 6, r: -2, type: 'generator', faction: 'sun' },
+        { q: 6, r: -3, type: 'generator', faction: 'sun' },
         { q: 5, r: -2, type: 'tower', faction: 'thunder' },
       ],
     },
@@ -122,7 +122,7 @@ export const CAMPAIGN_SCENARIOS = {
       ],
       structures: [
         { q: -8, r: 2, type: 'altar', faction: 'wind' },
-        { q: -6, r: 2, type: 'generator', faction: 'sun' },
+        { q: -6, r: 3, type: 'generator', faction: 'sun' },
         { q: -5, r: 2, type: 'tower', faction: 'wind' },
       ],
     },
@@ -133,9 +133,9 @@ export const CAMPAIGN_SCENARIOS = {
       golems: [{ q: 7, r: -3 }],
       structures: [
         { q: 8, r: -2, type: 'altar', faction: 'rain' },
-        { q: 6, r: -2, type: 'generator', faction: 'sun' },
+        { q: 6, r: -3, type: 'generator', faction: 'sun' },
         { q: 5, r: -2, type: 'tower', faction: 'rain' },
-        { q: 6, r: -3, type: 'barricade', faction: 'rain' },
+        { q: 5, r: -1, type: 'barricade', faction: 'rain' },
       ],
     },
   },
@@ -235,7 +235,7 @@ export const CAMPAIGN_SCENARIOS = {
       ],
       structures: [
         { q: -8, r: 2, type: 'altar', faction: 'sun' },
-        { q: -6, r: 2, type: 'generator', faction: 'sun' },
+        { q: -6, r: 3, type: 'generator', faction: 'sun' },
         { q: -5, r: 2, type: 'tower', faction: 'thunder' },
       ],
     },
@@ -249,7 +249,7 @@ export const CAMPAIGN_SCENARIOS = {
       ],
       structures: [
         { q: 8, r: -2, type: 'altar', faction: 'thunder' },
-        { q: 6, r: -2, type: 'generator', faction: 'sun' },
+        { q: 6, r: -3, type: 'generator', faction: 'sun' },
         { q: 5, r: -2, type: 'tower', faction: 'thunder' },
         { q: 6, r: -1, type: 'tower', faction: 'rain' },
       ],

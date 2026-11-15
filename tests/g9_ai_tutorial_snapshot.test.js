@@ -1,0 +1,330 @@
+// Gate G9 Verification Suite: Autonomous AI Bridge & Siege Planner,
+// Interactive Tutorial Onboarding & Deterministic State Save/Replay
+import { updateSteerConfig, DEFAULT_STEER_CONFIG } from '../src/config/steerConfig.js';
+import { AI_DIFFICULTY_PROFILES } from '../src/systems/AISiegePlannerSystem.js';
+import { TUTORIAL_STEPS } from '../src/systems/TutorialCoachSystem.js';
+import { BRIDGE_PIECE_CATALOG } from '../src/systems/BridgeBuildingSystem.js';
+import { addStormCrystals, getStormCrystals } from '../src/systems/ResourceGatheringSystem.js';
+import { createNetStormSession } from '../src/main.js';
+
+function assert(condition, message) {
+  if (!condition) {
+    throw new Error(`[G9 ASSERTION FAILED] ${message}`);
+  }
+}
+
+function runG9Tests() {
+  // =========================================================================
+  // 1. AI Bridge & Siege Planner across Hex-Isometric & Square-Isometric
+  // =========================================================================
+  for (const topology of ['hex-isometric', 'square-isometric']) {
+    updateSteerConfig({
+      gridTopology: topology,
+      aiDifficulty: 'aggressive',
+    });
+
+    const aiSession = createNetStormSession({
+      scenarioId: 'mission_1_sun_sanctuary',
+      seed: 1997,
+      aiEnabled: true,
+    });
+    const { world, grid, aiSiegePlanner } = aiSession;
+
+    assert(grid.topology === topology, `Expected grid topology ${topology}, got ${grid.topology}`);
+    assert(
+      aiSiegePlanner.getDifficultyProfile().id === AI_DIFFICULTY_PROFILES.aggressive.id,
+      'AI Siege Planner must honor steerConfig.aiDifficulty = aggressive'
+    );
+
+    const objBefore = aiSiegePlanner.findStrategicObjectives(world);
+    assert(objBefore.frontierTiles.length > 0, `AI must identify rim frontier tiles in ${topology}`);
+
+    let minDistBefore = Infinity;
+    for (const f of objBefore.frontierTiles) {
+      const d = grid.distance(f.q, f.r, objBefore.activeTarget.q, objBefore.activeTarget.r);
+      if (d < minDistBefore) minDistBefore = d;
+    }
+
+    // Cycle 1: AI should place an advancing bridge piece from its rim toward the target
+    const d1 = aiSiegePlanner.executeDecisionCycle(world);
+    assert(
+      d1.action === 'PLACE_BRIDGE' && d1.topology === topology,
+      `Expected Cycle 1 AI action PLACE_BRIDGE in ${topology}, got ${d1.action}`
+    );
+
+    const objAfter = aiSiegePlanner.findStrategicObjectives(world);
+    let minDistAfter = Infinity;
+    for (const f of objAfter.frontierTiles) {
+      const d = grid.distance(f.q, f.r, objBefore.activeTarget.q, objBefore.activeTarget.r);
+      if (d < minDistAfter) minDistAfter = d;
+    }
+    assert(
+      minDistAfter < minDistBefore,
+      `AI bridge placement in ${topology} must reduce distance to target (${minDistAfter} >= ${minDistBefore})`
+    );
+
+    // Cycle 2: AI should construct an offensive tower or generator on its island/bridge
+    const d2 = aiSiegePlanner.executeDecisionCycle(world);
+    assert(
+      d2.action === 'BUILD_STRUCTURE' && (d2.structureType === 'tower' || d2.structureType === 'generator'),
+      `Expected Cycle 2 AI action BUILD_STRUCTURE in ${topology}, got ${d2.action}`
+    );
+
+    // Cycle 3: AI should alternate back to placing another bridge span
+    const d3 = aiSiegePlanner.executeDecisionCycle(world);
+    assert(
+      d3.action === 'PLACE_BRIDGE',
+      `Expected Cycle 3 AI action PLACE_BRIDGE in ${topology}, got ${d3.action}`
+    );
+  }
+
+  // Verify AI dispatches capture transport when player's High Priest is stunned on a connected tile
+  updateSteerConfig({ gridTopology: 'hex-isometric', aiDifficulty: 'standard' });
+  const capSession = createNetStormSession({ seed: 1997, aiEnabled: true });
+  const singlePad = BRIDGE_PIECE_CATALOG.find((p) => p.id === 'pad_single');
+  capSession.bridgeSystem.placePiece(capSession.world, 4, -2, {
+    piece: singlePad,
+    owner: 'enemy',
+    instantSolid: true,
+  });
+
+  // Move player Priest onto the connected bridgehead (4, -2) and stun them
+  const pPos = capSession.world.getComponent(capSession.playerPriestId, 'Position');
+  pPos.q = 4;
+  pPos.r = -2;
+  pPos.visualQ = 4;
+  pPos.visualR = -2;
+  const pPriest = capSession.world.getComponent(capSession.playerPriestId, 'Priest');
+  pPriest.state = 'stunned';
+  pPriest.stunTimer = 18.0;
+
+  const capDecision = capSession.aiSiegePlanner.executeDecisionCycle(capSession.world);
+  assert(
+    capDecision.action === 'DISPATCH_CAPTURE' && capDecision.priestId === capSession.playerPriestId,
+    `Expected AI to dispatch capture transport when player Priest is stunned, got ${capDecision.action}`
+  );
+
+  // =========================================================================
+  // 2. Interactive Tutorial & Onboarding Coach (5-Step Live Event Progression)
+  // =========================================================================
+  const tutSession = createNetStormSession({ seed: 1997, aiEnabled: false });
+  const { tutorialSystem } = tutSession;
+
+  assert(TUTORIAL_STEPS.length === 5, 'Tutorial must define 5 onboarding steps');
+  let prog = tutorialSystem.getProgress();
+  assert(
+    prog.completedCount === 0 && prog.percent === 0 && prog.allCompleted === false,
+    `Fresh session tutorial must start at 0/5 completed, got ${prog.completedCount}/5`
+  );
+
+  // Step 1: Select & rotate a Tetris bridge piece
+  tutSession.bridgeSystem.rotateActivePiece(1);
+  prog = tutorialSystem.getProgress();
+  assert(
+    prog.steps[0].completed === true && prog.completedCount === 1,
+    'Rotating bridge piece must complete Step 1 (step_1_rotate_bridge)'
+  );
+
+  // Step 2: Anchor a bridge to an island rim
+  const placeRes = tutSession.lockstep.issueCommand('PLACE_BRIDGE', {
+    q: -4,
+    r: 0,
+    piece: singlePad,
+    rotationSteps: 0,
+    instantSolid: true,
+  }, 'player');
+  assert(placeRes.result.ok, 'Player rim bridge placement must succeed');
+  prog = tutorialSystem.getProgress();
+  assert(
+    prog.steps[1].completed === true && prog.completedCount === 2,
+    'Anchoring a bridge to the island rim must complete Step 2 (step_2_anchor_bridge)'
+  );
+
+  // Step 3: Build a Sun Generator & Fury Tower
+  const towerRes = tutSession.lockstep.issueCommand('BUILD_STRUCTURE', {
+    q: -5,
+    r: 1,
+    structureType: 'tower',
+    faction: 'sun',
+  }, 'player');
+  assert(towerRes.result.ok, 'Player tower construction must succeed');
+  prog = tutorialSystem.getProgress();
+  assert(
+    prog.steps[2].completed === true && prog.completedCount === 3,
+    'Constructing a Fury Tower alongside the Sun Generator must complete Step 3 (step_3_build_power_and_tower)'
+  );
+
+  // Step 4: Harvest Storm Crystals with High Priest/Golems
+  addStormCrystals(tutSession.world, 'player', 25);
+  prog = tutorialSystem.getProgress();
+  assert(
+    prog.steps[3].completed === true && prog.completedCount === 4,
+    'Depositing harvested Storm Crystals must complete Step 4 (step_4_harvest_crystals)'
+  );
+
+  // Step 5: Stun & capture enemy High Priest for Altar Sacrifice
+  let tutorialCompletedEventFired = false;
+  tutSession.world.on('tutorial:completed', () => {
+    tutorialCompletedEventFired = true;
+  });
+  tutSession.combatSystem.applyDamage(tutSession.world, tutSession.enemyPriestId, 999, {
+    owner: 'player',
+    faction: 'sun',
+  });
+  prog = tutorialSystem.getProgress();
+  assert(
+    prog.steps[4].completed === true && prog.completedCount === 5 && prog.allCompleted === true && prog.percent === 100,
+    'Stunning/capturing enemy High Priest must complete Step 5 and mark tutorial 100% complete'
+  );
+  assert(tutorialCompletedEventFired === true, 'tutorial:completed event must fire when all 5 steps complete');
+
+  // =========================================================================
+  // 3. Deterministic World Snapshot Save / Load & Replay Scrubbing
+  // =========================================================================
+  const snapSession = createNetStormSession({ seed: 1997, aiEnabled: false });
+  const { snapshotManager } = snapSession;
+
+  // Advance 6 ticks and perform actions before saving Checkpoint A
+  snapSession.bridgeSystem.rotateActivePiece(2);
+  snapSession.lockstep.issueCommand('PLACE_BRIDGE', {
+    q: -4,
+    r: 0,
+    piece: singlePad,
+    rotationSteps: 0,
+    instantSolid: true,
+  }, 'player');
+  for (let i = 0; i < 6; i += 1) {
+    snapSession.world.tick(0.25);
+  }
+
+  const checkpointA = snapshotManager.createSnapshot('checkpoint_a');
+  const jsonA = snapshotManager.exportJSON('checkpoint_a');
+  const crystalsAtA = getStormCrystals(snapSession.world, 'player');
+  const entityCountAtA = snapSession.world.entities.size;
+  const tutCountAtA = snapSession.tutorialSystem.getProgress().completedCount;
+
+  // Mutate world forward for 10 more ticks and record future state at B
+  snapSession.lockstep.issueCommand('BUILD_STRUCTURE', {
+    q: -4,
+    r: 0,
+    structureType: 'tower',
+    faction: 'sun',
+  }, 'player');
+  for (let i = 0; i < 10; i += 1) {
+    snapSession.world.tick(0.25);
+  }
+  const checkpointB = snapshotManager.createSnapshot('checkpoint_b');
+  assert(
+    checkpointB.checksum !== checkpointA.checksum && checkpointB.tick > checkpointA.tick,
+    'World state and checksum must advance between checkpoint_a and checkpoint_b'
+  );
+
+  // Restore Checkpoint A from exported JSON and verify 100% lossless round-trip
+  const restoreRes = snapshotManager.importJSON(jsonA);
+  assert(
+    restoreRes.ok && restoreRes.checksumMatch && restoreRes.checksum === checkpointA.checksum,
+    `Restored snapshot checksum (${restoreRes.checksum}) must match checkpoint_a (${checkpointA.checksum})`
+  );
+  assert(
+    snapSession.world.tickCount === checkpointA.tick &&
+    snapSession.world.entities.size === entityCountAtA &&
+    getStormCrystals(snapSession.world, 'player') === crystalsAtA &&
+    snapSession.tutorialSystem.getProgress().completedCount === tutCountAtA,
+    'Restored world tick, entity count, crystals, and tutorial progress must match checkpoint_a'
+  );
+
+  // Replay the exact same post-A command and 10 ticks -> must produce identical checksum as checkpoint_b!
+  snapSession.lockstep.issueCommand('BUILD_STRUCTURE', {
+    q: -4,
+    r: 0,
+    structureType: 'tower',
+    faction: 'sun',
+  }, 'player');
+  for (let i = 0; i < 10; i += 1) {
+    snapSession.world.tick(0.25);
+  }
+  const replayChecksumB = snapshotManager.computeChecksum();
+  assert(
+    replayChecksumB === checkpointB.checksum,
+    `Deterministic replay from restored snapshot must match checkpoint_b checksum (${replayChecksumB} !== ${checkpointB.checksum})`
+  );
+
+  // Verify scrubToTick time-travel back to Checkpoint A's tick
+  const scrubRes = snapshotManager.scrubToTick(checkpointA.tick);
+  assert(
+    scrubRes.ok && scrubRes.tick === checkpointA.tick && scrubRes.checksum === checkpointA.checksum,
+    'scrubToTick must restore the checkpoint closest to targetTick'
+  );
+
+  // Verify invalid JSON error handling & missing snapshot label error handling
+  let threwOnInvalidJson = false;
+  try {
+    snapshotManager.importJSON('{not_valid_json');
+  } catch (_e) {
+    threwOnInvalidJson = true;
+  }
+  assert(threwOnInvalidJson, 'importJSON must throw on malformed JSON string');
+
+  let threwOnMissingSnapshot = false;
+  try {
+    snapshotManager.restoreSnapshot('non_existent_checkpoint_label');
+  } catch (_e) {
+    threwOnMissingSnapshot = true;
+  }
+  assert(threwOnMissingSnapshot, 'restoreSnapshot must throw when checkpoint label does not exist');
+
+  // Edge Case A: AI with 0 crystals and crystalBonusPerCycle=0 should gracefully return IDLE without crashing
+  const brokeSession = createNetStormSession({ seed: 1997, startingCrystals: 0, aiEnabled: true });
+  brokeSession.world.getResource('economy').enemy.crystals = 0;
+  AI_DIFFICULTY_PROFILES.relaxed.crystalBonusPerCycle = 0;
+  updateSteerConfig({ aiDifficulty: 'relaxed' });
+  const idleDecision = brokeSession.aiSiegePlanner.executeDecisionCycle(brokeSession.world);
+  AI_DIFFICULTY_PROFILES.relaxed.crystalBonusPerCycle = 15;
+  assert(
+    idleDecision.action === 'IDLE',
+    `Expected AI with 0 crystals to return IDLE, got ${idleDecision.action}`
+  );
+
+  // Edge Case B: TutorialCoachSystem disabled ignores events, and recordAction works when re-enabled
+  const disabledTutSession = createNetStormSession({ seed: 1997, aiEnabled: false, tutorialEnabled: false });
+  disabledTutSession.bridgeSystem.rotateActivePiece(1);
+  assert(
+    disabledTutSession.tutorialSystem.getProgress().completedCount === 0,
+    'Disabled TutorialCoachSystem must ignore bridge:rotated events'
+  );
+  disabledTutSession.tutorialSystem.enabled = true;
+  disabledTutSession.tutorialSystem.recordAction(disabledTutSession.world, 'rotate_bridge');
+  assert(
+    disabledTutSession.tutorialSystem.getProgress().completedCount === 1,
+    'Re-enabled TutorialCoachSystem must record rotate_bridge action'
+  );
+
+  // Edge Case C: Snapshot save/restore while Enemy Priest is mid-carry by a Player Transport
+  const carrySession = createNetStormSession({ seed: 1997, aiEnabled: false });
+  const enemyPr = carrySession.world.getComponent(carrySession.enemyPriestId, 'Priest');
+  const golemRg = carrySession.world.getComponent(carrySession.playerGolemId, 'ResourceGatherer');
+  enemyPr.state = 'carried';
+  enemyPr.carriedByEntityId = carrySession.playerGolemId;
+  golemRg.state = 'carrying_priest';
+  golemRg.targetPriestId = carrySession.enemyPriestId;
+
+  const midCarrySnap = carrySession.snapshotManager.createSnapshot('mid_carry');
+  enemyPr.state = 'idle';
+  enemyPr.carriedByEntityId = null;
+  golemRg.state = 'idle';
+  carrySession.snapshotManager.restoreSnapshot(midCarrySnap.id);
+
+  const restoredEnemyPr = carrySession.world.getComponent(carrySession.enemyPriestId, 'Priest');
+  const restoredGolemRg = carrySession.world.getComponent(carrySession.playerGolemId, 'ResourceGatherer');
+  assert(
+    restoredEnemyPr.state === 'carried' &&
+    restoredEnemyPr.carriedByEntityId === carrySession.playerGolemId &&
+    restoredGolemRg.state === 'carrying_priest',
+    'Snapshot restore must preserve mid-carry Priest and Transport state'
+  );
+
+  updateSteerConfig({ ...DEFAULT_STEER_CONFIG });
+  print('✓ G9 Autonomous AI Bridge & Siege Planner, Interactive Tutorial Onboarding & Deterministic State Save/Replay tests passed.');
+}
+
+runG9Tests();

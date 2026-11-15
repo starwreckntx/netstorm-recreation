@@ -1,8 +1,8 @@
 {
   "project": "NetStorm: Islands at War \u2014 Browser Recreation",
   "version": "0.1.0",
-  "currentGate": "G8",
-  "gateStatus": "awaiting_gate_approval",
+  "currentGate": "G9",
+  "gateStatus": "completed",
   "completedGates": [
     "G0",
     "G1",
@@ -12,7 +12,8 @@
     "G5",
     "G6",
     "G7",
-    "G8"
+    "G8",
+    "G9"
   ],
   "steer": {
     "gridTopology": "hex-isometric",
@@ -27,7 +28,9 @@
     "audioEnabled": true,
     "webglShadersEnabled": true,
     "stormIntensity": 1.0,
-    "activeScenario": "mission_1_sun_sanctuary"
+    "activeScenario": "mission_1_sun_sanctuary",
+    "aiDifficulty": "standard",
+    "tutorialEnabled": true
   },
   "gates": {
     "G0": {
@@ -204,6 +207,34 @@
         "src/render/WebGLStormPipeline.js",
         "src/world/CampaignScenarios.js",
         "src/render/IsometricRenderer.js",
+        "src/main.js"
+      ]
+    },
+    "G9": {
+      "id": "G9",
+      "name": "Autonomous AI Bridge & Siege Planner, Interactive Tutorial Onboarding & Deterministic State Save/Replay",
+      "blueprintSections": [
+        "2.3",
+        "5",
+        "6.4",
+        "8"
+      ],
+      "testFiles": [
+        "tests/g0_ecs_and_grid.test.js",
+        "tests/g1_islands_and_geysers.test.js",
+        "tests/g2_bridge_mechanics.test.js",
+        "tests/g3_pathfinding.test.js",
+        "tests/g4_economy_and_units.test.js",
+        "tests/g5_factions_and_combat.test.js",
+        "tests/g6_capture_and_progression.test.js",
+        "tests/g7_audio_and_netcode.test.js",
+        "tests/g8_webgl_and_campaign.test.js",
+        "tests/g9_ai_tutorial_snapshot.test.js"
+      ],
+      "requiredFiles": [
+        "src/systems/AISiegePlannerSystem.js",
+        "src/systems/TutorialCoachSystem.js",
+        "src/net/StateSnapshotManager.js",
         "src/main.js"
       ]
     }

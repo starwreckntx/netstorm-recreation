@@ -1,9 +1,10 @@
-// NetStorm: Islands at War — Complete Browser Recreation Entry Point (Gates G0–G8)
+// NetStorm: Islands at War — Complete Browser Recreation Entry Point (Gates G0–G9)
 // Wires the ECS World, Dual-Mode IsometricGrid, Seeded IslandGenerator,
 // CampaignScenarios, BridgeBuildingSystem, AStarPathfinder + NavigationSystem,
 // ResourceGatheringSystem, EnergyManagementSystem, CombatSystem, PriestCaptureSystem,
-// ProgressionSystem, WebAudioSystem, AssetManager + LockstepCommandManager,
-// WebGLStormPipeline, IsometricRenderer, and the live Gate & Steer Continuity HUD.
+// ProgressionSystem, AISiegePlannerSystem, TutorialCoachSystem, WebAudioSystem,
+// AssetManager + LockstepCommandManager, StateSnapshotManager, WebGLStormPipeline,
+// IsometricRenderer, and the live Gate & Steer Continuity HUD.
 
 import { World } from './ecs/World.js';
 import { IsometricGrid } from './grid/IsometricGrid.js';
@@ -35,8 +36,11 @@ import {
 import { CombatSystem } from './systems/CombatSystem.js';
 import { PriestCaptureSystem } from './systems/PriestCaptureSystem.js';
 import { ProgressionSystem } from './systems/ProgressionSystem.js';
+import { AISiegePlannerSystem } from './systems/AISiegePlannerSystem.js';
+import { TutorialCoachSystem } from './systems/TutorialCoachSystem.js';
 import { WebAudioSystem } from './audio/WebAudioSystem.js';
 import { AssetManager, LockstepCommandManager } from './assets/AssetManager.js';
+import { StateSnapshotManager } from './net/StateSnapshotManager.js';
 import { WebGLStormPipeline } from './render/WebGLStormPipeline.js';
 import { IsometricRenderer } from './render/IsometricRenderer.js';
 
@@ -49,6 +53,7 @@ export function createNetStormSession(options = {}) {
   const assetManager = new AssetManager();
   assetManager.preloadEssential();
 
+  const aiEnabled = options.aiEnabled !== undefined ? Boolean(options.aiEnabled) : true;
   const islandGenerator = new IslandGenerator(grid, { seed: options.seed ?? 1997 });
   const geyserSystem = new StormGeyserSystem();
   const bridgeSystem = new BridgeBuildingSystem(grid, { seed: options.seed ?? 2025 });
@@ -59,8 +64,17 @@ export function createNetStormSession(options = {}) {
   const combatSystem = new CombatSystem(grid);
   const priestCaptureSystem = new PriestCaptureSystem(grid, pathfinder);
   const progressionSystem = new ProgressionSystem(grid, {
-    aiEnabled: options.aiEnabled !== undefined ? options.aiEnabled : true,
+    aiEnabled,
     aiDecisionInterval: scenarioSpec.aiDecisionInterval ?? 6.5,
+  });
+  const aiSiegePlanner = new AISiegePlannerSystem(grid, pathfinder, {
+    owner: 'enemy',
+    aiEnabled,
+  });
+  const tutorialSystem = new TutorialCoachSystem({
+    enabled: options.tutorialEnabled !== undefined
+      ? Boolean(options.tutorialEnabled)
+      : (steerConfig.tutorialEnabled !== false),
   });
   const audioSystem = new WebAudioSystem();
   const webglPipeline = new WebGLStormPipeline(grid, {
@@ -82,8 +96,10 @@ export function createNetStormSession(options = {}) {
   world.addSystem(combatSystem, 35);
   world.addSystem(priestCaptureSystem, 40);
   world.addSystem(progressionSystem, 45);
+  world.addSystem(aiSiegePlanner, 47);
   world.addSystem(audioSystem, 50);
   world.addSystem(webglPipeline, 55);
+  world.addSystem(tutorialSystem, 60);
 
   // Generate Nimbus Archipelago & initial starting bases for the selected Campaign Scenario
   islandGenerator.generateArchipelago(world, scenarioSpec.islands);
@@ -95,6 +111,7 @@ export function createNetStormSession(options = {}) {
   initEconomy(world, {
     startingCrystals,
     playerFaction: steerConfig.defaultFaction,
+    enemyFaction: scenarioSpec.enemyStart?.faction || 'thunder',
   });
 
   // Player Sanctuary starting setup
@@ -133,7 +150,11 @@ export function createNetStormSession(options = {}) {
     });
   }
 
-  return {
+  // Reset tutorial state after initial map structures are spawned so onboarding starts at Step 1
+  tutorialSystem.reset();
+  energySystem.update(world);
+
+  const session = {
     world,
     grid,
     assetManager,
@@ -145,9 +166,12 @@ export function createNetStormSession(options = {}) {
     combatSystem,
     priestCaptureSystem,
     progressionSystem,
+    aiSiegePlanner,
+    tutorialSystem,
     audioSystem,
     webglPipeline,
     lockstep,
+    snapshotManager: null,
     scenarioSpec,
     listScenarios,
     evaluateObjectives: () => evaluateScenarioObjectives(world, scenarioSpec.id),
@@ -158,6 +182,12 @@ export function createNetStormSession(options = {}) {
     GATE_META,
     updateSteerConfig,
   };
+
+  const snapshotManager = new StateSnapshotManager(session, grid);
+  snapshotManager.createSnapshot('initial_start');
+  session.snapshotManager = snapshotManager;
+
+  return session;
 }
 
 function mountBrowserUI(session) {
@@ -227,6 +257,14 @@ function mountBrowserUI(session) {
 
     sess.world.on('tech:unlocked', (p) => {
       showBanner(`📜 Technology Unlocked: ${p.tech.name} — ${p.tech.description}`);
+    });
+
+    sess.world.on('tutorial:step_completed', (p) => {
+      showBanner(`🎓 Tutorial Complete: ${p.title} (${p.progress.completedCount}/${p.progress.totalSteps})`);
+    });
+
+    sess.world.on('tutorial:completed', () => {
+      showBanner('🏅 All 5 Nimbus Onboarding Steps Mastered!');
     });
   };
   bindSessionEvents(activeSession);
@@ -320,7 +358,7 @@ function mountBrowserUI(session) {
     }
     const cliBox = document.getElementById('steer-cli-preview');
     if (cliBox) {
-      cliBox.textContent = `python3 scripts/gate.py steer --set gridTopology=${steerConfig.gridTopology} --set defaultFaction=${steerConfig.defaultFaction} --set activeScenario=${steerConfig.activeScenario || 'mission_1_sun_sanctuary'}`;
+      cliBox.textContent = `python3 scripts/gate.py steer --set gridTopology=${steerConfig.gridTopology} --set defaultFaction=${steerConfig.defaultFaction} --set aiDifficulty=${steerConfig.aiDifficulty || 'standard'} --set activeScenario=${steerConfig.activeScenario || 'mission_1_sun_sanctuary'}`;
     }
   };
   syncSteerHud();
@@ -340,6 +378,12 @@ function mountBrowserUI(session) {
   document.getElementById('steer-scenario')?.addEventListener('change', (e) => {
     switchScenario(e.target.value);
     syncSteerHud();
+  });
+
+  document.getElementById('steer-ai-difficulty')?.addEventListener('change', (e) => {
+    updateSteerConfig({ aiDifficulty: e.target.value });
+    syncSteerHud();
+    showBanner(`🤖 Steered AI Siege Planner Difficulty → ${e.target.value.toUpperCase()}`);
   });
 
   document.getElementById('steer-webgl')?.addEventListener('change', (e) => {
@@ -367,6 +411,20 @@ function mountBrowserUI(session) {
 
   document.getElementById('steer-audio')?.addEventListener('change', (e) => {
     updateSteerConfig({ audioEnabled: Boolean(e.target.checked) });
+  });
+
+  document.getElementById('btn-save-checkpoint')?.addEventListener('click', () => {
+    const snap = activeSession.snapshotManager.createSnapshot('user_checkpoint');
+    showBanner(`💾 Saved Checkpoint @ Tick ${snap.tick} (Hash #${snap.checksum})`);
+  });
+
+  document.getElementById('btn-restore-checkpoint')?.addEventListener('click', () => {
+    const target = activeSession.snapshotManager.resolveSnapshot('user_checkpoint')
+      ? 'user_checkpoint'
+      : 'latest';
+    const res = activeSession.snapshotManager.restoreSnapshot(target);
+    syncSteerHud();
+    showBanner(`⏪ Restored Checkpoint @ Tick ${res.tick} (Hash #${res.checksum})`);
   });
 
   document.getElementById('btn-approve-gate')?.addEventListener('click', () => {
@@ -521,7 +579,7 @@ function mountBrowserUI(session) {
     const dt = Math.min(0.1, (now - lastTime) / 1000);
     lastTime = now;
 
-    const { world, bridgeSystem, progressionSystem, lockstep } = activeSession;
+    const { world, bridgeSystem, progressionSystem, tutorialSystem, lockstep } = activeSession;
     world.tick(dt);
     renderer.renderSky(world.elapsedTime);
     renderer.renderWorld(world, uiState);
@@ -564,6 +622,42 @@ function mountBrowserUI(session) {
       if (techListEl) {
         techListEl.innerHTML = prog.unlockedTechs
           .map((t) => `<div style="margin-bottom:4px;"><strong style="color:#f8fafc;">• ${t.name}:</strong> ${t.description}</div>`)
+          .join('');
+      }
+    }
+
+    if (tutorialSystem) {
+      const tut = tutorialSystem.getProgress();
+      const tutBadge = document.getElementById('tutorial-progress-badge');
+      if (tutBadge) {
+        tutBadge.textContent = tut.allCompleted
+          ? '🏅 5/5 COMPLETE'
+          : `🎓 STEP ${tut.completedCount + 1}/${tut.totalSteps}`;
+      }
+      const tutTitle = document.getElementById('tutorial-step-title');
+      if (tutTitle && tut.currentStep) {
+        tutTitle.textContent = tut.allCompleted
+          ? 'All Onboarding Objectives Complete!'
+          : tut.currentStep.title;
+      }
+      const tutInst = document.getElementById('tutorial-step-instruction');
+      if (tutInst && tut.currentStep) {
+        tutInst.textContent = tut.allCompleted
+          ? 'Conquer all 3 Nimbus Campaign Scenarios or challenge Aggressive AI!'
+          : tut.currentStep.instruction;
+      }
+      const tutPills = document.getElementById('tutorial-step-pills');
+      if (tutPills) {
+        tutPills.innerHTML = tut.steps
+          .map((s) => {
+            const mark = s.completed ? '✓' : s.order;
+            const style = s.completed
+              ? 'background:rgba(16,185,129,0.22);color:#34d399;border:1px solid rgba(52,211,153,0.45);'
+              : (tut.currentStep && tut.currentStep.id === s.id
+                ? 'background:rgba(245,158,11,0.22);color:#fbbf24;border:1px solid rgba(245,158,11,0.5);'
+                : 'background:rgba(30,41,59,0.6);color:#94a3b8;border:1px solid rgba(148,163,184,0.25);');
+            return `<span style="padding:1px 6px;border-radius:4px;font-size:11px;font-weight:600;${style}" title="${s.title}">[${mark}] ${s.shortLabel.replace(/^\d+\.\s*/, '')}</span>`;
+          })
           .join('');
       }
     }

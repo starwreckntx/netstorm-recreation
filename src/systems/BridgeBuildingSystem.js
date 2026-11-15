@@ -91,6 +91,7 @@ export class BridgeBuildingSystem {
   }
 
   init(world) {
+    this.world = world;
     world.setResource('bridgeSystem', this);
     if (!world.getResource('islandConnectivity')) {
       world.setResource('islandConnectivity', new Map());
@@ -117,6 +118,12 @@ export class BridgeBuildingSystem {
   rotateActivePiece(steps = 1) {
     const mod = this.grid.topology === 'hex-isometric' ? 6 : 4;
     this.rotationSteps = (((this.rotationSteps + steps) % mod) + mod) % mod;
+    if (this.world) {
+      this.world.emit('bridge:rotated', {
+        rotationSteps: this.rotationSteps,
+        topology: this.grid.topology,
+      });
+    }
     return this.rotationSteps;
   }
 
