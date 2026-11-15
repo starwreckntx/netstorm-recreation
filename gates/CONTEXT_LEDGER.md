@@ -1,0 +1,41 @@
+# NetStorm Recreation — Context Continuity Ledger (`CONTEXT_LEDGER.md`)
+
+> **Purpose**: This ledger is the cross-gate memory backbone. At the start of any work session or after context compaction, read `gates/STATE.json`, `gates/STEER.md`, and the latest Gate Snapshot below (or run `python3 scripts/gate.py brief`) to recover 100% of architectural invariants, ECS schemas, and user steering directives.
+
+---
+
+## Core Architectural Invariants (Must Hold Across All Gates)
+
+1. **Zero-Build Native ES Modules**: All game code in `src/` uses standard ES module imports (`import { ... } from './...'`) so it runs directly in the browser AND in the JavaScriptCore (`jsc`) test harness without external bundlers.
+2. **Entity-Component System (`src/ecs/World.js`)**:
+   - Entities are numeric IDs (`number`).
+   - Components are plain data objects registered by component type name (`Position`, `IslandTile`, `StormGeyser`, `BridgeTile`, `Priest`, `ResourceGatherer`, `EnergySource`, `EnergyConsumer`, `Attack`, `Defense`, `Health`, `Altar`).
+   - Systems extend or implement `{ name, update(world, dt) }` and query entities via `world.query(['ComponentA', 'ComponentB'])`.
+3. **Dual-Mode Isometric Coordinate System (`src/grid/IsometricGrid.js`)**:
+   - All world coordinates use `(q, r, elevation)` axial/grid coordinates.
+   - `grid.gridToScreen(q, r, elevation)` and `grid.screenToGrid(screenX, screenY)` dynamically honor `steerConfig.gridTopology` (`"hex-isometric"` vs `"square-isometric"`).
+   - `grid.getNeighbors(q, r)` returns 6 neighbors in `"hex-isometric"` mode and 4 cardinal (or 8 diagonal) neighbors in `"square-isometric"` mode.
+   - Screen drawing coordinates snap to integers (`Math.round`) per Blueprint §3.1/§7.1 performance recommendations.
+4. **Live Steering Binding (`src/config/steerConfig.js`)**:
+   - Auto-generated/synced by `scripts/gate.py` from `gates/STATE.json`, and overridable at runtime in the browser via the **Gate & Steer HUD**.
+
+---
+
+## Gate Snapshots
+
+### [Gate G0] Repo Scaffold, ECS Kernel & Gate/Steer Continuity Engine (Active)
+- **Status**: `ready_for_review`
+- **Blueprint Coverage**:
+  - **§1 & §2**: Nimbus floating sky island theme, 4 Furies palette (`Sun`, `Wind`, `Rain`, `Thunder`), Storm Geyser & Altar concepts.
+  - **§3 & §7**: Layered HTML5 Canvas rendering (`#sky-canvas` static/parallax background + `#world-canvas` depth-sorted isometric entities) with integer coordinate snapping and `requestAnimationFrame` loop.
+  - **§4**: Full mathematical implementation of both **Hexagonal Isometric** (`axial q,r`) and **Square Diamond Isometric** grids, with live toggle in the Steer HUD.
+  - **§5**: Complete `World` ECS kernel with entity lifecycle, component bitmask/map queries, deterministic `tick(dt)`, and initial systems (`IslandRenderSystem`, `GeyserAnimationSystem`, `BridgePreviewSystem`).
+- **Next Gate (`G1`) Target**:
+  - Multi-island Nimbus archipelago generation (`src/world/IslandGenerator.js`), multi-tier cliff elevation rendering, interactive Storm Geyser crystal emission, minimap, and camera pan/zoom controls.
+
+### [Gate G0 -> G1] Handoff Snapshot (2026-11-15)
+- **Completed Gate**: `G0` — Repo Scaffold, ECS Kernel & Gate/Steer Continuity Engine
+- **Verification**: All required files & JSC suites (`tests/g0_ecs_and_grid.test.js`) passed.
+- **Summary**: Implemented ECS World kernel, dual-topology hex/square IsometricGrid math, HTML5 layered viewport & Steer HUD scaffold.
+- **Active Steer Snapshot**: `{"gridTopology": "hex-isometric", "rendererMode": "layered-canvas-webgl-ready", "defaultFaction": "sun", "tileWidth": 64, "tileHeight": 32, "bridgeStabilizeSeconds": 4.0, "unconnectedBridgeDecaySeconds": 16.0, "startingStormCrystals": 750, "cameraZoomDefault": 1.0, "audioEnabled": true}`
+- **Now Entering**: `G1` — World of Nimbus: Floating Islands, Elevation & Storm Geysers

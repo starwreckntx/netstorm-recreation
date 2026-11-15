@@ -1,0 +1,165 @@
+{
+  "project": "NetStorm: Islands at War \u2014 Browser Recreation",
+  "version": "0.1.0",
+  "currentGate": "G1",
+  "gateStatus": "in_progress",
+  "completedGates": [
+    "G0"
+  ],
+  "steer": {
+    "gridTopology": "hex-isometric",
+    "rendererMode": "layered-canvas-webgl-ready",
+    "defaultFaction": "sun",
+    "tileWidth": 64,
+    "tileHeight": 32,
+    "bridgeStabilizeSeconds": 4.0,
+    "unconnectedBridgeDecaySeconds": 16.0,
+    "startingStormCrystals": 750,
+    "cameraZoomDefault": 1.0,
+    "audioEnabled": true
+  },
+  "gates": {
+    "G0": {
+      "id": "G0",
+      "name": "Repo Scaffold, ECS Kernel & Gate/Steer Continuity Engine",
+      "blueprintSections": [
+        "1",
+        "3",
+        "4",
+        "5"
+      ],
+      "testFiles": [
+        "tests/g0_ecs_and_grid.test.js"
+      ],
+      "requiredFiles": [
+        "index.html",
+        "src/ecs/World.js",
+        "src/grid/IsometricGrid.js",
+        "src/config/steerConfig.js",
+        "src/main.js"
+      ]
+    },
+    "G1": {
+      "id": "G1",
+      "name": "World of Nimbus: Floating Islands, Elevation & Storm Geysers",
+      "blueprintSections": [
+        "2.1",
+        "2.2",
+        "4.1",
+        "4.2",
+        "4.3"
+      ],
+      "testFiles": [
+        "tests/g0_ecs_and_grid.test.js",
+        "tests/g1_islands_and_geysers.test.js"
+      ],
+      "requiredFiles": [
+        "src/world/IslandGenerator.js",
+        "src/ecs/components.js"
+      ]
+    },
+    "G2": {
+      "id": "G2",
+      "name": "Tetris-Style Bridge-Building & Structural Stability System",
+      "blueprintSections": [
+        "1",
+        "2.1",
+        "4.2",
+        "5"
+      ],
+      "testFiles": [
+        "tests/g0_ecs_and_grid.test.js",
+        "tests/g1_islands_and_geysers.test.js",
+        "tests/g2_bridge_mechanics.test.js"
+      ],
+      "requiredFiles": [
+        "src/systems/BridgeBuildingSystem.js"
+      ]
+    },
+    "G3": {
+      "id": "G3",
+      "name": "Bridge-Aware A* Pathfinding & Dynamic Obstacle Navigation",
+      "blueprintSections": [
+        "6.1",
+        "6.2",
+        "6.3",
+        "6.4",
+        "6.5"
+      ],
+      "testFiles": [
+        "tests/g0_ecs_and_grid.test.js",
+        "tests/g3_pathfinding.test.js"
+      ],
+      "requiredFiles": [
+        "src/pathfinding/AStarPathfinder.js"
+      ]
+    },
+    "G4": {
+      "id": "G4",
+      "name": "High Priest, Golems/Transports & Storm Crystal Economy",
+      "blueprintSections": [
+        "2.1",
+        "5"
+      ],
+      "testFiles": [
+        "tests/g0_ecs_and_grid.test.js",
+        "tests/g4_economy_and_units.test.js"
+      ],
+      "requiredFiles": [
+        "src/systems/ResourceGatheringSystem.js"
+      ]
+    },
+    "G5": {
+      "id": "G5",
+      "name": "Elemental Factions, Energy Grid & Stationary Combat Structures",
+      "blueprintSections": [
+        "1",
+        "2.1",
+        "5"
+      ],
+      "testFiles": [
+        "tests/g0_ecs_and_grid.test.js",
+        "tests/g5_factions_and_combat.test.js"
+      ],
+      "requiredFiles": [
+        "src/systems/EnergyManagementSystem.js",
+        "src/systems/CombatSystem.js"
+      ]
+    },
+    "G6": {
+      "id": "G6",
+      "name": "High Priest Capture, Altar Sacrifice & Tech Progression",
+      "blueprintSections": [
+        "1",
+        "2.1",
+        "2.3",
+        "5"
+      ],
+      "testFiles": [
+        "tests/g0_ecs_and_grid.test.js",
+        "tests/g6_capture_and_progression.test.js"
+      ],
+      "requiredFiles": [
+        "src/systems/PriestCaptureSystem.js",
+        "src/systems/ProgressionSystem.js"
+      ]
+    },
+    "G7": {
+      "id": "G7",
+      "name": "Web Audio Soundscape, Asset Atlas Pipeline & Multiplayer Lockstep",
+      "blueprintSections": [
+        "7",
+        "8",
+        "9"
+      ],
+      "testFiles": [
+        "tests/g0_ecs_and_grid.test.js",
+        "tests/g7_audio_and_netcode.test.js"
+      ],
+      "requiredFiles": [
+        "src/audio/WebAudioSystem.js",
+        "src/assets/AssetManager.js"
+      ]
+    }
+  }
+}

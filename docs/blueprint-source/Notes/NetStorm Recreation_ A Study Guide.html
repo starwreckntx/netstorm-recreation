@@ -1,0 +1,49 @@
+<h2 id="netstorm-browser-based-recreation-study-guide">NetStorm: Browser-Based Recreation Study Guide</h2>
+<h3 id="quiz">Quiz</h3>
+<ol>
+<li>What was the primary objective for victory in the original NetStorm: Islands at War?</li>
+<li>Describe the unique bridge-building mechanic in NetStorm and its strategic importance.</li>
+<li>Name the four elemental factions in NetStorm and explain how they added depth to the gameplay.</li>
+<li>What is the fundamental difference in unit control between NetStorm and traditional real-time strategy games?</li>
+<li>Explain the role of storm crystals in NetStorm&#39;s resource management system.</li>
+<li>What are the two primary rendering technologies considered for the browser-based recreation, and what is a key advantage of each?</li>
+<li>Briefly describe the Entity-Component System (ECS) architecture and its benefits for game development.</li>
+<li>Why is the A* algorithm a suitable choice for pathfinding in the NetStorm recreation? How must it be adapted for the game&#39;s unique mechanics?</li>
+<li>Name three key performance optimization techniques that can be applied when using HTML5 Canvas for game rendering.</li>
+<li>What are sprite sheets and texture atlases, and why are they beneficial for game asset management and performance?</li>
+</ol>
+<h3 id="quiz-answer-key">Quiz Answer Key</h3>
+<ol>
+<li>The primary objective for victory in NetStorm was to capture the enemy High Priest and sacrifice them at the player&#39;s altar. This was a distinct objective compared to the total annihilation focus of many other RTS games.</li>
+<li>The bridge-building mechanic involved placing randomized tiles of varying lengths to connect islands. These bridges were crucial for territorial expansion, accessing resources, and deploying structures, making it a puzzle-like and strategically vital element.</li>
+<li>The four elemental factions were Sun, Wind, Rain, and Thunder. Each faction provided a unique set of units, structures, and strategic options, leading to diverse gameplay experiences and increased replayability.</li>
+<li>Unlike traditional RTS games where players directly control mobile combat units, NetStorm focused on the strategic placement of stationary military and support structures that operated autonomously within their defined parameters.</li>
+<li>Storm crystals were the primary resource in NetStorm, harvested from geysers scattered across the map. They served as the currency required for constructing buildings, researching upgrades, and deploying the limited mobile transport units.</li>
+<li>The two primary rendering technologies are HTML5 Canvas and WebGL. Canvas offers a straightforward API for 2D rendering, while WebGL provides hardware acceleration through the GPU, leading to potentially better performance for complex graphics.</li>
+<li>ECS is an architectural pattern where game logic is separated into Entities (simple identifiers), Components (data containers), and Systems (logic that operates on entities based on their components). It promotes flexibility, reusability, and maintainability.</li>
+<li>The A* algorithm is efficient for finding the shortest paths on a grid, which is relevant to NetStorm&#39;s tile-based world. It needs to be adapted to consider the bridge network as the traversable pathways and dynamically update when bridges are built or destroyed.</li>
+<li>Three key HTML5 Canvas optimization techniques include layer management (using multiple canvases), utilizing sprite sheets, and implementing efficient redrawing strategies (only updating changed areas).</li>
+<li>Sprite sheets combine multiple small images into a single larger image file, while texture atlases do the same for textures in 3D rendering. They reduce the number of HTTP requests, improve loading times, and optimize rendering by minimizing draw calls and texture switching.</li>
+</ol>
+<h3 id="essay-format-questions">Essay Format Questions</h3>
+<ol>
+<li>Analyze the core gameplay loop of NetStorm: Islands at War, emphasizing the interplay between base building, bridge construction, resource management, and the victory condition. Discuss how these elements contributed to the game&#39;s unique identity within the real-time strategy genre.</li>
+<li>Evaluate the technical considerations and trade-offs involved in choosing between HTML5 Canvas and WebGL for rendering the 2D isometric graphics of a browser-based NetStorm recreation. Justify your recommended choice based on performance, complexity, and the nature of the game&#39;s visuals.</li>
+<li>Discuss the advantages of adopting the Entity-Component System (ECS) architecture for developing the game logic of the NetStorm recreation. Provide specific examples of how different game elements (e.g., units, structures, bridges) could be structured using entities and components, and how systems would manage their behavior.</li>
+<li>Explain the challenges of implementing pathfinding in the NetStorm recreation, considering the dynamic bridge-building mechanic and potential for other dynamic obstacles. Describe how the A* algorithm could be adapted to address these challenges and ensure efficient navigation for mobile units.</li>
+<li>Outline a comprehensive asset management strategy for the browser-based NetStorm recreation, addressing key aspects such as organization, optimization (compression and sprite sheets), loading strategies (preloading and lazy loading), and the role of the Web Audio API in creating an immersive soundscape.</li>
+</ol>
+<h3 id="glossary-of-key-terms">Glossary of Key Terms</h3>
+<ul>
+<li><strong>Real-Time Strategy (RTS):</strong> A genre of strategy video games that does not progress incrementally in turns. Players position and maneuver units and structures under their control to secure areas of the map and/or destroy their opponents&#39; assets.</li>
+<li><strong>Isometric Perspective:</strong> A method of visually representing three-dimensional objects in two dimensions using parallel lines to convey depth, often at a 45-degree angle.</li>
+<li><strong>HTML5 Canvas:</strong> An HTML element that provides APIs for drawing graphics, animations, and other visual images on the fly (dynamically) via JavaScript.</li>
+<li><strong>WebGL (Web Graphics Library):</strong> A JavaScript API for rendering interactive 2D and 3D graphics within any compatible web browser without the use of plug-ins. It leverages the device&#39;s GPU for hardware-accelerated rendering.</li>
+<li><strong>Entity-Component System (ECS):</strong> A software architectural pattern used primarily in game development. It favors composition over inheritance by defining entities as containers of data (Components), with systems operating on entities that possess specific sets of components.</li>
+<li><strong>Pathfinding Algorithm:</strong> An algorithm used to find a sequence of valid moves from a starting point to a destination, often used in games for character movement and AI decision-making. Examples include A*, Dijkstra&#39;s, and Breadth-First Search.</li>
+<li><em><em>A</em> Algorithm:</em>* A widely used pathfinding algorithm that finds the shortest path between two nodes in a graph by using a heuristic function to prioritize the exploration of promising paths.</li>
+<li><strong>Hexagonal Grid:</strong> A tiling of a plane by regular hexagons. In game development, it provides an alternative to square grids, often offering more natural movement and adjacency relationships.</li>
+<li><strong>Sprite Sheet:</strong> A bitmap image file that contains multiple smaller graphics (sprites) arranged in a grid. Using sprite sheets can improve performance by reducing the number of individual image requests.</li>
+<li><strong>Texture Atlas:</strong> Similar to a sprite sheet, a texture atlas combines multiple smaller textures into a single larger texture. This is commonly used in 3D graphics to optimize rendering performance by reducing texture switching.</li>
+<li><strong>Web Audio API:</strong> A powerful JavaScript API for processing and synthesizing audio in web applications. It allows for complex audio manipulation, sound effects, and background music implementation.</li>
+</ul>
