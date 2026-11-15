@@ -245,6 +245,14 @@ function mountBrowserUI(session) {
     if (objEl) {
       objEl.textContent = `${activeSession.scenarioSpec.title}: ${activeSession.scenarioSpec.objectiveText}`;
     }
+    const subEl = document.getElementById('hud-subtitle');
+    if (subEl) {
+      subEl.textContent = `${activeSession.scenarioSpec.title} • ${activeSession.scenarioSpec.objectiveText}`;
+    }
+    const inspEl = document.getElementById('tile-inspector');
+    if (inspEl) {
+      inspEl.textContent = `🎯 ${activeSession.scenarioSpec.title} — ${activeSession.scenarioSpec.objectiveText}`;
+    }
     showBanner(`🗺️ Loaded ${activeSession.scenarioSpec.title}`);
   };
   window.reloadNetStormScenario = switchScenario;
@@ -370,6 +378,20 @@ function mountBrowserUI(session) {
       pill.style.borderColor = 'rgba(52, 211, 153, 0.5)';
     }
     showBanner(`✅ Gate ${GATE_META.currentGate} Approved! Reply "continue" in chat to advance to the next gate.`);
+  });
+
+  document.getElementById('btn-steer-rebuild')?.addEventListener('click', () => {
+    const scenarioId = steerConfig.activeScenario || activeSession.scenarioSpec?.id || 'mission_1_sun_sanctuary';
+    switchScenario(scenarioId);
+    syncSteerHud();
+    const pill = document.getElementById('gate-status-pill');
+    if (pill) {
+      pill.textContent = `🧭 STEERED & REBUILT (${GATE_META.currentGate})`;
+      pill.style.background = 'rgba(56, 189, 248, 0.22)';
+      pill.style.color = '#38bdf8';
+      pill.style.borderColor = 'rgba(56, 189, 248, 0.5)';
+    }
+    showBanner(`🧭 Rebuilt ${activeSession.scenarioSpec.title} with active Steer configuration!`);
   });
 
   // World Canvas Mouse Interaction

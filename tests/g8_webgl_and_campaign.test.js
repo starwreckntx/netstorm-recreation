@@ -132,6 +132,27 @@ function runG8Tests() {
   assert(objAfter.status === 'victory', `Expected status 'victory' after sacrifice, got ${objAfter.status}`);
   assert(objAfter.playerSacrifices === 1, 'playerSacrifices must increment to 1');
 
+  // Verify dynamic lightningOrigin UV update on triggerLightningBolt
+  const boltUv = webglPipeline.triggerLightningBolt(-8, 3, 6, -2, '#facc15');
+  assert(
+    boltUv && (webglPipeline.lightningOrigin[0] !== 0.5 || webglPipeline.lightningOrigin[1] !== 0.5),
+    `Expected lightningOrigin UV to update toward target screen coords, got [${webglPipeline.lightningOrigin.join(', ')}]`
+  );
+
+  // Verify rapid scenario switching + WebGL toggle while Transport is carrying a stunned Priest
+  const edgeM1 = createNetStormSession({ scenarioId: 'mission_1_sun_sanctuary', seed: 1997, aiEnabled: false });
+  edgeM1.combatSystem.applyDamage(edgeM1.world, edgeM1.enemyPriestId, 999, { owner: 'player', faction: 'thunder' });
+  const golemComp = edgeM1.world.getComponent(edgeM1.playerGolemId, 'ResourceGatherer');
+  golemComp.state = 'carrying_priest';
+  golemComp.targetPriestId = edgeM1.enemyPriestId;
+  updateSteerConfig({ webglShadersEnabled: false });
+  edgeM1.world.tick(0.1);
+  assert(edgeM1.webglPipeline.getActiveParticles().length === 0, 'Particles must remain 0 when shaders disabled during priest carry');
+  updateSteerConfig({ webglShadersEnabled: true, activeScenario: 'mission_2_tempest_crossing' });
+  const edgeM2 = createNetStormSession({ scenarioId: 'mission_2_tempest_crossing', seed: 1997, aiEnabled: false });
+  edgeM2.world.tick(0.1);
+  assert(edgeM2.scenarioSpec.id === 'mission_2_tempest_crossing', 'Should cleanly switch to Mission 2');
+
   // Verify graceful fallback for unknown scenario ID
   const fallbackSpec = getScenarioSpec('non_existent_scenario');
   assert(

@@ -30,6 +30,9 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
         <button id="btn-approve-gate" class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 hover:bg-emerald-500/30 cursor-pointer" title="Mark Gate G8 Approved">
           ✓ Approve Gate
         </button>
+        <button id="btn-steer-rebuild" class="px-2 py-0.5 rounded text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/50 hover:bg-sky-500/30 cursor-pointer" title="Apply Steer &amp; Rebuild Active Scenario">
+          ↻ Steer &amp; Rebuild
+        </button>
         <h2 class="text-[var(--foreground)] font-semibold text-sm">
           NetStorm: Nimbus Engine
         </h2>

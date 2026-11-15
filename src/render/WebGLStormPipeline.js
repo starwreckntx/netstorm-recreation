@@ -308,6 +308,14 @@ export class WebGLStormPipeline {
     };
     this.lightningBolts.push(bolt);
     this.lightningFlash = 0.85;
+    if (this.grid) {
+      const w = (this.canvas && this.canvas.width) || 800;
+      const h = (this.canvas && this.canvas.height) || 480;
+      const scr = this.grid.gridToScreen(toQ, toR, 1.4, { x: w * 0.5, y: h * 0.5, zoom: 1.0 });
+      const u = Math.max(0, Math.min(1, scr.x / Math.max(1, w)));
+      const v = Math.max(0, Math.min(1, 1.0 - scr.y / Math.max(1, h)));
+      this.lightningOrigin = [u, v];
+    }
     return bolt;
   }
 
@@ -360,6 +368,9 @@ export class WebGLStormPipeline {
       if (this.gl) {
         this.gl.clearColor(0, 0, 0, 0);
         this.gl.clear(this.gl.COLOR_BUFFER_BIT);
+      }
+      if (this.fallbackCtx && this.canvas) {
+        this.fallbackCtx.clearRect(0, 0, this.canvas.width, this.canvas.height);
       }
       return;
     }

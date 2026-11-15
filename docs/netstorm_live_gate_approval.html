@@ -17,6 +17,9 @@
         <button id="btn-approve-gate" class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 hover:bg-emerald-500/30 cursor-pointer" title="Mark Gate G8 Approved">
           ✓ Approve Gate
         </button>
+        <button id="btn-steer-rebuild" class="px-2 py-0.5 rounded text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/50 hover:bg-sky-500/30 cursor-pointer" title="Apply Steer &amp; Rebuild Active Scenario">
+          ↻ Steer &amp; Rebuild
+        </button>
         <h2 class="text-[var(--foreground)] font-semibold text-sm">
           NetStorm: Nimbus Engine
         </h2>
@@ -4617,6 +4620,14 @@ class WebGLStormPipeline {
     };
     this.lightningBolts.push(bolt);
     this.lightningFlash = 0.85;
+    if (this.grid) {
+      const w = (this.canvas && this.canvas.width) || 800;
+      const h = (this.canvas && this.canvas.height) || 480;
+      const scr = this.grid.gridToScreen(toQ, toR, 1.4, { x: w * 0.5, y: h * 0.5, zoom: 1.0 });
+      const u = Math.max(0, Math.min(1, scr.x / Math.max(1, w)));
+      const v = Math.max(0, Math.min(1, 1.0 - scr.y / Math.max(1, h)));
+      this.lightningOrigin = [u, v];
+    }
     return bolt;
   }
 
@@ -4669,6 +4680,9 @@ class WebGLStormPipeline {
       if (this.gl) {
         this.gl.clearColor(0, 0, 0, 0);
         this.gl.clear(this.gl.COLOR_BUFFER_BIT);
+      }
+      if (this.fallbackCtx && this.canvas) {
+        this.fallbackCtx.clearRect(0, 0, this.canvas.width, this.canvas.height);
       }
       return;
     }
@@ -5673,6 +5687,14 @@ function mountBrowserUI(session) {
     if (objEl) {
       objEl.textContent = `${activeSession.scenarioSpec.title}: ${activeSession.scenarioSpec.objectiveText}`;
     }
+    const subEl = document.getElementById('hud-subtitle');
+    if (subEl) {
+      subEl.textContent = `${activeSession.scenarioSpec.title} • ${activeSession.scenarioSpec.objectiveText}`;
+    }
+    const inspEl = document.getElementById('tile-inspector');
+    if (inspEl) {
+      inspEl.textContent = `🎯 ${activeSession.scenarioSpec.title} — ${activeSession.scenarioSpec.objectiveText}`;
+    }
     showBanner(`🗺️ Loaded ${activeSession.scenarioSpec.title}`);
   };
   window.reloadNetStormScenario = switchScenario;
@@ -5798,6 +5820,20 @@ function mountBrowserUI(session) {
       pill.style.borderColor = 'rgba(52, 211, 153, 0.5)';
     }
     showBanner(`✅ Gate ${GATE_META.currentGate} Approved! Reply "continue" in chat to advance to the next gate.`);
+  });
+
+  document.getElementById('btn-steer-rebuild')?.addEventListener('click', () => {
+    const scenarioId = steerConfig.activeScenario || activeSession.scenarioSpec?.id || 'mission_1_sun_sanctuary';
+    switchScenario(scenarioId);
+    syncSteerHud();
+    const pill = document.getElementById('gate-status-pill');
+    if (pill) {
+      pill.textContent = `🧭 STEERED & REBUILT (${GATE_META.currentGate})`;
+      pill.style.background = 'rgba(56, 189, 248, 0.22)';
+      pill.style.color = '#38bdf8';
+      pill.style.borderColor = 'rgba(56, 189, 248, 0.5)';
+    }
+    showBanner(`🧭 Rebuilt ${activeSession.scenarioSpec.title} with active Steer configuration!`);
   });
 
   // World Canvas Mouse Interaction
