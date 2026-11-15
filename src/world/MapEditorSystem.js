@@ -121,6 +121,7 @@ export class MapEditorSystem {
     const grid = this.grid || world.getResource('grid');
 
     for (const summary of islands.values()) {
+      summary.tileIds = [];
       summary.rimTileKeys = [];
     }
 
@@ -155,6 +156,10 @@ export class MapEditorSystem {
     const bridgeSys = world.getResource('bridgeSystem');
     if (bridgeSys) {
       bridgeSys.recomputeConnectivity(world);
+    }
+    const navSys = world.getResource('navigationSystem');
+    if (navSys) {
+      navSys.topologyDirty = true;
     }
   }
 
@@ -273,6 +278,45 @@ export class MapEditorSystem {
   }
 
   /**
+   * Finds the nearest walkable island or non-crumbling bridge tile to `(q, r)`.
+   */
+  _findNearestWalkableTile(world, q, r) {
+    const { tileIndex } = this._ensureResources(world);
+    const grid = this.grid || world.getResource('grid');
+
+    if (grid) {
+      for (const n of grid.getNeighbors(q, r)) {
+        const nRec = tileIndex.get(tileKey(n.q, n.r));
+        if (!nRec || nRec.structureId || nRec.geyserId) continue;
+        if (nRec.islandTileId && world.hasEntity(nRec.islandTileId)) return { q: n.q, r: n.r };
+        if (nRec.bridgeTileId && world.hasEntity(nRec.bridgeTileId)) {
+          const bt = world.getComponent(nRec.bridgeTileId, 'BridgeTile');
+          if (bt && bt.state !== 'crumbling') return { q: n.q, r: n.r };
+        }
+      }
+    }
+
+    let bestTile = null;
+    let bestDist = Infinity;
+    for (const rec of tileIndex.values()) {
+      if (rec.q === q && rec.r === r) continue;
+      if (rec.structureId || rec.geyserId) continue;
+      const hasIsland = rec.islandTileId && world.hasEntity(rec.islandTileId);
+      const hasBridge = rec.bridgeTileId && world.hasEntity(rec.bridgeTileId) &&
+        world.getComponent(rec.bridgeTileId, 'BridgeTile')?.state !== 'crumbling';
+      if (!hasIsland && !hasBridge) continue;
+      const d = grid
+        ? grid.distance(q, r, rec.q, rec.r)
+        : Math.abs(q - rec.q) + Math.abs(r - rec.r);
+      if (d < bestDist) {
+        bestDist = d;
+        bestTile = { q: rec.q, r: rec.r };
+      }
+    }
+    return bestTile;
+  }
+
+  /**
    * Erases a floating island tile (and any attached geyser/structure) at `(q, r)`.
    */
   eraseIslandTile(world, q, r) {
@@ -286,9 +330,11 @@ export class MapEditorSystem {
       return { ok: false, reason: `No island tile at (${cleanQ}, ${cleanR})` };
     }
 
+    let destroyedStructure = false;
     if (rec.structureId && world.hasEntity(rec.structureId)) {
       world.destroyEntity(rec.structureId);
       rec.structureId = null;
+      destroyedStructure = true;
     }
 
     if (rec.geyserId && world.hasEntity(rec.geyserId)) {
@@ -318,13 +364,36 @@ export class MapEditorSystem {
       tileIndex.delete(key);
     }
 
+    // Relocate any mobile units standing on the erased void tile to the nearest walkable tile
+    const relocatedUnitIds = [];
+    if (!rec.bridgeTileId) {
+      for (const uid of world.query(['Position', 'Movement'])) {
+        const uPos = world.getComponent(uid, 'Position');
+        if (uPos.q === cleanQ && uPos.r === cleanR) {
+          const safeTile = this._findNearestWalkableTile(world, cleanQ, cleanR);
+          if (safeTile) {
+            uPos.q = safeTile.q;
+            uPos.r = safeTile.r;
+            uPos.visualQ = safeTile.q;
+            uPos.visualR = safeTile.r;
+            relocatedUnitIds.push(uid);
+          }
+        }
+      }
+    }
+
     this.recomputeIslandRims(world);
+    if (destroyedStructure) {
+      const energySys = world.getResource('energySystem');
+      if (energySys) energySys.update(world);
+    }
     this.editHistory.push({ action: 'erase_island', q: cleanQ, r: cleanR, islandId });
-    world.emit('editor:tile_erased', { q: cleanQ, r: cleanR, islandId, removedEntityId });
+    world.emit('editor:tile_erased', { q: cleanQ, r: cleanR, islandId, removedEntityId, relocatedUnitIds });
 
     return {
       ok: true,
       removedEntityId,
+      relocatedUnitIds,
       q: cleanQ,
       r: cleanR,
     };
@@ -395,6 +464,8 @@ export class MapEditorSystem {
       if (options.replaceStructure) {
         world.destroyEntity(rec.structureId);
         rec.structureId = null;
+        const energySys = world.getResource('energySystem');
+        if (energySys) energySys.update(world);
       } else {
         return { ok: false, reason: `Tile (${cleanQ}, ${cleanR}) already has a structure` };
       }
@@ -443,6 +514,8 @@ export class MapEditorSystem {
       summary.geyserIds.push(geyserEntity);
     }
 
+    const navSys = world.getResource('navigationSystem');
+    if (navSys) navSys.topologyDirty = true;
     this.editHistory.push({ action: 'place_geyser', q: cleanQ, r: cleanR, crystals });
     world.emit('editor:geyser_placed', { q: cleanQ, r: cleanR, geyserId: geyserEntity, crystals });
 
@@ -484,6 +557,8 @@ export class MapEditorSystem {
       summary.geyserIds = summary.geyserIds.filter((id) => id !== removedGeyserId);
     }
 
+    const navSys = world.getResource('navigationSystem');
+    if (navSys) navSys.topologyDirty = true;
     this.editHistory.push({ action: 'remove_geyser', q: cleanQ, r: cleanR });
     world.emit('editor:geyser_removed', { q: cleanQ, r: cleanR, removedGeyserId });
 

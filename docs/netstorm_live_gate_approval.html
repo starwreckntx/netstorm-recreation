@@ -4934,6 +4934,26 @@ class FurySpellSystem {
     this.cooldowns[owner][spellId] = Math.max(0, Number(seconds) || 0);
   }
 
+  _registerTimedEffect(kind, owner, spellId, duration, entityIds) {
+    if (!Array.isArray(entityIds) || entityIds.length === 0) return;
+    const affectedSet = new Set(entityIds);
+    for (let i = this.activeEffects.length - 1; i >= 0; i -= 1) {
+      const existing = this.activeEffects[i];
+      if (existing.kind !== kind) continue;
+      existing.entityIds = existing.entityIds.filter((id) => !affectedSet.has(id));
+      if (existing.entityIds.length === 0) {
+        this.activeEffects.splice(i, 1);
+      }
+    }
+    this.activeEffects.push({
+      kind,
+      owner,
+      spellId,
+      remaining: duration,
+      entityIds: Array.from(affectedSet),
+    });
+  }
+
   _getEntityOwner(world, entityId) {
     const st = world.getComponent(entityId, 'Structure');
     if (st) return st.owner;
@@ -5069,13 +5089,13 @@ class FurySpellSystem {
       }
 
       if (summary.boostedGeneratorIds.length > 0) {
-        this.activeEffects.push({
-          kind: 'sun_generator_boost',
+        this._registerTimedEffect(
+          'sun_generator_boost',
           owner,
-          spellId: resolvedId,
-          remaining: spec.duration,
-          entityIds: summary.boostedGeneratorIds.slice(),
-        });
+          resolvedId,
+          spec.duration,
+          summary.boostedGeneratorIds
+        );
       }
       if (energySys) {
         energySys.update(world);
@@ -5131,13 +5151,13 @@ class FurySpellSystem {
       }
 
       if (summary.slowedUnitIds.length > 0 || summary.hastenedUnitIds.length > 0) {
-        this.activeEffects.push({
-          kind: 'wind_speed_mod',
+        this._registerTimedEffect(
+          'wind_speed_mod',
           owner,
-          spellId: resolvedId,
-          remaining: spec.duration,
-          entityIds: [...summary.slowedUnitIds, ...summary.hastenedUnitIds],
-        });
+          resolvedId,
+          spec.duration,
+          [...summary.slowedUnitIds, ...summary.hastenedUnitIds]
+        );
       }
       if (webgl) {
         webgl.spawnParticleBurst(q, r, 'wind', 18);
@@ -5168,13 +5188,13 @@ class FurySpellSystem {
       }
 
       if (summary.frozenTowerIds.length > 0) {
-        this.activeEffects.push({
-          kind: 'rain_tower_freeze',
+        this._registerTimedEffect(
+          'rain_tower_freeze',
           owner,
-          spellId: resolvedId,
-          remaining: spec.freezeDuration,
-          entityIds: summary.frozenTowerIds.slice(),
-        });
+          resolvedId,
+          spec.freezeDuration,
+          summary.frozenTowerIds
+        );
       }
       if (webgl) {
         webgl.spawnParticleBurst(q, r, 'rain', 20);
@@ -5450,6 +5470,7 @@ class MapEditorSystem {
     const grid = this.grid || world.getResource('grid');
 
     for (const summary of islands.values()) {
+      summary.tileIds = [];
       summary.rimTileKeys = [];
     }
 
@@ -5484,6 +5505,10 @@ class MapEditorSystem {
     const bridgeSys = world.getResource('bridgeSystem');
     if (bridgeSys) {
       bridgeSys.recomputeConnectivity(world);
+    }
+    const navSys = world.getResource('navigationSystem');
+    if (navSys) {
+      navSys.topologyDirty = true;
     }
   }
 
@@ -5602,6 +5627,45 @@ class MapEditorSystem {
   }
 
   /**
+   * Finds the nearest walkable island or non-crumbling bridge tile to `(q, r)`.
+   */
+  _findNearestWalkableTile(world, q, r) {
+    const { tileIndex } = this._ensureResources(world);
+    const grid = this.grid || world.getResource('grid');
+
+    if (grid) {
+      for (const n of grid.getNeighbors(q, r)) {
+        const nRec = tileIndex.get(tileKey(n.q, n.r));
+        if (!nRec || nRec.structureId || nRec.geyserId) continue;
+        if (nRec.islandTileId && world.hasEntity(nRec.islandTileId)) return { q: n.q, r: n.r };
+        if (nRec.bridgeTileId && world.hasEntity(nRec.bridgeTileId)) {
+          const bt = world.getComponent(nRec.bridgeTileId, 'BridgeTile');
+          if (bt && bt.state !== 'crumbling') return { q: n.q, r: n.r };
+        }
+      }
+    }
+
+    let bestTile = null;
+    let bestDist = Infinity;
+    for (const rec of tileIndex.values()) {
+      if (rec.q === q && rec.r === r) continue;
+      if (rec.structureId || rec.geyserId) continue;
+      const hasIsland = rec.islandTileId && world.hasEntity(rec.islandTileId);
+      const hasBridge = rec.bridgeTileId && world.hasEntity(rec.bridgeTileId) &&
+        world.getComponent(rec.bridgeTileId, 'BridgeTile')?.state !== 'crumbling';
+      if (!hasIsland && !hasBridge) continue;
+      const d = grid
+        ? grid.distance(q, r, rec.q, rec.r)
+        : Math.abs(q - rec.q) + Math.abs(r - rec.r);
+      if (d < bestDist) {
+        bestDist = d;
+        bestTile = { q: rec.q, r: rec.r };
+      }
+    }
+    return bestTile;
+  }
+
+  /**
    * Erases a floating island tile (and any attached geyser/structure) at `(q, r)`.
    */
   eraseIslandTile(world, q, r) {
@@ -5615,9 +5679,11 @@ class MapEditorSystem {
       return { ok: false, reason: `No island tile at (${cleanQ}, ${cleanR})` };
     }
 
+    let destroyedStructure = false;
     if (rec.structureId && world.hasEntity(rec.structureId)) {
       world.destroyEntity(rec.structureId);
       rec.structureId = null;
+      destroyedStructure = true;
     }
 
     if (rec.geyserId && world.hasEntity(rec.geyserId)) {
@@ -5647,13 +5713,36 @@ class MapEditorSystem {
       tileIndex.delete(key);
     }
 
+    // Relocate any mobile units standing on the erased void tile to the nearest walkable tile
+    const relocatedUnitIds = [];
+    if (!rec.bridgeTileId) {
+      for (const uid of world.query(['Position', 'Movement'])) {
+        const uPos = world.getComponent(uid, 'Position');
+        if (uPos.q === cleanQ && uPos.r === cleanR) {
+          const safeTile = this._findNearestWalkableTile(world, cleanQ, cleanR);
+          if (safeTile) {
+            uPos.q = safeTile.q;
+            uPos.r = safeTile.r;
+            uPos.visualQ = safeTile.q;
+            uPos.visualR = safeTile.r;
+            relocatedUnitIds.push(uid);
+          }
+        }
+      }
+    }
+
     this.recomputeIslandRims(world);
+    if (destroyedStructure) {
+      const energySys = world.getResource('energySystem');
+      if (energySys) energySys.update(world);
+    }
     this.editHistory.push({ action: 'erase_island', q: cleanQ, r: cleanR, islandId });
-    world.emit('editor:tile_erased', { q: cleanQ, r: cleanR, islandId, removedEntityId });
+    world.emit('editor:tile_erased', { q: cleanQ, r: cleanR, islandId, removedEntityId, relocatedUnitIds });
 
     return {
       ok: true,
       removedEntityId,
+      relocatedUnitIds,
       q: cleanQ,
       r: cleanR,
     };
@@ -5724,6 +5813,8 @@ class MapEditorSystem {
       if (options.replaceStructure) {
         world.destroyEntity(rec.structureId);
         rec.structureId = null;
+        const energySys = world.getResource('energySystem');
+        if (energySys) energySys.update(world);
       } else {
         return { ok: false, reason: `Tile (${cleanQ}, ${cleanR}) already has a structure` };
       }
@@ -5772,6 +5863,8 @@ class MapEditorSystem {
       summary.geyserIds.push(geyserEntity);
     }
 
+    const navSys = world.getResource('navigationSystem');
+    if (navSys) navSys.topologyDirty = true;
     this.editHistory.push({ action: 'place_geyser', q: cleanQ, r: cleanR, crystals });
     world.emit('editor:geyser_placed', { q: cleanQ, r: cleanR, geyserId: geyserEntity, crystals });
 
@@ -5813,6 +5906,8 @@ class MapEditorSystem {
       summary.geyserIds = summary.geyserIds.filter((id) => id !== removedGeyserId);
     }
 
+    const navSys = world.getResource('navigationSystem');
+    if (navSys) navSys.topologyDirty = true;
     this.editHistory.push({ action: 'remove_geyser', q: cleanQ, r: cleanR });
     world.emit('editor:geyser_removed', { q: cleanQ, r: cleanR, removedGeyserId });
 
@@ -8992,7 +9087,9 @@ function mountBrowserUI(session) {
       q: ePos.q,
       r: ePos.r,
     }, 'player');
-    if (!result.ok) {
+    if (result.ok) {
+      uiState.allowCanvasRecast = true;
+    } else {
       showBanner(`⚡ ${spec ? spec.name : 'Fury Spell'} Active — ${result.reason}. Click any tile to cast!`);
     }
   });
@@ -9248,10 +9345,13 @@ function mountBrowserUI(session) {
       if (!result.found) showBanner('⚠️ Destination unreachable without connecting bridges!');
     } else if (uiState.activeTool === 'spell') {
       const spellId = resolveSpellId(steerConfig.defaultFaction);
+      const ignoreCooldown = Boolean(uiState.allowCanvasRecast);
+      uiState.allowCanvasRecast = false;
       const { result } = activeSession.lockstep.issueCommand('CAST_SPELL', {
         spellId,
         q: tile.q,
         r: tile.r,
+        ignoreCooldown,
       }, 'player');
       if (!result.ok) showBanner(`⚠️ ${result.reason}`);
     } else if (uiState.activeTool === 'sculpt') {
@@ -9353,10 +9453,19 @@ function mountBrowserUI(session) {
       const spellBtn = document.getElementById('btn-cast-spell') || document.querySelector('[data-tool="spell"]');
       if (spellBtn) {
         const spellId = resolveSpellId(steerConfig.defaultFaction);
+        const spec = FURY_SPELL_CATALOG[spellId];
         const cd = furySpellSystem.getCooldownRemaining('player', spellId);
-        spellBtn.textContent = cd > 0
+        const labelText = cd > 0
           ? `⚡ Cast Fury Spell [F] (${Math.ceil(cd)}s)`
           : '⚡ Cast Fury Spell [F]';
+        const costSpan = spellBtn.querySelector('.tool-cost');
+        const labelSpan = spellBtn.querySelector('span:first-child');
+        if (costSpan && labelSpan && labelSpan !== costSpan) {
+          labelSpan.textContent = labelText;
+          if (spec) costSpan.textContent = `${spec.cost} 💎`;
+        } else {
+          spellBtn.textContent = labelText;
+        }
       }
     }
 

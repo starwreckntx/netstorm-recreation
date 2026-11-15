@@ -111,6 +111,26 @@ export class FurySpellSystem {
     this.cooldowns[owner][spellId] = Math.max(0, Number(seconds) || 0);
   }
 
+  _registerTimedEffect(kind, owner, spellId, duration, entityIds) {
+    if (!Array.isArray(entityIds) || entityIds.length === 0) return;
+    const affectedSet = new Set(entityIds);
+    for (let i = this.activeEffects.length - 1; i >= 0; i -= 1) {
+      const existing = this.activeEffects[i];
+      if (existing.kind !== kind) continue;
+      existing.entityIds = existing.entityIds.filter((id) => !affectedSet.has(id));
+      if (existing.entityIds.length === 0) {
+        this.activeEffects.splice(i, 1);
+      }
+    }
+    this.activeEffects.push({
+      kind,
+      owner,
+      spellId,
+      remaining: duration,
+      entityIds: Array.from(affectedSet),
+    });
+  }
+
   _getEntityOwner(world, entityId) {
     const st = world.getComponent(entityId, 'Structure');
     if (st) return st.owner;
@@ -246,13 +266,13 @@ export class FurySpellSystem {
       }
 
       if (summary.boostedGeneratorIds.length > 0) {
-        this.activeEffects.push({
-          kind: 'sun_generator_boost',
+        this._registerTimedEffect(
+          'sun_generator_boost',
           owner,
-          spellId: resolvedId,
-          remaining: spec.duration,
-          entityIds: summary.boostedGeneratorIds.slice(),
-        });
+          resolvedId,
+          spec.duration,
+          summary.boostedGeneratorIds
+        );
       }
       if (energySys) {
         energySys.update(world);
@@ -308,13 +328,13 @@ export class FurySpellSystem {
       }
 
       if (summary.slowedUnitIds.length > 0 || summary.hastenedUnitIds.length > 0) {
-        this.activeEffects.push({
-          kind: 'wind_speed_mod',
+        this._registerTimedEffect(
+          'wind_speed_mod',
           owner,
-          spellId: resolvedId,
-          remaining: spec.duration,
-          entityIds: [...summary.slowedUnitIds, ...summary.hastenedUnitIds],
-        });
+          resolvedId,
+          spec.duration,
+          [...summary.slowedUnitIds, ...summary.hastenedUnitIds]
+        );
       }
       if (webgl) {
         webgl.spawnParticleBurst(q, r, 'wind', 18);
@@ -345,13 +365,13 @@ export class FurySpellSystem {
       }
 
       if (summary.frozenTowerIds.length > 0) {
-        this.activeEffects.push({
-          kind: 'rain_tower_freeze',
+        this._registerTimedEffect(
+          'rain_tower_freeze',
           owner,
-          spellId: resolvedId,
-          remaining: spec.freezeDuration,
-          entityIds: summary.frozenTowerIds.slice(),
-        });
+          resolvedId,
+          spec.freezeDuration,
+          summary.frozenTowerIds
+        );
       }
       if (webgl) {
         webgl.spawnParticleBurst(q, r, 'rain', 20);

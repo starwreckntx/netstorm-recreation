@@ -186,7 +186,7 @@ function runG10Tests() {
     );
   }
 
-  // Spell Edge Cases: insufficient crystals, unknown spell ID, non-finite coordinates
+  // Spell Edge Cases: insufficient crystals, unknown spell ID, non-finite coordinates, overlapping spell casts
   updateSteerConfig({ gridTopology: 'hex-isometric', defaultFaction: 'sun' });
   const lowCrystalSession = createNetStormSession({ seed: 1997, startingCrystals: 10, aiEnabled: false });
   const noFundsRes = lowCrystalSession.castFurySpell('player', 'sun_flare', 0, 0);
@@ -198,6 +198,28 @@ function runG10Tests() {
   assert(badSpellRes.ok === false, 'Unknown spellId must return ok: false');
   const nanCoordRes = lowCrystalSession.castFurySpell('player', 'sun_flare', NaN, 0, { free: true });
   assert(nanCoordRes.ok === false, 'Non-finite target coordinates must return ok: false');
+
+  // Overlapping spell cast test: second wind_cyclone & sun_flare cast before first expires must not reset early
+  const overlapMov = lowCrystalSession.world.getComponent(lowCrystalSession.playerGolemId, 'Movement');
+  const unbuffedSpeed = overlapMov.speed;
+  lowCrystalSession.castFurySpell('player', 'wind_cyclone', 0, 0, { free: true, ignoreCooldown: true });
+  const buffedSpeed = overlapMov.speed;
+  assert(buffedSpeed > unbuffedSpeed, 'First wind_cyclone cast must increase friendly Golem speed');
+  // Advance 4.0s (out of 6.0s duration), then cast overlapping wind_cyclone
+  for (let i = 0; i < 8; i += 1) lowCrystalSession.world.tick(0.5);
+  lowCrystalSession.castFurySpell('player', 'wind_cyclone', 0, 0, { free: true, ignoreCooldown: true });
+  // Advance 3.0s (7.0s total since first cast, 3.0s since second cast -> must STILL be hastened!)
+  for (let i = 0; i < 6; i += 1) lowCrystalSession.world.tick(0.5);
+  assert(
+    overlapMov.speed === buffedSpeed,
+    'Overlapping wind_cyclone cast must keep unit hastened past the first cast expiration time'
+  );
+  // Advance remaining 3.5s past second cast expiration -> must restore baseSpeed
+  for (let i = 0; i < 7; i += 1) lowCrystalSession.world.tick(0.5);
+  assert(
+    overlapMov.speed === unbuffedSpeed,
+    'Unit speed must restore to baseSpeed after the final overlapping wind_cyclone expires'
+  );
 
   // =========================================================================
   // 2. Online Multiplayer Room Synchronization (MultiplayerRoomAdapter)
@@ -446,7 +468,8 @@ function runG10Tests() {
     );
   }
 
-  // Map Editor Edge Cases: erasing empty sky void, toggling rim on empty sky void, malformed JSON
+  // Map Editor Edge Cases: erasing empty sky void, toggling rim on empty sky void, malformed JSON,
+  // and erasing an island tile while a mobile Golem or Generator structure is on it
   const errEditSession = createNetStormSession({ seed: 1997, aiEnabled: false });
   assert(
     errEditSession.mapEditor.eraseIslandTile(errEditSession.world, 99, 99).ok === false,
@@ -463,6 +486,26 @@ function runG10Tests() {
     threwOnBadMapJson = true;
   }
   assert(threwOnBadMapJson, 'importCustomMapJSON must throw on malformed JSON string');
+
+  // Verify erasing an island tile beneath a mobile unit relocates the unit & marks topologyDirty
+  errEditSession.mapEditor.paintIslandTile(errEditSession.world, -4, 3, {
+    islandId: 1,
+    owner: 'player',
+    faction: 'sun',
+  });
+  const gPos = errEditSession.world.getComponent(errEditSession.playerGolemId, 'Position');
+  gPos.q = -4;
+  gPos.r = 3;
+  errEditSession.navigationSystem.topologyDirty = false;
+  const evacuateRes = errEditSession.mapEditor.eraseIslandTile(errEditSession.world, -4, 3);
+  assert(
+    evacuateRes.ok &&
+    evacuateRes.relocatedUnitIds.includes(errEditSession.playerGolemId) &&
+    (gPos.q !== -4 || gPos.r !== 3) &&
+    getTileRecord(errEditSession.world, gPos.q, gPos.r) !== null &&
+    errEditSession.navigationSystem.topologyDirty === true,
+    'eraseIslandTile beneath a mobile unit must relocate the unit to a valid walkable tile and set topologyDirty'
+  );
 
   updateSteerConfig({ ...DEFAULT_STEER_CONFIG });
   print('✓ G10 Online Multiplayer Room Adapter, Elemental Fury Active Spells & Custom Archipelago Map Editor tests passed.');

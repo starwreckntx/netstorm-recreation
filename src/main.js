@@ -363,7 +363,9 @@ function mountBrowserUI(session) {
       q: ePos.q,
       r: ePos.r,
     }, 'player');
-    if (!result.ok) {
+    if (result.ok) {
+      uiState.allowCanvasRecast = true;
+    } else {
       showBanner(`⚡ ${spec ? spec.name : 'Fury Spell'} Active — ${result.reason}. Click any tile to cast!`);
     }
   });
@@ -619,10 +621,13 @@ function mountBrowserUI(session) {
       if (!result.found) showBanner('⚠️ Destination unreachable without connecting bridges!');
     } else if (uiState.activeTool === 'spell') {
       const spellId = resolveSpellId(steerConfig.defaultFaction);
+      const ignoreCooldown = Boolean(uiState.allowCanvasRecast);
+      uiState.allowCanvasRecast = false;
       const { result } = activeSession.lockstep.issueCommand('CAST_SPELL', {
         spellId,
         q: tile.q,
         r: tile.r,
+        ignoreCooldown,
       }, 'player');
       if (!result.ok) showBanner(`⚠️ ${result.reason}`);
     } else if (uiState.activeTool === 'sculpt') {
@@ -724,10 +729,19 @@ function mountBrowserUI(session) {
       const spellBtn = document.getElementById('btn-cast-spell') || document.querySelector('[data-tool="spell"]');
       if (spellBtn) {
         const spellId = resolveSpellId(steerConfig.defaultFaction);
+        const spec = FURY_SPELL_CATALOG[spellId];
         const cd = furySpellSystem.getCooldownRemaining('player', spellId);
-        spellBtn.textContent = cd > 0
+        const labelText = cd > 0
           ? `⚡ Cast Fury Spell [F] (${Math.ceil(cd)}s)`
           : '⚡ Cast Fury Spell [F]';
+        const costSpan = spellBtn.querySelector('.tool-cost');
+        const labelSpan = spellBtn.querySelector('span:first-child');
+        if (costSpan && labelSpan && labelSpan !== costSpan) {
+          labelSpan.textContent = labelText;
+          if (spec) costSpan.textContent = `${spec.cost} 💎`;
+        } else {
+          spellBtn.textContent = labelText;
+        }
       }
     }
 
