@@ -15,7 +15,7 @@ export const DEFAULT_STEER_CONFIG = {
 };
 
 export const GATE_META = {
-  "currentGate": "G6",
+  "currentGate": "G7",
   "gateStatus": "in_progress",
   "completedGates": [
     "G0",
@@ -23,9 +23,10 @@ export const GATE_META = {
     "G2",
     "G3",
     "G4",
-    "G5"
+    "G5",
+    "G6"
   ],
-  "gateName": "High Priest Capture, Altar Sacrifice & Tech Progression"
+  "gateName": "Web Audio Soundscape, Asset Atlas Pipeline & Multiplayer Lockstep"
 };
 
 export const steerConfig = {
