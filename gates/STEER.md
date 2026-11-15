@@ -25,3 +25,5 @@ Whenever `python3 scripts/gate.py steer` is invoked (or edited here), these para
 | `2026-11-15` | `G7` | `gridTopology` | `hex-isometric` (was `square-isometric`) | Restore default hex-isometric topology after passing all 8 gates in square-isometric mode |
 | `2026-11-15` | `G7` | `gridTopology` | `square-isometric` (was `hex-isometric`) | Dual-topology verification pass (square-isometric) |
 | `2026-11-15` | `G7` | `gridTopology` | `hex-isometric` (was `square-isometric`) | Restore default hex-isometric topology after passing all 8 gates in both topologies |
+| `2026-11-15` | `G7` | `gridTopology` | `square-isometric` (was `hex-isometric`) | Compare 4-way diamond grid |
+| `2026-11-15` | `G7` | `gridTopology` | `hex-isometric` (was `square-isometric`) | Restore 6-way hex grid |

@@ -16,8 +16,10 @@ export class IsometricRenderer {
     this.grid = grid;
     this.skyCanvas = options.skyCanvas || null;
     this.worldCanvas = options.worldCanvas || null;
+    this.fxCanvas = options.fxCanvas || null;
     this.minimapCanvas = options.minimapCanvas || null;
     this.bridgePreviewCanvas = options.bridgePreviewCanvas || null;
+    this.webglPipeline = options.webglPipeline || null;
 
     this.skyCtx = this.skyCanvas ? this.skyCanvas.getContext('2d') : null;
     this.worldCtx = this.worldCanvas ? this.worldCanvas.getContext('2d') : null;
@@ -47,6 +49,9 @@ export class IsometricRenderer {
     if (this.worldCanvas) {
       this.worldCanvas.width = width;
       this.worldCanvas.height = height;
+    }
+    if (this.webglPipeline) {
+      this.webglPipeline.resize(width, height);
     }
   }
 
@@ -284,7 +289,13 @@ export class IsometricRenderer {
       }
     }
 
-    // 4. Render interactive placement ghost preview
+    // 4. Render WebGL2 / GPU Storm Shader & Elemental Particle Layer (Blueprint §3.2, §7.2)
+    const webgl = this.webglPipeline || world.getResource('webglPipeline');
+    if (webgl) {
+      webgl.render(world, this.camera, ctx);
+    }
+
+    // 5. Render interactive placement ghost preview
     if (uiState.hoverTile) {
       this._renderHoverPreview(ctx, world, uiState);
     }
@@ -388,10 +399,29 @@ export class IsometricRenderer {
     const center = this.grid.gridToScreen(q, r, elevation, this.camera);
     const faction = FACTIONS[structure.faction] || FACTIONS.sun;
     const consumer = world.getComponent(id, 'EnergyConsumer');
+    const source = world.getComponent(id, 'EnergySource');
+    const defense = world.getComponent(id, 'Defense');
     const altar = world.getComponent(id, 'Altar');
     const z = this.camera.zoom;
 
     ctx.save();
+    // Draw subtle Energy Aura Ring for Generators or Shield Dome for Powered Barricades
+    if (source && source.active) {
+      ctx.strokeStyle = 'rgba(247, 185, 85, 0.25)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.ellipse(center.x, center.y - 2, Math.round(52 * z), Math.round(28 * z), 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (defense && (!consumer || consumer.powered)) {
+      ctx.strokeStyle = 'rgba(96, 165, 250, 0.32)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(center.x, center.y - 4, Math.round(38 * z), Math.round(20 * z), 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
     // Base pedestal
     ctx.fillStyle = structure.owner === 'enemy' ? '#311042' : '#1e293b';
     ctx.strokeStyle = faction.primaryColor;
@@ -404,18 +434,53 @@ export class IsometricRenderer {
     // Structure silhouette icon
     ctx.fillStyle = faction.primaryColor;
     if (structure.structureType === 'generator') {
-      // Sun / Elemental Generator Obelisk
+      // Sun / Elemental Generator Obelisk with pulsing solar orb
       ctx.beginPath();
       ctx.arc(center.x, center.y - Math.round(16 * z), Math.round(8 * z), 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
     } else if (structure.structureType === 'tower') {
-      // Turret spire
-      ctx.fillRect(
-        center.x - Math.round(6 * z),
-        center.y - Math.round(22 * z),
-        Math.round(12 * z),
-        Math.round(16 * z)
-      );
+      // Elemental Fury-specific turret spire silhouette
+      if (structure.faction === 'wind') {
+        // Wind Crossbow swept wings
+        ctx.beginPath();
+        ctx.moveTo(center.x, center.y - Math.round(24 * z));
+        ctx.lineTo(center.x + Math.round(11 * z), center.y - Math.round(8 * z));
+        ctx.lineTo(center.x, center.y - Math.round(12 * z));
+        ctx.lineTo(center.x - Math.round(11 * z), center.y - Math.round(8 * z));
+        ctx.closePath();
+        ctx.fill();
+      } else if (structure.faction === 'rain') {
+        // Rain Hail Prism hex spire
+        ctx.beginPath();
+        ctx.moveTo(center.x, center.y - Math.round(25 * z));
+        ctx.lineTo(center.x + Math.round(8 * z), center.y - Math.round(14 * z));
+        ctx.lineTo(center.x, center.y - Math.round(5 * z));
+        ctx.lineTo(center.x - Math.round(8 * z), center.y - Math.round(14 * z));
+        ctx.closePath();
+        ctx.fill();
+      } else if (structure.faction === 'thunder') {
+        // Thunder Spire coil + lightning rod
+        ctx.fillRect(
+          center.x - Math.round(4 * z),
+          center.y - Math.round(24 * z),
+          Math.round(8 * z),
+          Math.round(18 * z)
+        );
+        ctx.beginPath();
+        ctx.arc(center.x, center.y - Math.round(25 * z), Math.round(4.5 * z), 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Sun Artillery Cannon
+        ctx.fillRect(
+          center.x - Math.round(6 * z),
+          center.y - Math.round(22 * z),
+          Math.round(12 * z),
+          Math.round(16 * z)
+        );
+      }
       if (consumer && !consumer.powered) {
         ctx.fillStyle = '#f87171';
         ctx.font = 'bold 11px sans-serif';

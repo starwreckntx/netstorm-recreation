@@ -1,6 +1,6 @@
 # NetStorm: Islands at War — Piece-by-Piece Gate Roadmap
 
-This roadmap decomposes the **Technical Blueprint for Browser-Based Recreation of NetStorm: Islands at War** into **8 sequential, verifiable Gates (`G0`–`G7`)**.
+This roadmap decomposes the **Technical Blueprint for Browser-Based Recreation of NetStorm: Islands at War** into **9 sequential, verifiable Gates (`G0`–`G8`)**.
 
 At the end of every Gate:
 1. Automated verification (`python3 scripts/gate.py verify`) runs JavaScriptCore (`jsc`) unit/integration tests and architectural contract checks.
@@ -21,3 +21,4 @@ At the end of every Gate:
 | **G5** | **Elemental Factions, Energy Grid & Stationary Combat Structures** | §1, §2.1, §5 | 4 Furies (`Sun`, `Wind`, `Rain`, `Thunder`), `EnergySourceComponent` (Generators/Temples) & `EnergyConsumerComponent` power radius, offensive/defensive towers (Sun Cannon, Wind Crossbow, Rain Ice Tower, Thunder Spire), projectile & targeting `CombatSystem` | `tests/g5_factions_and_combat.test.js` |
 | **G6** | **High Priest Capture, Altar Sacrifice & Tech Progression** | §1, §2.1, §2.3, §5 | Priest stun mechanics (`PriestCaptureSystem`), transport pickup of stunned enemy High Priest, Altar sacrifice ritual sequence, technology unlock tree (`ProgressionSystem`) & AI Skirmish opponent | `tests/g6_capture_and_progression.test.js` |
 | **G7** | **Web Audio Soundscape, Asset Atlas Pipeline & Multiplayer Lockstep** | §7, §8, §9 | Procedural + asset-driven `WebAudioSystem` (storm ambiance, bridge snap, cannon fire, altar thunder), offscreen sprite atlas caching (`AssetManager`), deterministic command log for online/WebRTC multiplayer | `tests/g7_audio_and_netcode.test.js` |
+| **G8** | **WebGL2 GPU Shader Pipeline, Multi-Island Campaign Scenarios & Gate-Steer Studio** | §2.1–2.3, §3.2, §7.2 | Orthographic WebGL2 storm glow & GPU particle/lightning pipeline (`WebGLStormPipeline`), 3 playable multi-island Campaign Missions (`CampaignScenarios`), 4-Fury distinct tower silhouettes & energy rings, and in-game Gate Approval & Scenario Switcher | `tests/g8_webgl_and_campaign.test.js` |

@@ -11,12 +11,15 @@ export const DEFAULT_STEER_CONFIG = {
   "unconnectedBridgeDecaySeconds": 16.0,
   "startingStormCrystals": 750,
   "cameraZoomDefault": 1.0,
-  "audioEnabled": true
+  "audioEnabled": true,
+  "webglShadersEnabled": true,
+  "stormIntensity": 1.0,
+  "activeScenario": "mission_1_sun_sanctuary"
 };
 
 export const GATE_META = {
-  "currentGate": "G7",
-  "gateStatus": "completed",
+  "currentGate": "G8",
+  "gateStatus": "in_progress",
   "completedGates": [
     "G0",
     "G1",
@@ -27,7 +30,7 @@ export const GATE_META = {
     "G6",
     "G7"
   ],
-  "gateName": "Web Audio Soundscape, Asset Atlas Pipeline & Multiplayer Lockstep"
+  "gateName": "WebGL2 GPU Shader Pipeline, Multi-Island Campaign Scenarios & Gate-Steer Studio"
 };
 
 export const steerConfig = {

@@ -88,3 +88,10 @@
 - **Summary**: Implemented WebAudioSystem, AssetManager sprite atlas pipeline, LockstepCommandManager deterministic multiplayer sync, and IsometricRenderer full browser game.
 - **Active Steer Snapshot**: `{"gridTopology": "hex-isometric", "rendererMode": "layered-canvas-webgl-ready", "defaultFaction": "sun", "tileWidth": 64, "tileHeight": 32, "bridgeStabilizeSeconds": 4.0, "unconnectedBridgeDecaySeconds": 16.0, "startingStormCrystals": 750, "cameraZoomDefault": 1.0, "audioEnabled": true}`
 - **Now Entering**: `G7` — Web Audio Soundscape, Asset Atlas Pipeline & Multiplayer Lockstep
+
+### [Gate G7 -> G8] Handoff Snapshot (2026-11-15)
+- **Completed Gate**: `G7` — Web Audio Soundscape, Asset Atlas Pipeline & Multiplayer Lockstep
+- **Verification**: All required files & JSC suites (`tests/g0_ecs_and_grid.test.js, tests/g1_islands_and_geysers.test.js, tests/g2_bridge_mechanics.test.js, tests/g3_pathfinding.test.js, tests/g4_economy_and_units.test.js, tests/g5_factions_and_combat.test.js, tests/g6_capture_and_progression.test.js, tests/g7_audio_and_netcode.test.js`) passed.
+- **Summary**: User approved Gate G7 live render; advancing to Gate G8 (WebGL2 GPU Shader Pipeline, Multi-Island Campaign Scenarios & Gate-Steer Studio).
+- **Active Steer Snapshot**: `{"gridTopology": "hex-isometric", "rendererMode": "layered-canvas-webgl-ready", "defaultFaction": "sun", "tileWidth": 64, "tileHeight": 32, "bridgeStabilizeSeconds": 4.0, "unconnectedBridgeDecaySeconds": 16.0, "startingStormCrystals": 750, "cameraZoomDefault": 1.0, "audioEnabled": true, "webglShadersEnabled": true, "stormIntensity": 1.0, "activeScenario": "mission_1_sun_sanctuary"}`
+- **Now Entering**: `G8` — WebGL2 GPU Shader Pipeline, Multi-Island Campaign Scenarios & Gate-Steer Studio

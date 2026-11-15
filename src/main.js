@@ -1,9 +1,9 @@
-// NetStorm: Islands at War — Complete Browser Recreation Entry Point (Gates G0–G7)
+// NetStorm: Islands at War — Complete Browser Recreation Entry Point (Gates G0–G8)
 // Wires the ECS World, Dual-Mode IsometricGrid, Seeded IslandGenerator,
-// BridgeBuildingSystem, AStarPathfinder + NavigationSystem, ResourceGatheringSystem,
-// EnergyManagementSystem, CombatSystem, PriestCaptureSystem, ProgressionSystem,
-// WebAudioSystem, AssetManager + LockstepCommandManager, IsometricRenderer, and
-// the live Gate & Steer Continuity HUD.
+// CampaignScenarios, BridgeBuildingSystem, AStarPathfinder + NavigationSystem,
+// ResourceGatheringSystem, EnergyManagementSystem, CombatSystem, PriestCaptureSystem,
+// ProgressionSystem, WebAudioSystem, AssetManager + LockstepCommandManager,
+// WebGLStormPipeline, IsometricRenderer, and the live Gate & Steer Continuity HUD.
 
 import { World } from './ecs/World.js';
 import { IsometricGrid } from './grid/IsometricGrid.js';
@@ -14,6 +14,11 @@ import {
   StormGeyserSystem,
   getTileRecord,
 } from './world/IslandGenerator.js';
+import {
+  getScenarioSpec,
+  listScenarios,
+  evaluateScenarioObjectives,
+} from './world/CampaignScenarios.js';
 import { BridgeBuildingSystem } from './systems/BridgeBuildingSystem.js';
 import { AStarPathfinder, NavigationSystem } from './pathfinding/AStarPathfinder.js';
 import {
@@ -32,9 +37,13 @@ import { PriestCaptureSystem } from './systems/PriestCaptureSystem.js';
 import { ProgressionSystem } from './systems/ProgressionSystem.js';
 import { WebAudioSystem } from './audio/WebAudioSystem.js';
 import { AssetManager, LockstepCommandManager } from './assets/AssetManager.js';
+import { WebGLStormPipeline } from './render/WebGLStormPipeline.js';
 import { IsometricRenderer } from './render/IsometricRenderer.js';
 
 export function createNetStormSession(options = {}) {
+  const scenarioId = options.scenarioId || steerConfig.activeScenario || 'mission_1_sun_sanctuary';
+  const scenarioSpec = getScenarioSpec(scenarioId);
+
   const world = new World();
   const grid = new IsometricGrid();
   const assetManager = new AssetManager();
@@ -51,13 +60,18 @@ export function createNetStormSession(options = {}) {
   const priestCaptureSystem = new PriestCaptureSystem(grid, pathfinder);
   const progressionSystem = new ProgressionSystem(grid, {
     aiEnabled: options.aiEnabled !== undefined ? options.aiEnabled : true,
+    aiDecisionInterval: scenarioSpec.aiDecisionInterval ?? 6.5,
   });
   const audioSystem = new WebAudioSystem();
+  const webglPipeline = new WebGLStormPipeline(grid, {
+    canvas: options.fxCanvas || null,
+  });
   const lockstep = new LockstepCommandManager(world, grid);
 
   world.setResource('grid', grid);
   world.setResource('steer', steerConfig);
   world.setResource('assetManager', assetManager);
+  world.setResource('scenario', scenarioSpec);
 
   // Register all ECS systems in deterministic priority order
   world.addSystem(geyserSystem, 10);
@@ -69,52 +83,55 @@ export function createNetStormSession(options = {}) {
   world.addSystem(priestCaptureSystem, 40);
   world.addSystem(progressionSystem, 45);
   world.addSystem(audioSystem, 50);
+  world.addSystem(webglPipeline, 55);
 
-  // Generate Nimbus Archipelago & initial starting bases
-  islandGenerator.generateArchipelago(world);
+  // Generate Nimbus Archipelago & initial starting bases for the selected Campaign Scenario
+  islandGenerator.generateArchipelago(world, scenarioSpec.islands);
+  const startingCrystals = options.startingCrystals
+    ?? (scenarioSpec.id === 'mission_1_sun_sanctuary'
+      ? steerConfig.startingStormCrystals
+      : scenarioSpec.startingCrystals);
+
   initEconomy(world, {
-    startingCrystals: steerConfig.startingStormCrystals,
+    startingCrystals,
     playerFaction: steerConfig.defaultFaction,
   });
 
-  // Player Sanctuary starting setup on Island 1 (center -8, 3)
-  const playerPriestId = spawnHighPriest(world, -8, 3, {
+  // Player Sanctuary starting setup
+  const pStart = scenarioSpec.playerStart;
+  const playerPriestId = spawnHighPriest(world, pStart.priestQ, pStart.priestR, {
     owner: 'player',
     faction: steerConfig.defaultFaction,
   });
-  const playerGolemId = spawnResourceGolem(world, -7, 3, { owner: 'player' });
-  constructStructure(world, grid, -8, 2, 'altar', {
-    owner: 'player',
-    faction: steerConfig.defaultFaction,
-    free: true,
-  });
-  constructStructure(world, grid, -6, 2, 'generator', {
-    owner: 'player',
-    faction: 'sun',
-    free: true,
-  });
+  let playerGolemId = null;
+  for (const g of pStart.golems || []) {
+    const gid = spawnResourceGolem(world, g.q, g.r, { owner: 'player' });
+    if (playerGolemId === null) playerGolemId = gid;
+  }
+  for (const st of pStart.structures || []) {
+    constructStructure(world, grid, st.q, st.r, st.type, {
+      owner: 'player',
+      faction: st.type === 'altar' ? steerConfig.defaultFaction : (st.faction || steerConfig.defaultFaction),
+      free: true,
+    });
+  }
 
-  // Enemy Citadel starting setup on Island 4 (center 8, -3)
-  const enemyPriestId = spawnHighPriest(world, 8, -3, {
+  // Enemy Citadel starting setup
+  const eStart = scenarioSpec.enemyStart;
+  const enemyPriestId = spawnHighPriest(world, eStart.priestQ, eStart.priestR, {
     owner: 'enemy',
-    faction: 'thunder',
+    faction: eStart.faction || 'thunder',
   });
-  spawnResourceGolem(world, 7, -3, { owner: 'enemy' });
-  constructStructure(world, grid, 8, -2, 'altar', {
-    owner: 'enemy',
-    faction: 'thunder',
-    free: true,
-  });
-  constructStructure(world, grid, 6, -2, 'generator', {
-    owner: 'enemy',
-    faction: 'sun',
-    free: true,
-  });
-  constructStructure(world, grid, 5, -2, 'tower', {
-    owner: 'enemy',
-    faction: 'thunder',
-    free: true,
-  });
+  for (const g of eStart.golems || []) {
+    spawnResourceGolem(world, g.q, g.r, { owner: 'enemy' });
+  }
+  for (const st of eStart.structures || []) {
+    constructStructure(world, grid, st.q, st.r, st.type, {
+      owner: 'enemy',
+      faction: st.faction || eStart.faction || 'thunder',
+      free: true,
+    });
+  }
 
   return {
     world,
@@ -129,7 +146,11 @@ export function createNetStormSession(options = {}) {
     priestCaptureSystem,
     progressionSystem,
     audioSystem,
+    webglPipeline,
     lockstep,
+    scenarioSpec,
+    listScenarios,
+    evaluateObjectives: () => evaluateScenarioObjectives(world, scenarioSpec.id),
     playerPriestId,
     playerGolemId,
     enemyPriestId,
@@ -140,42 +161,46 @@ export function createNetStormSession(options = {}) {
 }
 
 function mountBrowserUI(session) {
-  const {
-    world,
-    grid,
-    bridgeSystem,
-    progressionSystem,
-    lockstep,
-    playerPriestId,
-  } = session;
+  let activeSession = session;
 
   const skyCanvas = document.getElementById('sky-canvas');
   const worldCanvas = document.getElementById('world-canvas');
+  const fxCanvas = document.getElementById('fx-webgl-canvas');
   const minimapCanvas = document.getElementById('minimap-canvas');
   const bridgePreviewCanvas = document.getElementById('bridge-preview-canvas');
 
-  const renderer = new IsometricRenderer(grid, {
+  if (fxCanvas && activeSession.webglPipeline && !activeSession.webglPipeline.canvas) {
+    activeSession.webglPipeline.canvas = fxCanvas;
+    activeSession.webglPipeline._initContext(fxCanvas);
+  }
+
+  const renderer = new IsometricRenderer(activeSession.grid, {
     skyCanvas,
     worldCanvas,
+    fxCanvas,
     minimapCanvas,
     bridgePreviewCanvas,
+    webglPipeline: activeSession.webglPipeline,
   });
 
   const uiState = {
     activeTool: 'bridge',
     hoverTile: null,
-    bridgeSystem,
+    bridgeSystem: activeSession.bridgeSystem,
     isDragging: false,
     dragStartX: 0,
     dragStartY: 0,
   };
 
+  const stageEl = document.getElementById('viewport') || worldCanvas?.parentElement;
   const handleResize = () => {
-    renderer.resize(window.innerWidth, window.innerHeight);
+    const w = stageEl?.clientWidth || window.innerWidth || 800;
+    const h = stageEl?.clientHeight || window.innerHeight || 480;
+    renderer.resize(w, h);
   };
   handleResize();
   window.addEventListener('resize', handleResize);
-  renderer.centerOnTile(-4, 0, 1);
+  renderer.centerOnTile(-5, 1, 1);
 
   const bannerEl = document.getElementById('event-banner');
   let bannerTimeout = null;
@@ -187,21 +212,42 @@ function mountBrowserUI(session) {
     bannerTimeout = setTimeout(() => bannerEl.classList.add('hidden'), 3800);
   };
 
-  world.on('priest:stunned', (p) => {
-    showBanner(
-      p.owner === 'enemy'
-        ? '⚡ Enemy High Priest Stunned! Transport dispatched to capture for Altar Sacrifice!'
-        : '⚠️ Your High Priest is Stunned! Defend them until they recover!'
-    );
-  });
+  const bindSessionEvents = (sess) => {
+    sess.world.on('priest:stunned', (p) => {
+      showBanner(
+        p.owner === 'enemy'
+          ? '⚡ Enemy High Priest Stunned! Transport dispatched to capture for Altar Sacrifice!'
+          : '⚠️ Your High Priest is Stunned! Defend them until they recover!'
+      );
+    });
 
-  world.on('priest:sacrificed', (p) => {
-    showBanner(`🏆 VICTORY! ${p.victorOwner.toUpperCase()} sacrificed the enemy High Priest at the Altar!`);
-  });
+    sess.world.on('priest:sacrificed', (p) => {
+      showBanner(`🏆 VICTORY! ${p.victorOwner.toUpperCase()} sacrificed the enemy High Priest at the Altar!`);
+    });
 
-  world.on('tech:unlocked', (p) => {
-    showBanner(`📜 Technology Unlocked: ${p.tech.name} — ${p.tech.description}`);
-  });
+    sess.world.on('tech:unlocked', (p) => {
+      showBanner(`📜 Technology Unlocked: ${p.tech.name} — ${p.tech.description}`);
+    });
+  };
+  bindSessionEvents(activeSession);
+
+  const switchScenario = (scenarioId) => {
+    updateSteerConfig({ activeScenario: scenarioId });
+    activeSession = createNetStormSession({ scenarioId, fxCanvas });
+    window.netstormSession = activeSession;
+    renderer.grid = activeSession.grid;
+    renderer.webglPipeline = activeSession.webglPipeline;
+    uiState.bridgeSystem = activeSession.bridgeSystem;
+    handleResize();
+    bindSessionEvents(activeSession);
+    renderer.centerOnTile(-4, 1, 1);
+    const objEl = document.getElementById('scenario-objective-banner');
+    if (objEl) {
+      objEl.textContent = `${activeSession.scenarioSpec.title}: ${activeSession.scenarioSpec.objectiveText}`;
+    }
+    showBanner(`🗺️ Loaded ${activeSession.scenarioSpec.title}`);
+  };
+  window.reloadNetStormScenario = switchScenario;
 
   // Tool Palette Selection
   const setActiveTool = (toolName) => {
@@ -218,25 +264,25 @@ function mountBrowserUI(session) {
   });
 
   document.getElementById('btn-rotate-bridge')?.addEventListener('click', () => {
-    const step = bridgeSystem.rotateActivePiece(1);
-    const deg = grid.topology === 'hex-isometric' ? step * 60 : step * 90;
+    const step = activeSession.bridgeSystem.rotateActivePiece(1);
+    const deg = activeSession.grid.topology === 'hex-isometric' ? step * 60 : step * 90;
     const lbl = document.getElementById('bridge-rot-label');
     if (lbl) lbl.textContent = `Rot: ${deg}°`;
   });
 
   document.getElementById('btn-reroll-bridge')?.addEventListener('click', () => {
-    bridgeSystem.cycleQueue();
+    activeSession.bridgeSystem.cycleQueue();
     const lbl = document.getElementById('bridge-rot-label');
     if (lbl) lbl.textContent = 'Rot: 0°';
   });
 
   document.getElementById('btn-center-camera')?.addEventListener('click', () => {
-    const pos = world.getComponent(playerPriestId, 'Position');
+    const pos = activeSession.world.getComponent(activeSession.playerPriestId, 'Position');
     if (pos) renderer.centerOnTile(pos.q, pos.r, 1);
   });
 
   document.getElementById('btn-capture-priest')?.addEventListener('click', () => {
-    const res = lockstep.issueCommand('CAPTURE_PRIEST', {}, 'player');
+    const res = activeSession.lockstep.issueCommand('CAPTURE_PRIEST', {}, 'player');
     showBanner(res.result.ok ? '⛓️ Transport dispatched to capture stunned Priest!' : res.result.reason);
   });
 
@@ -266,7 +312,7 @@ function mountBrowserUI(session) {
     }
     const cliBox = document.getElementById('steer-cli-preview');
     if (cliBox) {
-      cliBox.textContent = `python3 scripts/gate.py steer --set gridTopology=${steerConfig.gridTopology} --set defaultFaction=${steerConfig.defaultFaction} --set bridgeStabilizeSeconds=${steerConfig.bridgeStabilizeSeconds}`;
+      cliBox.textContent = `python3 scripts/gate.py steer --set gridTopology=${steerConfig.gridTopology} --set defaultFaction=${steerConfig.defaultFaction} --set activeScenario=${steerConfig.activeScenario || 'mission_1_sun_sanctuary'}`;
     }
   };
   syncSteerHud();
@@ -281,6 +327,18 @@ function mountBrowserUI(session) {
     updateSteerConfig({ defaultFaction: e.target.value });
     syncSteerHud();
     showBanner(`🧭 Steered Active Fury Faction → ${e.target.value.toUpperCase()}`);
+  });
+
+  document.getElementById('steer-scenario')?.addEventListener('change', (e) => {
+    switchScenario(e.target.value);
+    syncSteerHud();
+  });
+
+  document.getElementById('steer-webgl')?.addEventListener('change', (e) => {
+    const enabled = Boolean(e.target.checked);
+    updateSteerConfig({ webglShadersEnabled: enabled });
+    syncSteerHud();
+    showBanner(`✨ WebGL2 Storm Shader & Particle Layer: ${enabled ? 'ENABLED' : 'DISABLED'}`);
   });
 
   document.getElementById('steer-stabilize')?.addEventListener('input', (e) => {
@@ -303,6 +361,17 @@ function mountBrowserUI(session) {
     updateSteerConfig({ audioEnabled: Boolean(e.target.checked) });
   });
 
+  document.getElementById('btn-approve-gate')?.addEventListener('click', () => {
+    const pill = document.getElementById('gate-status-pill');
+    if (pill) {
+      pill.textContent = `✅ GATE ${GATE_META.currentGate} APPROVED`;
+      pill.style.background = 'rgba(16, 185, 129, 0.25)';
+      pill.style.color = '#34d399';
+      pill.style.borderColor = 'rgba(52, 211, 153, 0.5)';
+    }
+    showBanner(`✅ Gate ${GATE_META.currentGate} Approved! Reply "continue" in chat to advance to the next gate.`);
+  });
+
   // World Canvas Mouse Interaction
   worldCanvas?.addEventListener('mousemove', (e) => {
     if (uiState.isDragging) {
@@ -313,7 +382,10 @@ function mountBrowserUI(session) {
       return;
     }
 
-    const tile = grid.screenToGrid(e.clientX, e.clientY, 1, renderer.camera);
+    const rect = worldCanvas.getBoundingClientRect();
+    const localX = e.clientX - rect.left;
+    const localY = e.clientY - rect.top;
+    const tile = activeSession.grid.screenToGrid(localX, localY, 1, renderer.camera);
     uiState.hoverTile = tile;
 
     const coordsEl = document.getElementById('cursor-coords');
@@ -321,6 +393,7 @@ function mountBrowserUI(session) {
 
     const inspectorEl = document.getElementById('tile-inspector');
     if (inspectorEl) {
+      const world = activeSession.world;
       const rec = getTileRecord(world, tile.q, tile.r);
       if (!rec) {
         inspectorEl.textContent = `Sky Void (${tile.q}, ${tile.r}) — Place a bridge segment connected to an island rim.`;
@@ -350,19 +423,22 @@ function mountBrowserUI(session) {
       uiState.dragStartY = e.clientY;
       return;
     }
-    const tile = grid.screenToGrid(e.clientX, e.clientY, 1, renderer.camera);
+    const rect = worldCanvas.getBoundingClientRect();
+    const localX = e.clientX - rect.left;
+    const localY = e.clientY - rect.top;
+    const tile = activeSession.grid.screenToGrid(localX, localY, 1, renderer.camera);
     if (uiState.activeTool === 'bridge') {
-      const { result } = lockstep.issueCommand('PLACE_BRIDGE', {
+      const { result } = activeSession.lockstep.issueCommand('PLACE_BRIDGE', {
         q: tile.q,
         r: tile.r,
-        rotationSteps: bridgeSystem.rotationSteps,
+        rotationSteps: activeSession.bridgeSystem.rotationSteps,
       }, 'player');
       if (!result.ok) showBanner(`⚠️ ${result.reason}`);
     } else if (uiState.activeTool === 'priest') {
-      const { result } = lockstep.issueCommand('MOVE_PRIEST', { q: tile.q, r: tile.r }, 'player');
+      const { result } = activeSession.lockstep.issueCommand('MOVE_PRIEST', { q: tile.q, r: tile.r }, 'player');
       if (!result.found) showBanner('⚠️ Destination unreachable without connecting bridges!');
     } else {
-      const { result } = lockstep.issueCommand('BUILD_STRUCTURE', {
+      const { result } = activeSession.lockstep.issueCommand('BUILD_STRUCTURE', {
         q: tile.q,
         r: tile.r,
         structureType: uiState.activeTool,
@@ -394,17 +470,17 @@ function mountBrowserUI(session) {
     else if (e.key === '6') setActiveTool('altar');
     else if (e.key.toLowerCase() === 'p') setActiveTool('priest');
     else if (e.key.toLowerCase() === 'r') {
-      const step = bridgeSystem.rotateActivePiece(1);
-      const deg = grid.topology === 'hex-isometric' ? step * 60 : step * 90;
+      const step = activeSession.bridgeSystem.rotateActivePiece(1);
+      const deg = activeSession.grid.topology === 'hex-isometric' ? step * 60 : step * 90;
       const lbl = document.getElementById('bridge-rot-label');
       if (lbl) lbl.textContent = `Rot: ${deg}°`;
     } else if (e.key === 'Tab') {
       e.preventDefault();
-      bridgeSystem.cycleQueue();
+      activeSession.bridgeSystem.cycleQueue();
     } else if (e.key.toLowerCase() === 'c') {
-      lockstep.issueCommand('CAPTURE_PRIEST', {}, 'player');
+      activeSession.lockstep.issueCommand('CAPTURE_PRIEST', {}, 'player');
     } else if (e.key === ' ') {
-      const pos = world.getComponent(playerPriestId, 'Position');
+      const pos = activeSession.world.getComponent(activeSession.playerPriestId, 'Position');
       if (pos) renderer.centerOnTile(pos.q, pos.r, 1);
     } else if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'a') {
       renderer.camera.x += 28;
@@ -423,6 +499,7 @@ function mountBrowserUI(session) {
     const dt = Math.min(0.1, (now - lastTime) / 1000);
     lastTime = now;
 
+    const { world, bridgeSystem, progressionSystem, lockstep } = activeSession;
     world.tick(dt);
     renderer.renderSky(world.elapsedTime);
     renderer.renderWorld(world, uiState);
@@ -490,3 +567,4 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   window.netstormSession = session;
   mountBrowserUI(session);
 }
+

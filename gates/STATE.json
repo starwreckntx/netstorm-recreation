@@ -1,8 +1,8 @@
 {
   "project": "NetStorm: Islands at War \u2014 Browser Recreation",
   "version": "0.1.0",
-  "currentGate": "G7",
-  "gateStatus": "completed",
+  "currentGate": "G8",
+  "gateStatus": "in_progress",
   "completedGates": [
     "G0",
     "G1",
@@ -23,7 +23,10 @@
     "unconnectedBridgeDecaySeconds": 16.0,
     "startingStormCrystals": 750,
     "cameraZoomDefault": 1.0,
-    "audioEnabled": true
+    "audioEnabled": true,
+    "webglShadersEnabled": true,
+    "stormIntensity": 1.0,
+    "activeScenario": "mission_1_sun_sanctuary"
   },
   "gates": {
     "G0": {
@@ -173,6 +176,34 @@
         "src/audio/WebAudioSystem.js",
         "src/assets/AssetManager.js",
         "src/render/IsometricRenderer.js"
+      ]
+    },
+    "G8": {
+      "id": "G8",
+      "name": "WebGL2 GPU Shader Pipeline, Multi-Island Campaign Scenarios & Gate-Steer Studio",
+      "blueprintSections": [
+        "2.1",
+        "2.2",
+        "2.3",
+        "3.2",
+        "7.2"
+      ],
+      "testFiles": [
+        "tests/g0_ecs_and_grid.test.js",
+        "tests/g1_islands_and_geysers.test.js",
+        "tests/g2_bridge_mechanics.test.js",
+        "tests/g3_pathfinding.test.js",
+        "tests/g4_economy_and_units.test.js",
+        "tests/g5_factions_and_combat.test.js",
+        "tests/g6_capture_and_progression.test.js",
+        "tests/g7_audio_and_netcode.test.js",
+        "tests/g8_webgl_and_campaign.test.js"
+      ],
+      "requiredFiles": [
+        "src/render/WebGLStormPipeline.js",
+        "src/world/CampaignScenarios.js",
+        "src/render/IsometricRenderer.js",
+        "src/main.js"
       ]
     }
   }

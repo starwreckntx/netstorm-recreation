@@ -347,13 +347,14 @@
   <div id="viewport">
     <canvas id="sky-canvas" class="layer-canvas"></canvas>
     <canvas id="world-canvas" class="layer-canvas"></canvas>
+    <canvas id="fx-webgl-canvas" class="layer-canvas" style="z-index: 3; pointer-events: none;"></canvas>
 
     <!-- Top HUD -->
     <header id="top-hud">
       <div class="brand-block">
         <div>
           <div class="brand-title">⚡ NETSTORM: ISLANDS AT WAR</div>
-          <div class="brand-sub" id="hud-subtitle">Nimbus Sky Archipelago • ECS + Dual Isometric Engine</div>
+          <div class="brand-sub" id="hud-subtitle">Nimbus Sky Archipelago • ECS + Dual Isometric + WebGL2 Engine</div>
         </div>
       </div>
 
@@ -381,9 +382,11 @@
       </div>
 
       <div class="hud-actions">
+        <span id="gate-status-pill" style="font-size:11px;font-weight:700;padding:4px 8px;border-radius:6px;background:rgba(245,158,11,0.2);color:#fbbf24;border:1px solid rgba(245,158,11,0.4);">⏸ AWAITING GATE APPROVAL</span>
+        <button class="hud-btn" id="btn-approve-gate" style="border-color:#34d399;color:#34d399;" title="Approve Current Gate">✓ Approve Gate</button>
         <button class="hud-btn" id="btn-center-camera" title="Center Camera on High Priest [Space]">Center [Space]</button>
         <button class="hud-btn" id="btn-capture-priest" title="Dispatch Transport to Capture Stunned Enemy Priest [C]">Capture Priest [C]</button>
-        <button class="hud-btn active" id="btn-toggle-steer-drawer">🧭 Gate &amp; Steer [<span id="hud-gate-badge">G0</span>]</button>
+        <button class="hud-btn active" id="btn-toggle-steer-drawer">🧭 Gate &amp; Steer [<span id="hud-gate-badge">G8</span>]</button>
       </div>
     </header>
 
@@ -477,8 +480,17 @@
       </div>
 
       <div style="font-size:12px;line-height:1.4;color:var(--text-dim);">
-        <div><strong style="color:#fff;">Active Gate:</strong> <span id="drawer-gate-name">G0</span></div>
+        <div><strong style="color:#fff;">Active Gate:</strong> <span id="drawer-gate-name">G8</span></div>
         <div><strong style="color:#fff;">Completed Gates:</strong> <span id="drawer-completed-gates">None</span></div>
+      </div>
+
+      <div class="steer-field">
+        <label for="steer-scenario">Campaign / Skirmish Scenario (Gate G8)</label>
+        <select id="steer-scenario">
+          <option value="mission_1_sun_sanctuary">Mission 1: Sun Sanctuary Awakening (4 Isles)</option>
+          <option value="mission_2_tempest_crossing">Mission 2: Tempest Crossing (5 Isles)</option>
+          <option value="mission_3_four_furies">Mission 3: Duel of the Four Furies (6 Isles)</option>
+        </select>
       </div>
 
       <div class="steer-field">
@@ -507,6 +519,13 @@
       <div class="steer-field">
         <label for="steer-decay">Unconnected Bridge Decay (seconds): <span id="lbl-decay">16.0</span>s</label>
         <input type="range" id="steer-decay" min="5" max="40" step="1" value="16.0" />
+      </div>
+
+      <div class="steer-field">
+        <label>
+          <input type="checkbox" id="steer-webgl" checked />
+          Enable WebGL2 Storm Shaders &amp; GPU Particles (Blueprint §3.2)
+        </label>
       </div>
 
       <div class="steer-field">
