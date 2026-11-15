@@ -97,7 +97,7 @@
     <div class="flex flex-wrap items-center justify-between gap-1.5 mb-2 text-xs">
       <div class="flex flex-wrap items-center gap-1" id="tool-palette">
         <button class="tool-btn active px-2 py-1 rounded border border-sky-400 bg-sky-500/20 font-medium text-xs" data-tool="bridge">[1] Bridge (20💎)</button>
-        <button id="btn-rotate-bridge" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-medium text-xs" title="Rotate Bridge Piece [R]">↻ Rot (<span id="bridge-rot-label">0°</span>)</button>
+        <button id="btn-rotate-bridge" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-medium text-xs" title="Rotate Bridge Piece [R]">↻ <span id="bridge-rot-label">Rot: 0°</span></button>
         <button id="btn-reroll-bridge" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-medium text-xs" title="Cycle Bridge Queue [Tab]">⇄ Piece</button>
         <button class="tool-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-medium text-xs" data-tool="generator">[2] Generator</button>
         <button class="tool-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-medium text-xs" data-tool="workshop">[3] Workshop</button>
@@ -2460,13 +2460,27 @@ class NavigationSystem {
         if (!mov.path || mov.path.length === 0 || mov.targetQ === null) continue;
 
         let pathInvalid = false;
+        let prev = { q: pos.q, r: pos.r };
         for (let i = mov.pathIndex; i < mov.path.length; i += 1) {
           const step = mov.path[i];
-          const check = this.pathfinder.getTileTraversal(world, step.q, step.r);
+          const isSame = prev.q === step.q && prev.r === step.r;
+          const isNeighbor = isSame || this.pathfinder.grid
+            .getNeighbors(prev.q, prev.r)
+            .some((n) => n.q === step.q && n.r === step.r);
+          if (!isNeighbor) {
+            pathInvalid = true;
+            break;
+          }
+          const check = this.pathfinder.getTileTraversal(world, step.q, step.r, {
+            goalQ: mov.targetQ,
+            goalR: mov.targetR,
+            allowGoalOnOccupied: true,
+          });
           if (!check.walkable) {
             pathInvalid = true;
             break;
           }
+          prev = step;
         }
 
         if (pathInvalid) {
@@ -4069,15 +4083,12 @@ class AISiegePlannerSystem {
   findStrategicObjectives(world) {
     const frontierTiles = [];
     const aiIslandIds = new Set();
+    const islandTileIds = world.query(['Position', 'IslandTile']);
 
-    for (const tid of world.query(['Position', 'IslandTile'])) {
+    for (const tid of islandTileIds) {
       const it = world.getComponent(tid, 'IslandTile');
-      const pos = world.getComponent(tid, 'Position');
       if (it.owner === this.owner) {
         aiIslandIds.add(it.islandId);
-        if (it.isRim) {
-          frontierTiles.push({ q: pos.q, r: pos.r, kind: 'rim', islandId: it.islandId });
-        }
       }
     }
 
@@ -4088,6 +4099,16 @@ class AISiegePlannerSystem {
         frontierTiles.push({ q: pos.q, r: pos.r, kind: 'bridge', state: bt.state });
         for (const cid of bt.connectedIslandIds || []) {
           aiIslandIds.add(cid);
+        }
+      }
+    }
+
+    for (const tid of islandTileIds) {
+      const it = world.getComponent(tid, 'IslandTile');
+      const pos = world.getComponent(tid, 'Position');
+      if (it.owner === this.owner || (it.owner === 'neutral' && aiIslandIds.has(it.islandId))) {
+        if (it.isRim) {
+          frontierTiles.push({ q: pos.q, r: pos.r, kind: 'rim', islandId: it.islandId });
         }
       }
     }
@@ -4252,13 +4273,14 @@ class AISiegePlannerSystem {
   evaluateStructureCandidates(world) {
     const profile = this.getDifficultyProfile();
     const faction = this.getEnemyFaction(world);
-    const { primaryTarget } = this.findStrategicObjectives(world);
+    const { primaryTarget, aiIslandIds } = this.findStrategicObjectives(world);
 
-    // Collect all buildable tiles belonging to AI (island tiles + non-crumbling bridge tiles)
+    // Collect all buildable tiles belonging to AI (island tiles + connected neutral island tiles + non-crumbling bridge tiles)
     const buildableSites = [];
     for (const tid of world.query(['Position', 'IslandTile'])) {
       const it = world.getComponent(tid, 'IslandTile');
-      if (it.owner !== this.owner || !it.buildable) continue;
+      const eligibleIsland = it.owner === this.owner || (it.owner === 'neutral' && aiIslandIds.includes(it.islandId));
+      if (!eligibleIsland || !it.buildable) continue;
       const pos = world.getComponent(tid, 'Position');
       if (canConstructStructure(world, this.grid, pos.q, pos.r, 'tower', this.owner).valid) {
         buildableSites.push({ q: pos.q, r: pos.r, onBridge: false, isRim: it.isRim });
@@ -4626,7 +4648,7 @@ class TutorialCoachSystem {
           this.builtTower = true;
         }
 
-        if (payload.structureType === 'generator' || payload.structureType === 'tower') {
+        if (this.hasPlayerGeneratorAndTower(world)) {
           this.completeStep(world, 'step_3_build_power_and_tower');
         }
       }
@@ -4659,6 +4681,20 @@ class TutorialCoachSystem {
         this.completeStep(world, 'step_5_stun_and_sacrifice');
       }
     });
+  }
+
+  hasPlayerGeneratorAndTower(world) {
+    let hasGen = this.builtGenerator;
+    let hasTow = this.builtTower;
+    if (world) {
+      for (const sid of world.query(['Structure'])) {
+        const st = world.getComponent(sid, 'Structure');
+        if (!st || st.owner !== 'player') continue;
+        if (st.structureType === 'generator') hasGen = true;
+        if (st.structureType === 'tower') hasTow = true;
+      }
+    }
+    return Boolean(hasGen && hasTow);
   }
 
   reset() {
@@ -5316,7 +5352,7 @@ class StateSnapshotManager {
   /**
    * Restores a previously captured snapshot back into the live ECS World, Grid, and Systems.
    */
-  restoreSnapshot(snapshotOrIdOrLabel = 'latest') {
+  restoreSnapshot(snapshotOrIdOrLabel = 'latest', options = {}) {
     const snapshot = this.resolveSnapshot(snapshotOrIdOrLabel);
     if (!snapshot || !snapshot.world || !Array.isArray(snapshot.world.entities)) {
       throw new Error('Invalid or missing state snapshot to restore');
@@ -5324,12 +5360,17 @@ class StateSnapshotManager {
 
     const world = this.world;
     const grid = this.grid || world.getResource('grid');
+    const prevTopology = grid ? grid.topology : steerConfig.gridTopology;
 
     // 1. Restore Steer & Grid Topology
     if (snapshot.steer) {
-      updateSteerConfig(JSON.parse(JSON.stringify(snapshot.steer)));
+      const nextSteer = JSON.parse(JSON.stringify(snapshot.steer));
+      if (options.preserveTopology) {
+        nextSteer.gridTopology = prevTopology;
+      }
+      updateSteerConfig(nextSteer);
     }
-    if (grid && snapshot.grid) {
+    if (grid && snapshot.grid && !options.preserveTopology) {
       if (snapshot.grid.customTopology) {
         grid.customTopology = snapshot.grid.customTopology;
       } else {
@@ -5417,6 +5458,12 @@ class StateSnapshotManager {
     const energySys = world.getResource('energySystem');
     if (energySys) {
       energySys.update(world);
+    }
+
+    const navSys = world.getResource('navigationSystem');
+    const activeTopology = grid ? grid.topology : steerConfig.gridTopology;
+    if (navSys && (options.preserveTopology || (snapshot.grid && snapshot.grid.topology !== activeTopology))) {
+      navSys.topologyDirty = true;
     }
 
     // Refresh session entity handle references if attached to a session
@@ -7043,6 +7090,22 @@ function mountBrowserUI(session) {
     if (topBadge) {
       topBadge.textContent = steerConfig.gridTopology === 'hex-isometric' ? 'HEX-ISO (6-WAY)' : 'SQUARE-ISO (4-WAY)';
     }
+    const topSelect = document.getElementById('steer-topology');
+    if (topSelect) topSelect.value = steerConfig.gridTopology;
+    const facSelect = document.getElementById('steer-faction');
+    if (facSelect) facSelect.value = steerConfig.defaultFaction;
+    const aiSelect = document.getElementById('steer-ai-difficulty');
+    if (aiSelect) aiSelect.value = steerConfig.aiDifficulty || 'standard';
+    const scenSelect = document.getElementById('steer-scenario');
+    if (scenSelect) scenSelect.value = steerConfig.activeScenario || 'mission_1_sun_sanctuary';
+    const webglCheck = document.getElementById('steer-webgl');
+    if (webglCheck) webglCheck.checked = steerConfig.webglShadersEnabled !== false;
+    const rotLbl = document.getElementById('bridge-rot-label');
+    if (rotLbl && activeSession?.bridgeSystem) {
+      const step = activeSession.bridgeSystem.rotationSteps || 0;
+      const deg = activeSession.grid.topology === 'hex-isometric' ? step * 60 : step * 90;
+      rotLbl.textContent = `Rot: ${deg}°`;
+    }
     const cliBox = document.getElementById('steer-cli-preview');
     if (cliBox) {
       cliBox.textContent = `python3 scripts/gate.py steer --set gridTopology=${steerConfig.gridTopology} --set defaultFaction=${steerConfig.defaultFaction} --set aiDifficulty=${steerConfig.aiDifficulty || 'standard'} --set activeScenario=${steerConfig.activeScenario || 'mission_1_sun_sanctuary'}`;
@@ -7052,6 +7115,11 @@ function mountBrowserUI(session) {
 
   document.getElementById('steer-topology')?.addEventListener('change', (e) => {
     updateSteerConfig({ gridTopology: e.target.value });
+    activeSession.bridgeSystem.recomputeConnectivity(activeSession.world);
+    activeSession.energySystem.update(activeSession.world);
+    if (activeSession.navigationSystem) {
+      activeSession.navigationSystem.topologyDirty = true;
+    }
     syncSteerHud();
     showBanner(`🧭 Steered Grid Topology → ${e.target.value}`);
   });

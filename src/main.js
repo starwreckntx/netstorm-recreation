@@ -356,6 +356,22 @@ function mountBrowserUI(session) {
     if (topBadge) {
       topBadge.textContent = steerConfig.gridTopology === 'hex-isometric' ? 'HEX-ISO (6-WAY)' : 'SQUARE-ISO (4-WAY)';
     }
+    const topSelect = document.getElementById('steer-topology');
+    if (topSelect) topSelect.value = steerConfig.gridTopology;
+    const facSelect = document.getElementById('steer-faction');
+    if (facSelect) facSelect.value = steerConfig.defaultFaction;
+    const aiSelect = document.getElementById('steer-ai-difficulty');
+    if (aiSelect) aiSelect.value = steerConfig.aiDifficulty || 'standard';
+    const scenSelect = document.getElementById('steer-scenario');
+    if (scenSelect) scenSelect.value = steerConfig.activeScenario || 'mission_1_sun_sanctuary';
+    const webglCheck = document.getElementById('steer-webgl');
+    if (webglCheck) webglCheck.checked = steerConfig.webglShadersEnabled !== false;
+    const rotLbl = document.getElementById('bridge-rot-label');
+    if (rotLbl && activeSession?.bridgeSystem) {
+      const step = activeSession.bridgeSystem.rotationSteps || 0;
+      const deg = activeSession.grid.topology === 'hex-isometric' ? step * 60 : step * 90;
+      rotLbl.textContent = `Rot: ${deg}°`;
+    }
     const cliBox = document.getElementById('steer-cli-preview');
     if (cliBox) {
       cliBox.textContent = `python3 scripts/gate.py steer --set gridTopology=${steerConfig.gridTopology} --set defaultFaction=${steerConfig.defaultFaction} --set aiDifficulty=${steerConfig.aiDifficulty || 'standard'} --set activeScenario=${steerConfig.activeScenario || 'mission_1_sun_sanctuary'}`;
@@ -365,6 +381,11 @@ function mountBrowserUI(session) {
 
   document.getElementById('steer-topology')?.addEventListener('change', (e) => {
     updateSteerConfig({ gridTopology: e.target.value });
+    activeSession.bridgeSystem.recomputeConnectivity(activeSession.world);
+    activeSession.energySystem.update(activeSession.world);
+    if (activeSession.navigationSystem) {
+      activeSession.navigationSystem.topologyDirty = true;
+    }
     syncSteerHud();
     showBanner(`🧭 Steered Grid Topology → ${e.target.value}`);
   });

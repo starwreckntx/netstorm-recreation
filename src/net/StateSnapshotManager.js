@@ -171,7 +171,7 @@ export class StateSnapshotManager {
   /**
    * Restores a previously captured snapshot back into the live ECS World, Grid, and Systems.
    */
-  restoreSnapshot(snapshotOrIdOrLabel = 'latest') {
+  restoreSnapshot(snapshotOrIdOrLabel = 'latest', options = {}) {
     const snapshot = this.resolveSnapshot(snapshotOrIdOrLabel);
     if (!snapshot || !snapshot.world || !Array.isArray(snapshot.world.entities)) {
       throw new Error('Invalid or missing state snapshot to restore');
@@ -179,12 +179,17 @@ export class StateSnapshotManager {
 
     const world = this.world;
     const grid = this.grid || world.getResource('grid');
+    const prevTopology = grid ? grid.topology : steerConfig.gridTopology;
 
     // 1. Restore Steer & Grid Topology
     if (snapshot.steer) {
-      updateSteerConfig(JSON.parse(JSON.stringify(snapshot.steer)));
+      const nextSteer = JSON.parse(JSON.stringify(snapshot.steer));
+      if (options.preserveTopology) {
+        nextSteer.gridTopology = prevTopology;
+      }
+      updateSteerConfig(nextSteer);
     }
-    if (grid && snapshot.grid) {
+    if (grid && snapshot.grid && !options.preserveTopology) {
       if (snapshot.grid.customTopology) {
         grid.customTopology = snapshot.grid.customTopology;
       } else {
@@ -272,6 +277,12 @@ export class StateSnapshotManager {
     const energySys = world.getResource('energySystem');
     if (energySys) {
       energySys.update(world);
+    }
+
+    const navSys = world.getResource('navigationSystem');
+    const activeTopology = grid ? grid.topology : steerConfig.gridTopology;
+    if (navSys && (options.preserveTopology || (snapshot.grid && snapshot.grid.topology !== activeTopology))) {
+      navSys.topologyDirty = true;
     }
 
     // Refresh session entity handle references if attached to a session

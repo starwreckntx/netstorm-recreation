@@ -278,13 +278,27 @@ export class NavigationSystem {
         if (!mov.path || mov.path.length === 0 || mov.targetQ === null) continue;
 
         let pathInvalid = false;
+        let prev = { q: pos.q, r: pos.r };
         for (let i = mov.pathIndex; i < mov.path.length; i += 1) {
           const step = mov.path[i];
-          const check = this.pathfinder.getTileTraversal(world, step.q, step.r);
+          const isSame = prev.q === step.q && prev.r === step.r;
+          const isNeighbor = isSame || this.pathfinder.grid
+            .getNeighbors(prev.q, prev.r)
+            .some((n) => n.q === step.q && n.r === step.r);
+          if (!isNeighbor) {
+            pathInvalid = true;
+            break;
+          }
+          const check = this.pathfinder.getTileTraversal(world, step.q, step.r, {
+            goalQ: mov.targetQ,
+            goalR: mov.targetR,
+            allowGoalOnOccupied: true,
+          });
           if (!check.walkable) {
             pathInvalid = true;
             break;
           }
+          prev = step;
         }
 
         if (pathInvalid) {

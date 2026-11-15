@@ -88,15 +88,12 @@ export class AISiegePlannerSystem {
   findStrategicObjectives(world) {
     const frontierTiles = [];
     const aiIslandIds = new Set();
+    const islandTileIds = world.query(['Position', 'IslandTile']);
 
-    for (const tid of world.query(['Position', 'IslandTile'])) {
+    for (const tid of islandTileIds) {
       const it = world.getComponent(tid, 'IslandTile');
-      const pos = world.getComponent(tid, 'Position');
       if (it.owner === this.owner) {
         aiIslandIds.add(it.islandId);
-        if (it.isRim) {
-          frontierTiles.push({ q: pos.q, r: pos.r, kind: 'rim', islandId: it.islandId });
-        }
       }
     }
 
@@ -107,6 +104,16 @@ export class AISiegePlannerSystem {
         frontierTiles.push({ q: pos.q, r: pos.r, kind: 'bridge', state: bt.state });
         for (const cid of bt.connectedIslandIds || []) {
           aiIslandIds.add(cid);
+        }
+      }
+    }
+
+    for (const tid of islandTileIds) {
+      const it = world.getComponent(tid, 'IslandTile');
+      const pos = world.getComponent(tid, 'Position');
+      if (it.owner === this.owner || (it.owner === 'neutral' && aiIslandIds.has(it.islandId))) {
+        if (it.isRim) {
+          frontierTiles.push({ q: pos.q, r: pos.r, kind: 'rim', islandId: it.islandId });
         }
       }
     }
@@ -271,13 +278,14 @@ export class AISiegePlannerSystem {
   evaluateStructureCandidates(world) {
     const profile = this.getDifficultyProfile();
     const faction = this.getEnemyFaction(world);
-    const { primaryTarget } = this.findStrategicObjectives(world);
+    const { primaryTarget, aiIslandIds } = this.findStrategicObjectives(world);
 
-    // Collect all buildable tiles belonging to AI (island tiles + non-crumbling bridge tiles)
+    // Collect all buildable tiles belonging to AI (island tiles + connected neutral island tiles + non-crumbling bridge tiles)
     const buildableSites = [];
     for (const tid of world.query(['Position', 'IslandTile'])) {
       const it = world.getComponent(tid, 'IslandTile');
-      if (it.owner !== this.owner || !it.buildable) continue;
+      const eligibleIsland = it.owner === this.owner || (it.owner === 'neutral' && aiIslandIds.includes(it.islandId));
+      if (!eligibleIsland || !it.buildable) continue;
       const pos = world.getComponent(tid, 'Position');
       if (canConstructStructure(world, this.grid, pos.q, pos.r, 'tower', this.owner).valid) {
         buildableSites.push({ q: pos.q, r: pos.r, onBridge: false, isRim: it.isRim });

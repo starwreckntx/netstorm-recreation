@@ -110,7 +110,7 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
     <div class="flex flex-wrap items-center justify-between gap-1.5 mb-2 text-xs">
       <div class="flex flex-wrap items-center gap-1" id="tool-palette">
         <button class="tool-btn active px-2 py-1 rounded border border-sky-400 bg-sky-500/20 font-medium text-xs" data-tool="bridge">[1] Bridge (20💎)</button>
-        <button id="btn-rotate-bridge" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-medium text-xs" title="Rotate Bridge Piece [R]">↻ Rot (<span id="bridge-rot-label">0°</span>)</button>
+        <button id="btn-rotate-bridge" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-medium text-xs" title="Rotate Bridge Piece [R]">↻ <span id="bridge-rot-label">Rot: 0°</span></button>
         <button id="btn-reroll-bridge" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-medium text-xs" title="Cycle Bridge Queue [Tab]">⇄ Piece</button>
         <button class="tool-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-medium text-xs" data-tool="generator">[2] Generator</button>
         <button class="tool-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-medium text-xs" data-tool="workshop">[3] Workshop</button>

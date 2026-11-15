@@ -140,7 +140,20 @@ function runG9Tests() {
     'Anchoring a bridge to the island rim must complete Step 2 (step_2_anchor_bridge)'
   );
 
-  // Step 3: Build a Sun Generator & Fury Tower
+  // Step 3: Build a Sun Generator & Fury Tower (building only a generator with 0 towers must NOT complete Step 3)
+  const genOnlyRes = tutSession.lockstep.issueCommand('BUILD_STRUCTURE', {
+    q: -6,
+    r: 1,
+    structureType: 'generator',
+    faction: 'sun',
+  }, 'player');
+  assert(genOnlyRes.result.ok, 'Player generator construction must succeed');
+  prog = tutorialSystem.getProgress();
+  assert(
+    prog.steps[2].completed === false,
+    'Step 3 must remain incomplete when player has built a generator but still has 0 towers'
+  );
+
   const towerRes = tutSession.lockstep.issueCommand('BUILD_STRUCTURE', {
     q: -5,
     r: 1,
@@ -322,6 +335,72 @@ function runG9Tests() {
     restoredGolemRg.state === 'carrying_priest',
     'Snapshot restore must preserve mid-carry Priest and Transport state'
   );
+
+  // Edge Case D: AI neutral stepping-stone island rim promotion & depleted geyser transition to primaryTarget
+  updateSteerConfig({ gridTopology: 'hex-isometric', aiDifficulty: 'aggressive' });
+  const stepStoneSession = createNetStormSession({ seed: 1997, aiEnabled: true });
+  // Connect enemy island (islandId 4, rim at (5,-3)) to neutral islandId 2 (rim at (2,-4)) via bridge tiles (4,-3) and (3,-4)
+  for (const [bq, br] of [[4, -3], [3, -4]]) {
+    stepStoneSession.bridgeSystem.placePiece(stepStoneSession.world, bq, br, {
+      piece: singlePad,
+      owner: 'enemy',
+      instantSolid: true,
+    });
+  }
+  const objConnected = stepStoneSession.aiSiegePlanner.findStrategicObjectives(stepStoneSession.world);
+  assert(
+    objConnected.aiIslandIds.includes(2),
+    'Bridging to neutral island 2 (Tempest Caldera) must add it to aiIslandIds'
+  );
+  assert(
+    objConnected.frontierTiles.some((f) => f.kind === 'rim' && f.islandId === 2),
+    'Connected neutral stepping-stone island rim tiles must be included in AI frontierTiles'
+  );
+
+  // Deplete all neutral geysers (crystals = 0) and verify AI transitions activeTarget to primaryTarget
+  for (const gid of stepStoneSession.world.query(['StormGeyser'])) {
+    stepStoneSession.world.getComponent(gid, 'StormGeyser').crystals = 0;
+  }
+  const objDepleted = stepStoneSession.aiSiegePlanner.findStrategicObjectives(stepStoneSession.world);
+  assert(
+    objDepleted.geyserTargets.length === 0 &&
+    objDepleted.activeTarget.q === objDepleted.primaryTarget.q &&
+    objDepleted.activeTarget.r === objDepleted.primaryTarget.r,
+    'When all neutral geysers are depleted, AI activeTarget must transition smoothly to primaryTarget'
+  );
+
+  // Edge Case E: Snapshot restore with preserveTopology after switching gridTopology mid-match with unit in flight
+  updateSteerConfig({ gridTopology: 'hex-isometric', aiDifficulty: 'standard' });
+  const topoSwitchSession = createNetStormSession({ seed: 1997, aiEnabled: false });
+  // Move player Priest from (-8, 3) to (-6, 1) in hex-isometric (uses diagonal hex steps (+1, -1))
+  const hexMove = topoSwitchSession.navigationSystem.assignMoveTarget(
+    topoSwitchSession.world,
+    topoSwitchSession.playerPriestId,
+    -6,
+    1
+  );
+  assert(hexMove.found && hexMove.path.length === 3, 'Hex-isometric path from (-8,3) to (-6,1) must have 3 nodes');
+  const inFlightSnap = topoSwitchSession.snapshotManager.createSnapshot('in_flight_hex');
+
+  // Switch gridTopology to square-isometric and restore snapshot with preserveTopology: true
+  updateSteerConfig({ gridTopology: 'square-isometric' });
+  topoSwitchSession.snapshotManager.restoreSnapshot(inFlightSnap.id, { preserveTopology: true });
+  assert(
+    topoSwitchSession.grid.topology === 'square-isometric',
+    'preserveTopology option must keep square-isometric active across restoreSnapshot'
+  );
+  topoSwitchSession.world.tick(0.05);
+  const reroutedMov = topoSwitchSession.world.getComponent(topoSwitchSession.playerPriestId, 'Movement');
+  // In square-isometric, every consecutive step in reroutedMov.path must be a cardinal neighbor (|dq| + |dr| === 1)
+  for (let i = 1; i < reroutedMov.path.length; i += 1) {
+    const prev = reroutedMov.path[i - 1];
+    const curr = reroutedMov.path[i];
+    const manhattan = Math.abs(curr.q - prev.q) + Math.abs(curr.r - prev.r);
+    assert(
+      manhattan === 1,
+      `Expected cardinal square-isometric step (manhattan=1) after topology switch reroute, got (${prev.q},${prev.r})->(${curr.q},${curr.r})`
+    );
+  }
 
   updateSteerConfig({ ...DEFAULT_STEER_CONFIG });
   print('✓ G9 Autonomous AI Bridge & Siege Planner, Interactive Tutorial Onboarding & Deterministic State Save/Replay tests passed.');

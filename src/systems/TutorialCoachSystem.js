@@ -91,7 +91,7 @@ export class TutorialCoachSystem {
           this.builtTower = true;
         }
 
-        if (payload.structureType === 'generator' || payload.structureType === 'tower') {
+        if (this.hasPlayerGeneratorAndTower(world)) {
           this.completeStep(world, 'step_3_build_power_and_tower');
         }
       }
@@ -124,6 +124,20 @@ export class TutorialCoachSystem {
         this.completeStep(world, 'step_5_stun_and_sacrifice');
       }
     });
+  }
+
+  hasPlayerGeneratorAndTower(world) {
+    let hasGen = this.builtGenerator;
+    let hasTow = this.builtTower;
+    if (world) {
+      for (const sid of world.query(['Structure'])) {
+        const st = world.getComponent(sid, 'Structure');
+        if (!st || st.owner !== 'player') continue;
+        if (st.structureType === 'generator') hasGen = true;
+        if (st.structureType === 'tower') hasTow = true;
+      }
+    }
+    return Boolean(hasGen && hasTow);
   }
 
   reset() {
