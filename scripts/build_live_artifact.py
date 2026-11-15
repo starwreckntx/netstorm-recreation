@@ -1,0 +1,234 @@
+#!/usr/bin/env python3
+"""
+Builds the self-contained interactive Gate Approval & Live Steer HTML artifact
+by bundling all ES modules from `src/main.js` into a single zero-dependency widget.
+"""
+
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+from gate import bundle_es_modules_for_jsc  # noqa: E402
+
+HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NetStorm: Islands at War — Live Gate G8 Approval &amp; Steer Render</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+</head>
+<body class="bg-transparent text-[var(--foreground)] antialiased p-2 select-none">
+  <div class="bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] rounded-xl p-3 shadow-sm">
+    <!-- Top Header: Gate Approval Status + Campaign Scenario + Steer Controls -->
+    <div class="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-[var(--border)]">
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="gate-status-pill" class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-amber-500/20 text-amber-400 border border-amber-500/40">
+          ⏸ AWAITING GATE G8 APPROVAL
+        </span>
+        <button id="btn-approve-gate" class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 hover:bg-emerald-500/30 cursor-pointer" title="Mark Gate G8 Approved">
+          ✓ Approve Gate
+        </button>
+        <h2 class="text-[var(--foreground)] font-semibold text-sm">
+          NetStorm: Nimbus Engine
+        </h2>
+        <span class="text-xs text-[var(--muted-foreground)]" id="gate-focus-desc">
+          All 9 Gates (G0–G8) + WebGL2 Shaders Live
+        </span>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5 text-xs">
+        <select id="steer-scenario" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded px-2 py-1 text-xs" title="Select Campaign Mission">
+          <option value="mission_1_sun_sanctuary">🗺️ M1: Sun Sanctuary (4 Isles)</option>
+          <option value="mission_2_tempest_crossing">🌪️ M2: Tempest Crossing (5 Isles)</option>
+          <option value="mission_3_four_furies">⚡ M3: Duel of 4 Furies (6 Isles)</option>
+        </select>
+
+        <select id="gate-Preset-select" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded px-2 py-1 text-xs" title="Inspect Gate">
+          <option value="ALL">G0–G8: Full Build</option>
+          <option value="G8">G8: WebGL2 &amp; Campaigns</option>
+          <option value="G7">G7: Audio, Atlas &amp; Lockstep</option>
+          <option value="G6">G6: Priest Capture &amp; Sacrifice</option>
+          <option value="G5">G5: 4 Furies Energy &amp; Towers</option>
+          <option value="G4">G4: Priest &amp; Golem Economy</option>
+          <option value="G3">G3: Bridge-Aware A* Pathing</option>
+          <option value="G2">G2: Tetris Bridges &amp; Decay</option>
+          <option value="G1">G1: Islands &amp; Storm Geysers</option>
+          <option value="G0">G0: ECS &amp; Dual Isometric Grid</option>
+        </select>
+
+        <select id="steer-topology" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded px-2 py-1 text-xs" title="Steer Grid Topology">
+          <option value="hex-isometric">Hex-Iso (6-Way)</option>
+          <option value="square-isometric">Square-Iso (4-Way)</option>
+        </select>
+
+        <select id="steer-faction" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded px-2 py-1 text-xs" title="Steer Fury Faction">
+          <option value="sun">☀️ Sun Fury</option>
+          <option value="wind">🌪️ Wind Fury</option>
+          <option value="rain">🌧️ Rain Fury</option>
+          <option value="thunder">⚡ Thunder Fury</option>
+        </select>
+
+        <label class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] cursor-pointer" title="Toggle WebGL2 Storm Shaders &amp; GPU Particles">
+          <input type="checkbox" id="steer-webgl" checked />
+          <span>WebGL2</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- Tactical Tool Strip + Live Economy Metrics -->
+    <div class="flex flex-wrap items-center justify-between gap-1.5 mb-2 text-xs">
+      <div class="flex flex-wrap items-center gap-1" id="tool-palette">
+        <button class="tool-btn active px-2 py-1 rounded border border-sky-400 bg-sky-500/20 font-medium text-xs" data-tool="bridge">[1] Bridge (20💎)</button>
+        <button id="btn-rotate-bridge" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-medium text-xs" title="Rotate Bridge Piece [R]">↻ Rot (<span id="bridge-rot-label">0°</span>)</button>
+        <button id="btn-reroll-bridge" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-medium text-xs" title="Cycle Bridge Queue [Tab]">⇄ Piece</button>
+        <button class="tool-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-medium text-xs" data-tool="generator">[2] Generator</button>
+        <button class="tool-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-medium text-xs" data-tool="workshop">[3] Workshop</button>
+        <button class="tool-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-medium text-xs" data-tool="tower">[4] Tower</button>
+        <button class="tool-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-medium text-xs" data-tool="barricade">[5] Barrier</button>
+        <button class="tool-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-medium text-xs" data-tool="altar">[6] Altar</button>
+        <button class="tool-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-medium text-xs" data-tool="priest">[P] Move Priest</button>
+        <button id="btn-capture-priest" class="px-2 py-1 rounded border border-purple-500/40 bg-purple-500/10 font-medium text-xs" title="Dispatch Transport to Capture Stunned Enemy Priest">[C] Capture</button>
+      </div>
+
+      <div class="flex items-center gap-2 text-xs">
+        <span class="px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">
+          💎 <strong id="hud-crystals">750</strong>
+        </span>
+        <span class="px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">
+          ⚡ <strong id="hud-energy">0 / 0</strong>
+        </span>
+        <span class="px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">
+          🤖 Golems: <strong id="hud-golems">1</strong>
+        </span>
+        <span class="px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">
+          🏆 <strong id="hud-sacrifices">0</strong>
+        </span>
+      </div>
+    </div>
+
+    <!-- Main Interactive Isometric + WebGL2 Canvas Viewport (Fixed 264px height so total card stays < 460px) -->
+    <div id="viewport" style="position: relative; width: 100%; height: 264px; border-radius: 8px; overflow: hidden; border: 1px solid rgba(148,163,184,0.28); background: #080d1a;">
+      <canvas id="sky-canvas" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1;"></canvas>
+      <canvas id="world-canvas" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 2; cursor: crosshair;"></canvas>
+      <canvas id="fx-webgl-canvas" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none;"></canvas>
+
+      <!-- Floating Event Banner -->
+      <div id="event-banner" class="hidden" style="position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 10; background: rgba(15,23,42,0.92); border: 1px solid #f59e0b; color: #fde68a; padding: 3px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; pointer-events: none;">
+        Nimbus Archipelago Ready
+      </div>
+
+      <!-- Overlay Active Bridge Piece Preview (Top-Left of Canvas) -->
+      <div style="position: absolute; top: 8px; left: 8px; z-index: 6; background: rgba(10,15,28,0.84); border: 1px solid rgba(148,163,184,0.25); border-radius: 6px; padding: 4px;">
+        <div style="font-size: 12px; color: #94a3b8; font-weight: 600; margin-bottom: 2px;">Next Bridge Piece</div>
+        <canvas id="bridge-preview-canvas" width="150" height="52" style="width: 150px; height: 52px; display: block;"></canvas>
+      </div>
+
+      <!-- Overlay Minimap Radar (Bottom-Right of Canvas) -->
+      <div style="position: absolute; bottom: 8px; right: 8px; z-index: 6; background: rgba(10,15,28,0.84); border: 1px solid rgba(148,163,184,0.25); border-radius: 6px; padding: 4px;">
+        <div style="display: flex; justify-content: space-between; font-size: 12px; color: #94a3b8; font-weight: 600; margin-bottom: 2px;">
+          <span>Radar</span>
+          <span id="topology-badge">HEX-ISO</span>
+        </div>
+        <canvas id="minimap-canvas" width="136" height="84" style="width: 136px; height: 84px; display: block; border-radius: 4px;"></canvas>
+      </div>
+
+      <!-- Camera Reset / Demo Action Pill (Bottom-Left of Canvas) -->
+      <div style="position: absolute; bottom: 8px; left: 8px; z-index: 6; display: flex; gap: 6px;">
+        <button id="btn-center-camera" style="background: rgba(15,23,42,0.88); color: #e2e8f0; border: 1px solid rgba(148,163,184,0.35); border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: 600; cursor: pointer;">
+          🎯 Center Priest
+        </button>
+        <button id="btn-demo-bridge" style="background: rgba(14,116,144,0.88); color: #fff; border: 1px solid rgba(56,189,248,0.5); border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: 600; cursor: pointer;">
+          🌉 Auto-Span Bridge Demo
+        </button>
+        <button id="btn-demo-stun" style="background: rgba(109,40,217,0.85); color: #fff; border: 1px solid rgba(192,132,252,0.5); border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: 600; cursor: pointer;">
+          ⚡ Demo Lightning &amp; Capture
+        </button>
+      </div>
+    </div>
+
+    <!-- Footer Bar: Live Tile Inspector, Objective & Lockstep Command Feed -->
+    <div class="flex flex-wrap items-center justify-between gap-2 mt-2 pt-1.5 border-t border-[var(--border)] text-xs text-[var(--muted-foreground)]">
+      <div class="truncate">
+        <strong class="text-[var(--foreground)]" id="cursor-coords">(0, 0)</strong> —
+        <span id="tile-inspector">Switch Campaign Missions (M1–M3), toggle WebGL2 Storm Shaders, or click island rims to build Tetris bridges.</span>
+      </div>
+      <div class="font-mono text-xs text-sky-400 truncate" id="lockstep-log-preview">
+        [Tick 0] Gate G8 Ready for Approval
+      </div>
+    </div>
+  </div>
+
+  <script>
+"""
+
+HTML_TEMPLATE_TAIL = """
+// Extra Interactive Gate Approval & Demo Wiring for Live Render Widget
+if (typeof window !== "undefined" && window.netstormSession) {
+  const descEl = document.getElementById("gate-focus-desc");
+  const gateDescriptions = {
+    ALL: "All 9 Gates (G0–G8) + WebGL2 Shaders Live",
+    G8: "G8: WebGL2 GPU Storm Shaders, 3 Campaign Missions & 4-Fury VFX",
+    G7: "G7: Web Audio Synth, Offscreen Sprite Atlas & Lockstep Netcode",
+    G6: "G6: Enemy Priest Stun, Transport Capture & Altar Sacrifice",
+    G5: "G5: 4 Elemental Furies (Sun/Wind/Rain/Thunder) & Energy Grid",
+    G4: "G4: High Priest & Autonomous Golem Crystal Harvesting",
+    G3: "G3: Bridge-Aware A* Pathfinding & Dynamic Obstacles",
+    G2: "G2: Polyomino Bridge Queue, Rotation & Decay Timer",
+    G1: "G1: Seeded Floating Islands & Pulsing Storm Geysers",
+    G0: "G0: ECS Kernel + Hex/Square Isometric Math"
+  };
+
+  document.getElementById("gate-Preset-select")?.addEventListener("change", (e) => {
+    const g = e.target.value;
+    if (descEl) descEl.textContent = gateDescriptions[g] || g;
+  });
+
+  document.getElementById("btn-demo-bridge")?.addEventListener("click", () => {
+    const s = window.netstormSession;
+    const coords = [[-5, 2], [-4, 1], [-3, 0]];
+    for (const [q, r] of coords) {
+      s.bridgeSystem.placePiece(s.world, q, r, { owner: "player", free: true, instantSolid: true });
+    }
+    s.webglPipeline.spawnParticleBurst(-4, 1, s.steerConfig.defaultFaction || "sun", 16);
+    const banner = document.getElementById("event-banner");
+    if (banner) {
+      banner.textContent = "🌉 Placed Tetris Bridge Span & Triggered WebGL2 Elemental Burst!";
+      banner.classList.remove("hidden");
+    }
+  });
+
+  document.getElementById("btn-demo-stun")?.addEventListener("click", () => {
+    const s = window.netstormSession;
+    const ePos = s.world.getComponent(s.enemyPriestId, "Position") || { q: 8, r: -3 };
+    s.webglPipeline.triggerLightningBolt(ePos.q, ePos.r - 4, ePos.q, ePos.r, "#c084fc");
+    s.webglPipeline.spawnParticleBurst(ePos.q, ePos.r, "thunder", 22);
+    s.combatSystem.applyDamage(s.world, s.enemyPriestId, 999, { owner: "player", faction: "thunder" });
+    s.lockstep.issueCommand("CAPTURE_PRIEST", {}, "player");
+  });
+}
+  </script>
+</body>
+</html>
+"""
+
+
+def main():
+    bundled_js = bundle_es_modules_for_jsc(ROOT / "src" / "main.js")
+    full_html = HTML_TEMPLATE_HEAD + bundled_js + HTML_TEMPLATE_TAIL
+
+    out_paths = [
+        ROOT / "docs" / "netstorm_live_gate_approval.html",
+    ]
+    if len(sys.argv) > 1:
+        out_paths.append(Path(sys.argv[1]))
+
+    for p in out_paths:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(full_html, encoding="utf-8")
+        print(f"Wrote live artifact: {p} ({len(full_html)} bytes)")
+
+
+if __name__ == "__main__":
+    main()
