@@ -207,6 +207,11 @@ export class CombatSystem {
         continue;
       }
 
+      if (attack.frozenTimer && attack.frozenTimer > 0) {
+        attack.frozenTimer = Math.max(0, attack.frozenTimer - dt);
+        continue;
+      }
+
       const efficiency = consumer ? (consumer.powerEfficiency || 1.0) : 1.0;
       attack.timer = Math.max(0, attack.timer - dt * efficiency);
       if (attack.timer > 0) continue;

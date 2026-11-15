@@ -1,9 +1,10 @@
-// NetStorm: Islands at War — Complete Browser Recreation Entry Point (Gates G0–G9)
+// NetStorm: Islands at War — Complete Browser Recreation Entry Point (Gates G0–G10)
 // Wires the ECS World, Dual-Mode IsometricGrid, Seeded IslandGenerator,
 // CampaignScenarios, BridgeBuildingSystem, AStarPathfinder + NavigationSystem,
 // ResourceGatheringSystem, EnergyManagementSystem, CombatSystem, PriestCaptureSystem,
-// ProgressionSystem, AISiegePlannerSystem, TutorialCoachSystem, WebAudioSystem,
-// AssetManager + LockstepCommandManager, StateSnapshotManager, WebGLStormPipeline,
+// ProgressionSystem, AISiegePlannerSystem, TutorialCoachSystem, FurySpellSystem,
+// MapEditorSystem, WebAudioSystem, AssetManager + LockstepCommandManager,
+// MultiplayerRoomAdapter, StateSnapshotManager, WebGLStormPipeline,
 // IsometricRenderer, and the live Gate & Steer Continuity HUD.
 
 import { World } from './ecs/World.js';
@@ -38,8 +39,16 @@ import { PriestCaptureSystem } from './systems/PriestCaptureSystem.js';
 import { ProgressionSystem } from './systems/ProgressionSystem.js';
 import { AISiegePlannerSystem } from './systems/AISiegePlannerSystem.js';
 import { TutorialCoachSystem } from './systems/TutorialCoachSystem.js';
+import {
+  FurySpellSystem,
+  FURY_SPELL_CATALOG,
+  resolveSpellId,
+  castFurySpell,
+} from './systems/FurySpellSystem.js';
+import { MapEditorSystem, EDITOR_BRUSH_MODES } from './world/MapEditorSystem.js';
 import { WebAudioSystem } from './audio/WebAudioSystem.js';
 import { AssetManager, LockstepCommandManager } from './assets/AssetManager.js';
+import { MultiplayerRoomAdapter } from './net/MultiplayerRoomAdapter.js';
 import { StateSnapshotManager } from './net/StateSnapshotManager.js';
 import { WebGLStormPipeline } from './render/WebGLStormPipeline.js';
 import { IsometricRenderer } from './render/IsometricRenderer.js';
@@ -62,6 +71,7 @@ export function createNetStormSession(options = {}) {
   const resourceSystem = new ResourceGatheringSystem(grid, pathfinder);
   const energySystem = new EnergyManagementSystem(grid);
   const combatSystem = new CombatSystem(grid);
+  const furySpellSystem = new FurySpellSystem(grid);
   const priestCaptureSystem = new PriestCaptureSystem(grid, pathfinder);
   const progressionSystem = new ProgressionSystem(grid, {
     aiEnabled,
@@ -76,6 +86,8 @@ export function createNetStormSession(options = {}) {
       ? Boolean(options.tutorialEnabled)
       : (steerConfig.tutorialEnabled !== false),
   });
+  const mapEditor = new MapEditorSystem(grid);
+  mapEditor.init(world);
   const audioSystem = new WebAudioSystem();
   const webglPipeline = new WebGLStormPipeline(grid, {
     canvas: options.fxCanvas || null,
@@ -94,6 +106,7 @@ export function createNetStormSession(options = {}) {
   world.addSystem(resourceSystem, 25);
   world.addSystem(energySystem, 30);
   world.addSystem(combatSystem, 35);
+  world.addSystem(furySpellSystem, 38);
   world.addSystem(priestCaptureSystem, 40);
   world.addSystem(progressionSystem, 45);
   world.addSystem(aiSiegePlanner, 47);
@@ -164,6 +177,10 @@ export function createNetStormSession(options = {}) {
     resourceSystem,
     energySystem,
     combatSystem,
+    furySpellSystem,
+    castFurySpell: (owner, spellId, targetQ, targetR, opts) =>
+      furySpellSystem.castFurySpell(world, owner, spellId, targetQ, targetR, opts),
+    mapEditor,
     priestCaptureSystem,
     progressionSystem,
     aiSiegePlanner,
@@ -171,6 +188,7 @@ export function createNetStormSession(options = {}) {
     audioSystem,
     webglPipeline,
     lockstep,
+    multiplayerAdapter: null,
     snapshotManager: null,
     scenarioSpec,
     listScenarios,
@@ -182,6 +200,15 @@ export function createNetStormSession(options = {}) {
     GATE_META,
     updateSteerConfig,
   };
+
+  const multiplayerAdapter = new MultiplayerRoomAdapter(session, lockstep, {
+    peerId: options.peerId,
+    roomCode: options.roomCode || null,
+    autoBroadcast: options.autoBroadcast,
+    immediateSync: options.immediateSync,
+  });
+  world.addSystem(multiplayerAdapter, 65);
+  session.multiplayerAdapter = multiplayerAdapter;
 
   const snapshotManager = new StateSnapshotManager(session, grid);
   snapshotManager.createSnapshot('initial_start');
@@ -215,12 +242,17 @@ function mountBrowserUI(session) {
 
   const uiState = {
     activeTool: 'bridge',
+    sculptBrush: 'paint_island',
     hoverTile: null,
     bridgeSystem: activeSession.bridgeSystem,
     isDragging: false,
     dragStartX: 0,
     dragStartY: 0,
   };
+
+  if (activeSession.multiplayerAdapter) {
+    activeSession.multiplayerAdapter.joinRoom(steerConfig.roomCode || 'nimbus-room-1');
+  }
 
   const stageEl = document.getElementById('viewport') || worldCanvas?.parentElement;
   const handleResize = () => {
@@ -266,12 +298,24 @@ function mountBrowserUI(session) {
     sess.world.on('tutorial:completed', () => {
       showBanner('🏅 All 5 Nimbus Onboarding Steps Mastered!');
     });
+
+    sess.world.on('spell:cast', (p) => {
+      showBanner(`⚡ Cast ${p.spellName} at (${p.targetQ}, ${p.targetR})!`);
+    });
+
+    sess.world.on('multiplayer:command_synced', (p) => {
+      showBanner(`🌐 Synced Peer Command [${p.command.type}] • Hash #${p.localChecksum}`);
+    });
   };
   bindSessionEvents(activeSession);
 
   const switchScenario = (scenarioId) => {
+    const prevRoom = activeSession.multiplayerAdapter?.roomCode || steerConfig.roomCode || 'nimbus-room-1';
+    if (activeSession.multiplayerAdapter) {
+      activeSession.multiplayerAdapter.leaveRoom();
+    }
     updateSteerConfig({ activeScenario: scenarioId });
-    activeSession = createNetStormSession({ scenarioId, fxCanvas });
+    activeSession = createNetStormSession({ scenarioId, fxCanvas, roomCode: prevRoom });
     window.netstormSession = activeSession;
     renderer.grid = activeSession.grid;
     renderer.webglPipeline = activeSession.webglPipeline;
@@ -307,6 +351,41 @@ function mountBrowserUI(session) {
 
   document.querySelectorAll('#tool-palette .tool-btn').forEach((btn) => {
     btn.addEventListener('click', () => setActiveTool(btn.dataset.tool));
+  });
+
+  document.getElementById('btn-cast-spell')?.addEventListener('click', () => {
+    setActiveTool('spell');
+    const spellId = resolveSpellId(steerConfig.defaultFaction);
+    const spec = FURY_SPELL_CATALOG[spellId];
+    const ePos = activeSession.world.getComponent(activeSession.enemyPriestId, 'Position') || { q: 8, r: -3 };
+    const { result } = activeSession.lockstep.issueCommand('CAST_SPELL', {
+      spellId,
+      q: ePos.q,
+      r: ePos.r,
+    }, 'player');
+    if (!result.ok) {
+      showBanner(`⚡ ${spec ? spec.name : 'Fury Spell'} Active — ${result.reason}. Click any tile to cast!`);
+    }
+  });
+
+  document.getElementById('btn-cycle-sculpt')?.addEventListener('click', () => {
+    const nextBrush = activeSession.mapEditor.cycleBrushMode();
+    uiState.sculptBrush = nextBrush;
+    setActiveTool('sculpt');
+    const lbl = document.getElementById('sculpt-brush-label');
+    if (lbl) lbl.textContent = nextBrush.replace('_', ' ');
+    showBanner(`🗺️ Map Sculptor Brush → ${nextBrush.toUpperCase()} (Click any tile to apply)`);
+  });
+
+  document.getElementById('room-sync-pill')?.addEventListener('click', () => {
+    const mp = activeSession.multiplayerAdapter;
+    if (!mp) return;
+    const status = mp.getStatus();
+    const framePkt = mp.createFramePacket();
+    mp._transmitPacket(framePkt);
+    showBanner(
+      `🌐 Room "${status.roomCode}" • Peer ${status.peerId} • ${status.peerCount} Peer(s) • Hash #${status.lastSyncedChecksum} (${status.syncState.toUpperCase()})`
+    );
   });
 
   document.getElementById('btn-rotate-bridge')?.addEventListener('click', () => {
@@ -497,7 +576,7 @@ function mountBrowserUI(session) {
       const world = activeSession.world;
       const rec = getTileRecord(world, tile.q, tile.r);
       if (!rec) {
-        inspectorEl.textContent = `Sky Void (${tile.q}, ${tile.r}) — Place a bridge segment connected to an island rim.`;
+        inspectorEl.textContent = `Sky Void (${tile.q}, ${tile.r}) — Place a bridge segment or use 🗺️ Sculpt Island to paint new terrain.`;
       } else if (rec.geyserId && world.hasEntity(rec.geyserId)) {
         const g = world.getComponent(rec.geyserId, 'StormGeyser');
         inspectorEl.textContent = `💎 Storm Geyser (${tile.q}, ${tile.r}) — ${Math.floor(g.crystals)} / ${g.maxCrystals} crystals.`;
@@ -538,6 +617,27 @@ function mountBrowserUI(session) {
     } else if (uiState.activeTool === 'priest') {
       const { result } = activeSession.lockstep.issueCommand('MOVE_PRIEST', { q: tile.q, r: tile.r }, 'player');
       if (!result.found) showBanner('⚠️ Destination unreachable without connecting bridges!');
+    } else if (uiState.activeTool === 'spell') {
+      const spellId = resolveSpellId(steerConfig.defaultFaction);
+      const { result } = activeSession.lockstep.issueCommand('CAST_SPELL', {
+        spellId,
+        q: tile.q,
+        r: tile.r,
+      }, 'player');
+      if (!result.ok) showBanner(`⚠️ ${result.reason}`);
+    } else if (uiState.activeTool === 'sculpt') {
+      const res = activeSession.mapEditor.applyBrush(
+        activeSession.world,
+        tile.q,
+        tile.r,
+        uiState.sculptBrush,
+        { owner: 'player', faction: steerConfig.defaultFaction }
+      );
+      if (res.ok) {
+        showBanner(`🗺️ Sculpted (${tile.q}, ${tile.r}) [${uiState.sculptBrush.toUpperCase()}]`);
+      } else {
+        showBanner(`⚠️ ${res.reason}`);
+      }
     } else {
       const { result } = activeSession.lockstep.issueCommand('BUILD_STRUCTURE', {
         q: tile.q,
@@ -570,6 +670,8 @@ function mountBrowserUI(session) {
     else if (e.key === '5') setActiveTool('barricade');
     else if (e.key === '6') setActiveTool('altar');
     else if (e.key.toLowerCase() === 'p') setActiveTool('priest');
+    else if (e.key.toLowerCase() === 'f') setActiveTool('spell');
+    else if (e.key.toLowerCase() === 'm') setActiveTool('sculpt');
     else if (e.key.toLowerCase() === 'r') {
       const step = activeSession.bridgeSystem.rotateActivePiece(1);
       const deg = activeSession.grid.topology === 'hex-isometric' ? step * 60 : step * 90;
@@ -600,7 +702,7 @@ function mountBrowserUI(session) {
     const dt = Math.min(0.1, (now - lastTime) / 1000);
     lastTime = now;
 
-    const { world, bridgeSystem, progressionSystem, tutorialSystem, lockstep } = activeSession;
+    const { world, bridgeSystem, progressionSystem, tutorialSystem, furySpellSystem, multiplayerAdapter, lockstep } = activeSession;
     world.tick(dt);
     renderer.renderSky(world.elapsedTime);
     renderer.renderWorld(world, uiState);
@@ -616,6 +718,25 @@ function mountBrowserUI(session) {
       const f = FACTIONS[steerConfig.defaultFaction] || FACTIONS.sun;
       factionEl.textContent = steerConfig.defaultFaction.toUpperCase();
       factionEl.style.color = f.primaryColor;
+    }
+
+    if (furySpellSystem) {
+      const spellBtn = document.getElementById('btn-cast-spell') || document.querySelector('[data-tool="spell"]');
+      if (spellBtn) {
+        const spellId = resolveSpellId(steerConfig.defaultFaction);
+        const cd = furySpellSystem.getCooldownRemaining('player', spellId);
+        spellBtn.textContent = cd > 0
+          ? `⚡ Cast Fury Spell [F] (${Math.ceil(cd)}s)`
+          : '⚡ Cast Fury Spell [F]';
+      }
+    }
+
+    if (multiplayerAdapter) {
+      const roomPill = document.getElementById('room-sync-pill');
+      if (roomPill) {
+        const st = multiplayerAdapter.getStatus();
+        roomPill.textContent = `🌐 Room Sync: ${st.roomCode || 'local'} (#${st.lastSyncedChecksum})`;
+      }
     }
 
     const consumers = world.query(['EnergyConsumer']).filter((id) => {

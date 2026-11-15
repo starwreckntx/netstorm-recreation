@@ -108,21 +108,65 @@ export class LockstepCommandManager {
     this.grid = grid;
     this.commandLog = [];
     this.nextSeq = 1;
+    this._applyingRemote = false;
     world.setResource('lockstep', this);
   }
 
-  issueCommand(type, payload = {}, owner = 'player') {
+  issueCommand(type, payload = {}, owner = 'player', options = {}) {
+    const normalizedPayload = JSON.parse(JSON.stringify(payload));
+    if (type === 'PLACE_BRIDGE') {
+      const bridgeSys = this.world.getResource('bridgeSystem');
+      if (bridgeSys) {
+        if (!normalizedPayload.piece) {
+          normalizedPayload.piece = JSON.parse(JSON.stringify(bridgeSys.getActivePiece()));
+        }
+        if (normalizedPayload.rotationSteps === undefined) {
+          normalizedPayload.rotationSteps = bridgeSys.rotationSteps;
+        }
+      }
+    }
+
     const cmd = {
-      seq: this.nextSeq++,
-      tick: this.world.tickCount,
+      seq: options.seq ?? this.nextSeq++,
+      tick: options.tick ?? this.world.tickCount,
       owner,
       type,
-      payload: JSON.parse(JSON.stringify(payload)),
+      payload: normalizedPayload,
     };
+    if (cmd.seq >= this.nextSeq) {
+      this.nextSeq = cmd.seq + 1;
+    }
     this.commandLog.push(cmd);
     const result = this._executeCommand(cmd);
-    this.world.emit('lockstep:command', { command: cmd, result });
+    this.world.emit('lockstep:command', {
+      command: cmd,
+      result,
+      isRemote: Boolean(options.isRemote || this._applyingRemote),
+    });
     return { command: cmd, result };
+  }
+
+  applyRemoteCommand(remoteCmd) {
+    if (!remoteCmd || !remoteCmd.type) {
+      return { ok: false, reason: 'Invalid remote command packet' };
+    }
+    this._applyingRemote = true;
+    try {
+      const { command, result } = this.issueCommand(
+        remoteCmd.type,
+        remoteCmd.payload || {},
+        remoteCmd.owner || 'player',
+        {
+          seq: remoteCmd.seq,
+          tick: remoteCmd.tick,
+          isRemote: true,
+        }
+      );
+      this.world.emit('lockstep:remote_applied', { command, result });
+      return { ok: true, command, result };
+    } finally {
+      this._applyingRemote = false;
+    }
   }
 
   _executeCommand(cmd) {
@@ -173,6 +217,22 @@ export class LockstepCommandManager {
       return capSys.dispatchCaptureTransport(this.world, owner, payload.priestId || null);
     }
 
+    if (type === 'CAST_SPELL') {
+      const spellSys = this.world.getResource('furySpellSystem');
+      if (!spellSys) return { ok: false, reason: 'No FurySpellSystem registered' };
+      return spellSys.castFurySpell(
+        this.world,
+        owner,
+        payload.spellId,
+        payload.q ?? payload.targetQ ?? 0,
+        payload.r ?? payload.targetR ?? 0,
+        {
+          free: Boolean(payload.free),
+          ignoreCooldown: Boolean(payload.ignoreCooldown),
+        }
+      );
+    }
+
     return { ok: false, reason: `Unknown command type: ${type}` };
   }
 
@@ -182,7 +242,8 @@ export class LockstepCommandManager {
 
   /**
    * Computes a deterministic FNV-1a 32-bit state hash across all entity positions,
-   * bridge states, crystal balances, and structure health for multiplayer sync checks.
+   * bridge states, crystal balances, structure health, Priest states, and spell buffs
+   * for multiplayer sync checks.
    */
   computeStateChecksum() {
     let hash = 0x811c9dc5;
@@ -194,6 +255,10 @@ export class LockstepCommandManager {
     };
 
     feed(`tick:${this.world.tickCount};`);
+    const econ = this.world.getResource('economy');
+    if (econ) {
+      feed(`CR:${Math.floor(econ.player?.crystals || 0)}:${Math.floor(econ.enemy?.crystals || 0)};`);
+    }
     const ids = Array.from(this.world.entities).sort((a, b) => a - b);
     for (const id of ids) {
       const pos = this.world.getComponent(id, 'Position');
@@ -207,6 +272,22 @@ export class LockstepCommandManager {
       const hp = this.world.getComponent(id, 'Health');
       if (hp) {
         feed(`H:${Math.round(hp.hp)};`);
+      }
+      const pr = this.world.getComponent(id, 'Priest');
+      if (pr) {
+        feed(`P:${pr.state};`);
+      }
+      const es = this.world.getComponent(id, 'EnergySource');
+      if (es) {
+        feed(`ES:${es.output};`);
+      }
+      const att = this.world.getComponent(id, 'Attack');
+      if (att && att.frozenTimer > 0) {
+        feed(`FR:${Math.round(att.frozenTimer * 10)};`);
+      }
+      const mov = this.world.getComponent(id, 'Movement');
+      if (mov) {
+        feed(`MV:${Math.round((mov.speed || 0) * 100)};`);
       }
     }
 

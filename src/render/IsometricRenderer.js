@@ -481,11 +481,17 @@ export class IsometricRenderer {
           Math.round(16 * z)
         );
       }
+      const attack = world.getComponent(id, 'Attack');
       if (consumer && !consumer.powered) {
         ctx.fillStyle = '#f87171';
         ctx.font = 'bold 11px sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('⚡OFF', center.x, center.y - Math.round(26 * z));
+      } else if (attack && attack.frozenTimer > 0) {
+        ctx.fillStyle = '#93c5fd';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('❄️ICE', center.x, center.y - Math.round(26 * z));
       }
     } else if (structure.structureType === 'altar') {
       // Altar of Sacrifice stepped pyramid
@@ -606,6 +612,22 @@ export class IsometricRenderer {
       const fill = check.valid ? 'rgba(56, 189, 248, 0.35)' : 'rgba(248, 113, 113, 0.35)';
       const stroke = check.valid ? '#38bdf8' : '#f87171';
       this._drawPolygon(ctx, poly, fill, stroke, 2);
+      return;
+    }
+
+    if (activeTool === 'spell') {
+      const poly = this.grid.getTilePolygon(q, r, 1, this.camera, 0.96);
+      this._drawPolygon(ctx, poly, 'rgba(192, 132, 252, 0.36)', '#c084fc', 2);
+      for (const n of this.grid.getNeighbors(q, r)) {
+        const nPoly = this.grid.getTilePolygon(n.q, n.r, 1, this.camera, 0.88);
+        this._drawPolygon(ctx, nPoly, 'rgba(192, 132, 252, 0.16)', 'rgba(192, 132, 252, 0.5)', 1);
+      }
+      return;
+    }
+
+    if (activeTool === 'sculpt') {
+      const poly = this.grid.getTilePolygon(q, r, 1, this.camera, 0.96);
+      this._drawPolygon(ctx, poly, 'rgba(16, 185, 129, 0.32)', '#10b981', 2);
       return;
     }
 

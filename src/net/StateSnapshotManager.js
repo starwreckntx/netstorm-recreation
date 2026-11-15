@@ -73,6 +73,7 @@ export class StateSnapshotManager {
     const tutorialSys = world.getResource('tutorialSystem');
     const combatSys = world.getResource('combatSystem');
     const progSys = world.getResource('progressionSystem');
+    const furySpellSys = world.getResource('furySpellSystem');
 
     const tileIndex = world.getResource('tileIndex');
     const islands = world.getResource('islands');
@@ -132,6 +133,7 @@ export class StateSnapshotManager {
               aiDecisionTimer: progSys.aiDecisionTimer,
             }
           : null,
+        furySpellSystem: furySpellSys ? furySpellSys.serialize() : null,
       },
     };
 
@@ -272,6 +274,11 @@ export class StateSnapshotManager {
     const progSys = world.getResource('progressionSystem');
     if (progSys && sys.progressionSystem) {
       progSys.aiDecisionTimer = Number(sys.progressionSystem.aiDecisionTimer) || 0;
+    }
+
+    const furySpellSys = world.getResource('furySpellSystem');
+    if (furySpellSys && sys.furySpellSystem) {
+      furySpellSys.deserialize(sys.furySpellSystem);
     }
 
     const energySys = world.getResource('energySystem');

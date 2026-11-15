@@ -382,14 +382,15 @@
       </div>
 
       <div class="hud-actions">
-        <span id="gate-status-pill" style="font-size:11px;font-weight:700;padding:4px 8px;border-radius:6px;background:rgba(245,158,11,0.2);color:#fbbf24;border:1px solid rgba(245,158,11,0.4);">⏸ AWAITING GATE G9 APPROVAL</span>
+        <span id="gate-status-pill" style="font-size:11px;font-weight:700;padding:4px 8px;border-radius:6px;background:rgba(245,158,11,0.2);color:#fbbf24;border:1px solid rgba(245,158,11,0.4);">⏸ AWAITING GATE G10 APPROVAL</span>
         <button class="hud-btn" id="btn-approve-gate" style="border-color:#34d399;color:#34d399;" title="Approve Current Gate">✓ Approve Gate</button>
         <button class="hud-btn" id="btn-steer-rebuild" style="border-color:#38bdf8;color:#38bdf8;" title="Apply Steer &amp; Rebuild Active Scenario">↻ Steer &amp; Rebuild</button>
+        <button class="hud-btn" id="room-sync-pill" style="border-color:#38bdf8;color:#7dd3fc;" title="BroadcastChannel &amp; Lockstep Room Sync Status">🌐 Room Sync</button>
         <button class="hud-btn" id="btn-save-checkpoint" style="border-color:#a78bfa;color:#c4b5fd;" title="Save Deterministic World Snapshot Checkpoint">💾 Save Checkpoint</button>
         <button class="hud-btn" id="btn-restore-checkpoint" style="border-color:#f472b6;color:#f9a8d4;" title="Restore Saved World Snapshot Checkpoint">⏪ Restore Checkpoint</button>
         <button class="hud-btn" id="btn-center-camera" title="Center Camera on High Priest [Space]">Center [Space]</button>
         <button class="hud-btn" id="btn-capture-priest" title="Dispatch Transport to Capture Stunned Enemy Priest [C]">Capture Priest [C]</button>
-        <button class="hud-btn active" id="btn-toggle-steer-drawer">🧭 Gate &amp; Steer [<span id="hud-gate-badge">G9</span>]</button>
+        <button class="hud-btn active" id="btn-toggle-steer-drawer">🧭 Gate &amp; Steer [<span id="hud-gate-badge">G10</span>]</button>
       </div>
     </header>
 
@@ -457,6 +458,14 @@
             <span>[P] Move High Priest</span>
             <span class="tool-cost">CMD</span>
           </button>
+          <button class="tool-btn" data-tool="spell" id="btn-cast-spell">
+            <span>⚡ Cast Fury Spell [F]</span>
+            <span class="tool-cost">120 💎</span>
+          </button>
+          <button class="tool-btn" data-tool="sculpt" id="btn-cycle-sculpt">
+            <span>🗺️ Sculpt Island [M]</span>
+            <span class="tool-cost" id="sculpt-brush-label">paint</span>
+          </button>
         </div>
       </div>
 
@@ -497,7 +506,7 @@
       </div>
 
       <div style="font-size:12px;line-height:1.4;color:var(--text-dim);">
-        <div><strong style="color:#fff;">Active Gate:</strong> <span id="drawer-gate-name">G9</span></div>
+        <div><strong style="color:#fff;">Active Gate:</strong> <span id="drawer-gate-name">G10</span></div>
         <div><strong style="color:#fff;">Completed Gates:</strong> <span id="drawer-completed-gates">None</span></div>
       </div>
 

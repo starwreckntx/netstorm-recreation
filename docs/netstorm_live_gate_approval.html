@@ -3,22 +3,25 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NetStorm: Islands at War — Live Gate G9 Approval &amp; Steer Render</title>
+  <title>NetStorm: Islands at War — Live Gate G10 Approval &amp; Steer Render</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
 </head>
 <body class="bg-transparent text-[var(--foreground)] antialiased p-2 select-none">
   <div class="bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] rounded-xl p-3 shadow-sm">
-    <!-- Top Header: Gate Approval Status + Checkpoints + Campaign Scenario + Steer Controls -->
+    <!-- Top Header: Gate Approval Status + Room Sync + Checkpoints + Campaign Scenario + Steer Controls -->
     <div class="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-[var(--border)]">
       <div class="flex flex-wrap items-center gap-1.5">
         <span id="gate-status-pill" class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-amber-500/20 text-amber-400 border border-amber-500/40">
-          ⏸ AWAITING GATE G9 APPROVAL
+          ⏸ AWAITING GATE G10 APPROVAL
         </span>
-        <button id="btn-approve-gate" class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 hover:bg-emerald-500/30 cursor-pointer" title="Mark Gate G9 Approved">
+        <button id="btn-approve-gate" class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 hover:bg-emerald-500/30 cursor-pointer" title="Mark Gate G10 Approved">
           ✓ Approve Gate
         </button>
         <button id="btn-steer-rebuild" class="px-2 py-0.5 rounded text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/50 hover:bg-sky-500/30 cursor-pointer" title="Apply Steer &amp; Rebuild Active Scenario">
           ↻ Steer &amp; Rebuild
+        </button>
+        <button id="room-sync-pill" class="px-2 py-0.5 rounded text-xs font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/50 hover:bg-cyan-500/30 cursor-pointer" title="BroadcastChannel &amp; Lockstep Multiplayer Room Sync">
+          🌐 Room Sync
         </button>
         <button id="btn-save-checkpoint" class="px-2 py-0.5 rounded text-xs font-semibold bg-purple-500/20 text-purple-300 border border-purple-500/50 hover:bg-purple-500/30 cursor-pointer" title="Save Deterministic World Snapshot Checkpoint">
           💾 Save Checkpoint
@@ -27,7 +30,7 @@
           ⏪ Restore Checkpoint
         </button>
         <span class="text-xs text-[var(--muted-foreground)] hidden sm:inline" id="gate-focus-desc">
-          All 10 Gates (G0–G9) Live
+          All 11 Gates (G0–G10) Live
         </span>
       </div>
 
@@ -45,7 +48,8 @@
         </select>
 
         <select id="gate-Preset-select" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded px-2 py-1 text-xs" title="Inspect Gate">
-          <option value="ALL">G0–G9: Full Build</option>
+          <option value="ALL">G0–G10: Full Build</option>
+          <option value="G10">G10: Fury Spells, Room Sync &amp; Map Sculptor</option>
           <option value="G9">G9: AI Siege, Tutorial &amp; Snapshots</option>
           <option value="G8">G8: WebGL2 &amp; Campaigns</option>
           <option value="G7">G7: Audio, Atlas &amp; Lockstep</option>
@@ -105,6 +109,8 @@
         <button class="tool-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-medium text-xs" data-tool="barricade">[5] Barrier</button>
         <button class="tool-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-medium text-xs" data-tool="altar">[6] Altar</button>
         <button class="tool-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-medium text-xs" data-tool="priest">[P] Move Priest</button>
+        <button id="btn-cast-spell" class="tool-btn px-2 py-1 rounded border border-amber-500/40 bg-amber-500/10 font-medium text-xs" data-tool="spell" title="Cast Active Elemental Fury Spell [F]">⚡ Cast Fury Spell [F]</button>
+        <button id="btn-cycle-sculpt" class="tool-btn px-2 py-1 rounded border border-emerald-500/40 bg-emerald-500/10 font-medium text-xs" data-tool="sculpt" title="Sculpt Custom Floating Island Terrain, Rim Anchors &amp; Storm Geysers [M]">🗺️ Sculpt Island (<span id="sculpt-brush-label">paint</span>)</button>
         <button id="btn-capture-priest" class="px-2 py-1 rounded border border-purple-500/40 bg-purple-500/10 font-medium text-xs" title="Dispatch Transport to Capture Stunned Enemy Priest">[C] Capture</button>
       </div>
 
@@ -171,10 +177,10 @@
     <div class="flex flex-wrap items-center justify-between gap-2 mt-2 pt-1.5 border-t border-[var(--border)] text-xs text-[var(--muted-foreground)]">
       <div class="truncate">
         <strong class="text-[var(--foreground)]" id="cursor-coords">(0, 0)</strong> —
-        <span id="tile-inspector">Complete the 5 Tutorial Steps, steer AI Difficulty, or Save/Restore Checkpoints at any tick.</span>
+        <span id="tile-inspector">Cast Elemental Fury Spells [F], Sculpt Custom Islands [M], or Sync Rooms across tabs!</span>
       </div>
       <div class="font-mono text-xs text-sky-400 truncate" id="lockstep-log-preview">
-        [Tick 0] Gate G9 Ready for Approval
+        [Tick 0] Gate G10 Ready for Approval
       </div>
     </div>
   </div>
@@ -506,10 +512,11 @@ const DEFAULT_STEER_CONFIG = {
   "stormIntensity": 1.0,
   "activeScenario": "mission_1_sun_sanctuary",
   "aiDifficulty": "standard",
-  "tutorialEnabled": true
+  "tutorialEnabled": true,
+  "roomCode": "nimbus-room-1"
 };
 const GATE_META = {
-  "currentGate": "G9",
+  "currentGate": "G10",
   "gateStatus": "awaiting_gate_approval",
   "completedGates": [
     "G0",
@@ -521,9 +528,10 @@ const GATE_META = {
     "G6",
     "G7",
     "G8",
-    "G9"
+    "G9",
+    "G10"
   ],
-  "gateName": "Autonomous AI Bridge & Siege Planner, Interactive Tutorial Onboarding & Deterministic State Save/Replay"
+  "gateName": "Online Multiplayer Room Adapter, Elemental Fury Active Spells & Custom Archipelago Map Editor"
 };
 const steerConfig = {
   ...DEFAULT_STEER_CONFIG
@@ -3437,6 +3445,11 @@ class CombatSystem {
         continue;
       }
 
+      if (attack.frozenTimer && attack.frozenTimer > 0) {
+        attack.frozenTimer = Math.max(0, attack.frozenTimer - dt);
+        continue;
+      }
+
       const efficiency = consumer ? (consumer.powerEfficiency || 1.0) : 1.0;
       attack.timer = Math.max(0, attack.timer - dt * efficiency);
       if (attack.timer > 0) continue;
@@ -4815,6 +4828,1272 @@ class TutorialCoachSystem {
 }
 
 
+// --- MODULE: src/systems/FurySpellSystem.js ---
+// Elemental Fury Active Spells System — Blueprint §1, §2.1, §5
+// Implements cooldown- and Storm Crystal / Sacrifice-driven active elemental powers:
+//   - sun_flare: Solar strike that damages enemy structures/bridges in radius & boosts friendly generator output
+//   - wind_cyclone: Gale vortex that slows/pushes enemy units in radius & hastens friendly Golems/Transports
+//   - rain_blizzard: Frost surge that instantly solidifies friendly cracked/stabilizing bridges & freezes enemy towers
+//   - thunder_judgement: Sky lightning strike that heavily damages enemy structures or stuns an enemy High Priest
+const FURY_SPELL_CATALOG = {
+  sun_flare: {
+    id: 'sun_flare',
+    faction: 'sun',
+    name: 'Solar Flare Strike',
+    cost: 120,
+    cooldown: 12.0,
+    radius: 2,
+    damage: 110,
+    generatorBoostOutput: 3,
+    duration: 8.0,
+    description: 'Damages enemy structures/bridges in radius and boosts friendly generator output.',
+  },
+  wind_cyclone: {
+    id: 'wind_cyclone',
+    faction: 'wind',
+    name: 'Zephyr Gale Cyclone',
+    cost: 110,
+    cooldown: 10.0,
+    radius: 3,
+    slowFactor: 0.5,
+    hasteMultiplier: 1.5,
+    pushTiles: 1,
+    duration: 6.0,
+    description: 'Slows and pushes enemy units outward in radius while hastening friendly Golems & Transports.',
+  },
+  rain_blizzard: {
+    id: 'rain_blizzard',
+    faction: 'rain',
+    name: 'Glacial Frost Surge',
+    cost: 130,
+    cooldown: 14.0,
+    radius: 3,
+    freezeDuration: 7.0,
+    duration: 7.0,
+    description: 'Instantly solidifies all friendly cracked/stabilizing bridges and freezes enemy towers in radius.',
+  },
+  thunder_judgement: {
+    id: 'thunder_judgement',
+    faction: 'thunder',
+    name: 'Tempest Sky Judgement',
+    cost: 150,
+    cooldown: 16.0,
+    radius: 2,
+    structureDamage: 180,
+    priestStunDamage: 999,
+    duration: 4.0,
+    description: 'Calls down sky lightning to heavily damage enemy structures and stun enemy High Priests in radius.',
+  },
+};
+const FACTION_DEFAULT_SPELL = {
+  sun: 'sun_flare',
+  wind: 'wind_cyclone',
+  rain: 'rain_blizzard',
+  thunder: 'thunder_judgement',
+};
+function resolveSpellId(spellIdOrFaction) {
+  if (!spellIdOrFaction || spellIdOrFaction === 'auto') {
+    const defFac = steerConfig.defaultFaction || 'sun';
+    return FACTION_DEFAULT_SPELL[defFac] || 'sun_flare';
+  }
+  if (FURY_SPELL_CATALOG[spellIdOrFaction]) {
+    return spellIdOrFaction;
+  }
+  if (FACTION_DEFAULT_SPELL[spellIdOrFaction]) {
+    return FACTION_DEFAULT_SPELL[spellIdOrFaction];
+  }
+  return null;
+}
+class FurySpellSystem {
+  constructor(grid) {
+    this.name = 'FurySpellSystem';
+    this.grid = grid;
+    this.cooldowns = {
+      player: {},
+      enemy: {},
+    };
+    this.activeEffects = [];
+    this.castHistory = [];
+  }
+
+  init(world) {
+    this.world = world;
+    world.setResource('furySpellSystem', this);
+  }
+
+  getCooldownRemaining(owner = 'player', spellId = 'sun_flare') {
+    const resolved = resolveSpellId(spellId);
+    const bucket = this.cooldowns[owner] || {};
+    return Math.max(0, Number(bucket[resolved]) || 0);
+  }
+
+  _setCooldown(owner, spellId, seconds) {
+    if (!this.cooldowns[owner]) {
+      this.cooldowns[owner] = {};
+    }
+    this.cooldowns[owner][spellId] = Math.max(0, Number(seconds) || 0);
+  }
+
+  _getEntityOwner(world, entityId) {
+    const st = world.getComponent(entityId, 'Structure');
+    if (st) return st.owner;
+    const pr = world.getComponent(entityId, 'Priest');
+    if (pr) return pr.owner;
+    const rg = world.getComponent(entityId, 'ResourceGatherer');
+    if (rg) return rg.owner;
+    const bt = world.getComponent(entityId, 'BridgeTile');
+    if (bt) return bt.owner;
+    return null;
+  }
+
+  _getPotencyMultiplier(world, owner) {
+    const prog = world.getResource('progression');
+    if (!prog || !prog[owner]) return 1.0;
+    const tier = Math.max(1, Number(prog[owner].tier) || 1);
+    const sacrifices = Math.max(0, Number(prog[owner].sacrifices) || 0);
+    return 1.0 + (tier - 1) * 0.2 + sacrifices * 0.1;
+  }
+
+  _canPushUnitToTile(world, q, r) {
+    const tileIndex = world.getResource('tileIndex');
+    if (!tileIndex) return false;
+    const rec = tileIndex.get(tileKey(q, r));
+    if (!rec) return false;
+    if (rec.structureId && world.hasEntity(rec.structureId)) return false;
+    if (rec.geyserId && world.hasEntity(rec.geyserId)) return false;
+    if (rec.islandTileId && world.hasEntity(rec.islandTileId)) return true;
+    if (rec.bridgeTileId && world.hasEntity(rec.bridgeTileId)) {
+      const bt = world.getComponent(rec.bridgeTileId, 'BridgeTile');
+      return Boolean(bt && bt.state !== 'crumbling');
+    }
+    return false;
+  }
+
+  /**
+   * Casts an elemental Fury spell at `(targetQ, targetR)` for `owner`.
+   */
+  castFurySpell(world, owner = 'player', spellId = 'sun_flare', targetQ = 0, targetR = 0, options = {}) {
+    const resolvedId = resolveSpellId(spellId);
+    const spec = FURY_SPELL_CATALOG[resolvedId];
+    if (!spec) {
+      return { ok: false, reason: `Unknown Fury spell "${spellId}"` };
+    }
+    if (!Number.isFinite(targetQ) || !Number.isFinite(targetR)) {
+      return { ok: false, reason: 'Invalid target coordinates for Fury spell' };
+    }
+
+    const q = Math.round(targetQ);
+    const r = Math.round(targetR);
+    const cdRemaining = this.getCooldownRemaining(owner, resolvedId);
+    if (!options.ignoreCooldown && cdRemaining > 0) {
+      return {
+        ok: false,
+        reason: `${spec.name} is on cooldown (${cdRemaining.toFixed(1)}s remaining)`,
+        cooldownRemaining: cdRemaining,
+      };
+    }
+
+    const cost = options.free ? 0 : spec.cost;
+    if (cost > 0 && !spendStormCrystals(world, owner, cost)) {
+      return {
+        ok: false,
+        reason: `Insufficient Storm Crystals for ${spec.name} (requires ${cost})`,
+      };
+    }
+
+    const grid = this.grid || world.getResource('grid');
+    const combatSys = world.getResource('combatSystem');
+    const energySys = world.getResource('energySystem');
+    const webgl = world.getResource('webglPipeline');
+    const audioSys = world.getResource('audioSystem');
+    const potency = this._getPotencyMultiplier(world, owner);
+
+    const summary = {
+      ok: true,
+      spellId: resolvedId,
+      spellName: spec.name,
+      faction: spec.faction,
+      owner,
+      targetQ: q,
+      targetR: r,
+      costPaid: cost,
+      potency,
+      damagedEntityIds: [],
+      boostedGeneratorIds: [],
+      slowedUnitIds: [],
+      pushedUnitIds: [],
+      hastenedUnitIds: [],
+      solidifiedBridgeIds: [],
+      frozenTowerIds: [],
+      stunnedPriestIds: [],
+    };
+
+    if (resolvedId === 'sun_flare') {
+      const scaledDamage = Math.round(spec.damage * potency);
+      // 1. Damage enemy structures and enemy bridges in radius
+      const targets = world.query(['Position', 'Health']);
+      for (const tid of targets) {
+        if (!world.hasEntity(tid)) continue;
+        const tOwner = this._getEntityOwner(world, tid);
+        if (!tOwner || tOwner === owner || tOwner === 'neutral') continue;
+        const isStructure = world.hasComponent(tid, 'Structure');
+        const isBridge = world.hasComponent(tid, 'BridgeTile');
+        if (!isStructure && !isBridge) continue;
+
+        const tPos = world.getComponent(tid, 'Position');
+        if (grid.distance(q, r, tPos.q, tPos.r) <= spec.radius) {
+          if (combatSys) {
+            combatSys.applyDamage(world, tid, scaledDamage, {
+              owner,
+              faction: 'sun',
+              spellId: resolvedId,
+            });
+          } else {
+            const hp = world.getComponent(tid, 'Health');
+            hp.hp = Math.max(0, hp.hp - scaledDamage);
+          }
+          summary.damagedEntityIds.push(tid);
+        }
+      }
+
+      // 2. Boost friendly generator output for duration
+      const sourceIds = world.query(['Position', 'EnergySource']);
+      for (const sid of sourceIds) {
+        const es = world.getComponent(sid, 'EnergySource');
+        if (es.owner !== owner) continue;
+        if (es.baseOutput === undefined) {
+          es.baseOutput = es.output;
+        }
+        es.output = es.baseOutput + spec.generatorBoostOutput;
+        summary.boostedGeneratorIds.push(sid);
+      }
+
+      if (summary.boostedGeneratorIds.length > 0) {
+        this.activeEffects.push({
+          kind: 'sun_generator_boost',
+          owner,
+          spellId: resolvedId,
+          remaining: spec.duration,
+          entityIds: summary.boostedGeneratorIds.slice(),
+        });
+      }
+      if (energySys) {
+        energySys.update(world);
+      }
+      if (webgl) {
+        webgl.spawnParticleBurst(q, r, 'sun', 20);
+      }
+    } else if (resolvedId === 'wind_cyclone') {
+      // 1. Slow and push enemy mobile units in radius
+      const mobileIds = world.query(['Position', 'Movement']);
+      for (const uid of mobileIds) {
+        const uOwner = this._getEntityOwner(world, uid);
+        if (!uOwner || uOwner === 'neutral') continue;
+        const uPos = world.getComponent(uid, 'Position');
+        const mov = world.getComponent(uid, 'Movement');
+        if (mov.baseSpeed === undefined) {
+          mov.baseSpeed = mov.speed;
+        }
+
+        if (uOwner !== owner) {
+          const curDist = grid.distance(q, r, uPos.q, uPos.r);
+          if (curDist <= spec.radius) {
+            mov.speed = Math.max(0.8, Math.round(mov.baseSpeed * spec.slowFactor * 100) / 100);
+            summary.slowedUnitIds.push(uid);
+
+            // Attempt 1-tile outward push along current grid topology
+            const neighbors = grid.getNeighbors(uPos.q, uPos.r);
+            let bestPush = null;
+            let bestDist = curDist;
+            for (const n of neighbors) {
+              if (!this._canPushUnitToTile(world, n.q, n.r)) continue;
+              const nDist = grid.distance(q, r, n.q, n.r);
+              if (nDist > bestDist) {
+                bestDist = nDist;
+                bestPush = n;
+              }
+            }
+            if (bestPush) {
+              uPos.q = bestPush.q;
+              uPos.r = bestPush.r;
+              uPos.visualQ = bestPush.q;
+              uPos.visualR = bestPush.r;
+              mov.path = [];
+              mov.pathIndex = 0;
+              summary.pushedUnitIds.push(uid);
+            }
+          }
+        } else {
+          // 2. Hasten friendly Golems / Transports / High Priests
+          mov.speed = Math.round(mov.baseSpeed * spec.hasteMultiplier * 100) / 100;
+          summary.hastenedUnitIds.push(uid);
+        }
+      }
+
+      if (summary.slowedUnitIds.length > 0 || summary.hastenedUnitIds.length > 0) {
+        this.activeEffects.push({
+          kind: 'wind_speed_mod',
+          owner,
+          spellId: resolvedId,
+          remaining: spec.duration,
+          entityIds: [...summary.slowedUnitIds, ...summary.hastenedUnitIds],
+        });
+      }
+      if (webgl) {
+        webgl.spawnParticleBurst(q, r, 'wind', 18);
+      }
+    } else if (resolvedId === 'rain_blizzard') {
+      // 1. Instantly solidify all friendly cracked or stabilizing bridges
+      for (const bid of world.query(['Position', 'BridgeTile'])) {
+        const bt = world.getComponent(bid, 'BridgeTile');
+        if (bt.owner === owner && (bt.state === 'cracked' || bt.state === 'stabilizing')) {
+          bt.state = 'solid';
+          bt.traversalCost = 1.0;
+          bt.stabilityTimer = bt.stabilizeDuration || 4.0;
+          bt.decayTimer = 0;
+          summary.solidifiedBridgeIds.push(bid);
+        }
+      }
+
+      // 2. Freeze enemy offensive towers in radius for duration
+      for (const aid of world.query(['Position', 'Attack'])) {
+        const att = world.getComponent(aid, 'Attack');
+        if (!att.owner || att.owner === owner || att.owner === 'neutral') continue;
+        const aPos = world.getComponent(aid, 'Position');
+        if (grid.distance(q, r, aPos.q, aPos.r) <= spec.radius) {
+          att.frozenTimer = Math.max(att.frozenTimer || 0, spec.freezeDuration);
+          att.timer = Math.max(att.timer || 0, spec.freezeDuration);
+          summary.frozenTowerIds.push(aid);
+        }
+      }
+
+      if (summary.frozenTowerIds.length > 0) {
+        this.activeEffects.push({
+          kind: 'rain_tower_freeze',
+          owner,
+          spellId: resolvedId,
+          remaining: spec.freezeDuration,
+          entityIds: summary.frozenTowerIds.slice(),
+        });
+      }
+      if (webgl) {
+        webgl.spawnParticleBurst(q, r, 'rain', 20);
+      }
+    } else if (resolvedId === 'thunder_judgement') {
+      const scaledStructureDamage = Math.round(spec.structureDamage * potency);
+      if (webgl) {
+        webgl.triggerLightningBolt(q, r - 4, q, r, '#c084fc');
+        webgl.spawnParticleBurst(q, r, 'thunder', 24);
+      }
+
+      // 1. Stun enemy High Priests in radius
+      for (const pid of world.query(['Position', 'Priest', 'Health'])) {
+        const pr = world.getComponent(pid, 'Priest');
+        if (pr.owner === owner || pr.owner === 'neutral') continue;
+        const pPos = world.getComponent(pid, 'Position');
+        if (grid.distance(q, r, pPos.q, pPos.r) <= spec.radius) {
+          if (combatSys) {
+            const dmgRes = combatSys.applyDamage(world, pid, spec.priestStunDamage, {
+              owner,
+              faction: 'thunder',
+              spellId: resolvedId,
+            });
+            if (dmgRes.stunnedPriest || pr.state === 'stunned') {
+              summary.stunnedPriestIds.push(pid);
+            }
+          } else {
+            pr.state = 'stunned';
+            pr.stunTimer = pr.stunDuration || 18.0;
+            summary.stunnedPriestIds.push(pid);
+          }
+        }
+      }
+
+      // 2. Heavily damage enemy structures in radius
+      for (const sid of world.query(['Position', 'Structure', 'Health'])) {
+        if (!world.hasEntity(sid)) continue;
+        const st = world.getComponent(sid, 'Structure');
+        if (!st || st.owner === owner || st.owner === 'neutral') continue;
+        const sPos = world.getComponent(sid, 'Position');
+        if (grid.distance(q, r, sPos.q, sPos.r) <= spec.radius) {
+          if (combatSys) {
+            combatSys.applyDamage(world, sid, scaledStructureDamage, {
+              owner,
+              faction: 'thunder',
+              spellId: resolvedId,
+            });
+          } else {
+            const hp = world.getComponent(sid, 'Health');
+            hp.hp = Math.max(0, hp.hp - scaledStructureDamage);
+          }
+          summary.damagedEntityIds.push(sid);
+        }
+      }
+    }
+
+    this._setCooldown(owner, resolvedId, spec.cooldown);
+    this.castHistory.push({
+      tick: world.tickCount,
+      owner,
+      spellId: resolvedId,
+      targetQ: q,
+      targetR: r,
+    });
+
+    if (audioSys && typeof audioSys.playTone === 'function') {
+      audioSys.playTone({ freq: 520, duration: 0.22, type: 'triangle', gain: 0.12 });
+    }
+
+    world.emit('spell:cast', summary);
+    return summary;
+  }
+
+  castSpell(world, owner, spellId, targetQ, targetR, options = {}) {
+    return this.castFurySpell(world, owner, spellId, targetQ, targetR, options);
+  }
+
+  update(world, dt) {
+    // 1. Tick down spell cooldowns
+    for (const owner of Object.keys(this.cooldowns)) {
+      const bucket = this.cooldowns[owner];
+      for (const spellId of Object.keys(bucket)) {
+        if (bucket[spellId] > 0) {
+          bucket[spellId] = Math.max(0, Math.round((bucket[spellId] - dt) * 1000) / 1000);
+        }
+      }
+    }
+
+    // 2. Tick down active timed spell effects and restore expired buffs/debuffs
+    let needEnergyUpdate = false;
+    for (let i = this.activeEffects.length - 1; i >= 0; i -= 1) {
+      const eff = this.activeEffects[i];
+      eff.remaining -= dt;
+      if (eff.remaining > 0) continue;
+
+      if (eff.kind === 'sun_generator_boost') {
+        for (const sid of eff.entityIds) {
+          if (!world.hasEntity(sid)) continue;
+          const es = world.getComponent(sid, 'EnergySource');
+          if (es && es.baseOutput !== undefined) {
+            es.output = es.baseOutput;
+          }
+        }
+        needEnergyUpdate = true;
+      } else if (eff.kind === 'wind_speed_mod') {
+        for (const uid of eff.entityIds) {
+          if (!world.hasEntity(uid)) continue;
+          const mov = world.getComponent(uid, 'Movement');
+          if (mov && mov.baseSpeed !== undefined) {
+            mov.speed = mov.baseSpeed;
+          }
+        }
+      } else if (eff.kind === 'rain_tower_freeze') {
+        for (const aid of eff.entityIds) {
+          if (!world.hasEntity(aid)) continue;
+          const att = world.getComponent(aid, 'Attack');
+          if (att) {
+            att.frozenTimer = 0;
+          }
+        }
+      }
+
+      this.activeEffects.splice(i, 1);
+    }
+
+    if (needEnergyUpdate) {
+      const energySys = world.getResource('energySystem');
+      if (energySys) energySys.update(world);
+    }
+  }
+
+  serialize() {
+    return {
+      cooldowns: JSON.parse(JSON.stringify(this.cooldowns)),
+      activeEffects: JSON.parse(JSON.stringify(this.activeEffects)),
+      castHistory: JSON.parse(JSON.stringify(this.castHistory)),
+    };
+  }
+
+  deserialize(data = {}) {
+    this.cooldowns = data.cooldowns
+      ? JSON.parse(JSON.stringify(data.cooldowns))
+      : { player: {}, enemy: {} };
+    this.activeEffects = Array.isArray(data.activeEffects)
+      ? JSON.parse(JSON.stringify(data.activeEffects))
+      : [];
+    this.castHistory = Array.isArray(data.castHistory)
+      ? JSON.parse(JSON.stringify(data.castHistory))
+      : [];
+  }
+}
+function castFurySpell(world, owner, spellId, targetQ, targetR, options = {}) {
+  let sys = world.getResource('furySpellSystem');
+  if (!sys) {
+    sys = new FurySpellSystem(world.getResource('grid'));
+    sys.init(world);
+  }
+  return sys.castFurySpell(world, owner, spellId, targetQ, targetR, options);
+}
+
+
+// --- MODULE: src/world/MapEditorSystem.js ---
+// Custom Nimbus Archipelago Map Sculptor & JSON Serializer — Blueprint §2.1, §2.2, §4.1–4.3
+// Allows painting/erasing floating island tiles, toggling rim anchors, placing/removing
+// Storm Geysers, and exporting/importing custom archipelago JSON maps across both
+// hex-isometric and square-isometric topologies.
+const EDITOR_BRUSH_MODES = [
+  'paint_island',
+  'erase_island',
+  'toggle_rim',
+  'place_geyser',
+  'remove_geyser',
+];
+class MapEditorSystem {
+  constructor(grid, options = {}) {
+    this.name = 'MapEditorSystem';
+    this.grid = grid;
+    this.activeBrush = options.activeBrush || 'paint_island';
+    this.defaultIslandId = options.defaultIslandId ?? 1;
+    this.editHistory = [];
+  }
+
+  init(world) {
+    this.world = world;
+    world.setResource('mapEditor', this);
+  }
+
+  setBrushMode(mode) {
+    if (EDITOR_BRUSH_MODES.includes(mode)) {
+      this.activeBrush = mode;
+    }
+    return this.activeBrush;
+  }
+
+  cycleBrushMode() {
+    const idx = EDITOR_BRUSH_MODES.indexOf(this.activeBrush);
+    const nextIdx = (idx + 1) % EDITOR_BRUSH_MODES.length;
+    this.activeBrush = EDITOR_BRUSH_MODES[nextIdx];
+    return this.activeBrush;
+  }
+
+  _ensureResources(world) {
+    let tileIndex = world.getResource('tileIndex');
+    if (!tileIndex) {
+      tileIndex = new Map();
+      world.setResource('tileIndex', tileIndex);
+    }
+    let islands = world.getResource('islands');
+    if (!islands) {
+      islands = new Map();
+      world.setResource('islands', islands);
+    }
+    return { tileIndex, islands };
+  }
+
+  _resolveIslandId(world, q, r, explicitIslandId = null) {
+    const { tileIndex, islands } = this._ensureResources(world);
+    if (explicitIslandId !== null && explicitIslandId !== undefined) {
+      return Number(explicitIslandId) || 1;
+    }
+
+    // Check if an adjacent tile already belongs to an island
+    const grid = this.grid || world.getResource('grid');
+    if (grid) {
+      for (const n of grid.getNeighbors(q, r)) {
+        const nRec = tileIndex.get(tileKey(n.q, n.r));
+        if (nRec && nRec.islandId) {
+          return nRec.islandId;
+        }
+      }
+    }
+
+    // Otherwise find closest existing island center within distance 5, or defaultIslandId
+    let bestId = this.defaultIslandId;
+    let bestDist = Infinity;
+    for (const [id, meta] of islands.entries()) {
+      const d = grid
+        ? grid.distance(q, r, meta.centerQ ?? 0, meta.centerR ?? 0)
+        : Math.abs(q - (meta.centerQ ?? 0)) + Math.abs(r - (meta.centerR ?? 0));
+      if (d < bestDist) {
+        bestDist = d;
+        bestId = id;
+      }
+    }
+    return bestId;
+  }
+
+  _ensureIslandSummary(world, islandId, q, r, options = {}) {
+    const { islands } = this._ensureResources(world);
+    if (!islands.has(islandId)) {
+      islands.set(islandId, {
+        islandId,
+        name: options.islandName || `Custom Sky Isle #${islandId}`,
+        owner: options.owner || 'neutral',
+        faction: options.faction || steerConfig.defaultFaction || 'sun',
+        centerQ: q,
+        centerR: r,
+        radius: 2,
+        tileIds: [],
+        rimTileKeys: [],
+        geyserIds: [],
+      });
+    }
+    return islands.get(islandId);
+  }
+
+  /**
+   * Recomputes `isRim` and `rimTileKeys` for all island tiles (honoring manualRimOverride
+   * and the active hex-isometric or square-isometric neighbor topology).
+   */
+  recomputeIslandRims(world) {
+    const { tileIndex, islands } = this._ensureResources(world);
+    const grid = this.grid || world.getResource('grid');
+
+    for (const summary of islands.values()) {
+      summary.rimTileKeys = [];
+    }
+
+    for (const tid of world.query(['Position', 'IslandTile'])) {
+      const pos = world.getComponent(tid, 'Position');
+      const it = world.getComponent(tid, 'IslandTile');
+      const key = tileKey(pos.q, pos.r);
+
+      if (!it.manualRimOverride && grid) {
+        const neighbors = grid.getNeighbors(pos.q, pos.r);
+        const missingNeighbor = neighbors.some((n) => {
+          const rec = tileIndex.get(tileKey(n.q, n.r));
+          return !rec || !rec.islandTileId;
+        });
+        it.isRim = missingNeighbor;
+        if (it.terrainType !== 'sanctuary' && it.terrainType !== 'geyser_pad' && it.terrainType !== 'stone') {
+          it.terrainType = it.isRim ? 'rim' : 'grass';
+        }
+      }
+
+      const summary = islands.get(it.islandId);
+      if (summary) {
+        if (!summary.tileIds.includes(tid)) {
+          summary.tileIds.push(tid);
+        }
+        if (it.isRim && !summary.rimTileKeys.includes(key)) {
+          summary.rimTileKeys.push(key);
+        }
+      }
+    }
+
+    const bridgeSys = world.getResource('bridgeSystem');
+    if (bridgeSys) {
+      bridgeSys.recomputeConnectivity(world);
+    }
+  }
+
+  /**
+   * Paints or updates a floating island tile at `(q, r)`.
+   */
+  paintIslandTile(world, q, r, options = {}) {
+    if (!Number.isFinite(q) || !Number.isFinite(r)) {
+      return { ok: false, reason: 'Invalid coordinates' };
+    }
+    const cleanQ = Math.round(q);
+    const cleanR = Math.round(r);
+    const key = tileKey(cleanQ, cleanR);
+    const { tileIndex } = this._ensureResources(world);
+
+    // If a bridge tile occupies this coordinate, remove it before painting island bedrock
+    const existingRec = tileIndex.get(key);
+    if (existingRec && existingRec.bridgeTileId && world.hasEntity(existingRec.bridgeTileId)) {
+      const bridgeSys = world.getResource('bridgeSystem');
+      if (bridgeSys) {
+        bridgeSys.destroyBridgeTile(world, cleanQ, cleanR, 'editor_paint');
+      } else {
+        world.destroyEntity(existingRec.bridgeTileId);
+        existingRec.bridgeTileId = null;
+      }
+    }
+
+    const islandId = this._resolveIslandId(world, cleanQ, cleanR, options.islandId);
+    const islandSummary = this._ensureIslandSummary(world, islandId, cleanQ, cleanR, options);
+    const owner = options.owner || islandSummary.owner || 'neutral';
+    const faction = options.faction || islandSummary.faction || steerConfig.defaultFaction || 'sun';
+    const elevation = Number.isFinite(options.elevation) ? Number(options.elevation) : 1;
+
+    let rec = tileIndex.get(key);
+    if (rec && rec.islandTileId && world.hasEntity(rec.islandTileId)) {
+      const it = world.getComponent(rec.islandTileId, 'IslandTile');
+      const pos = world.getComponent(rec.islandTileId, 'Position');
+      pos.elevation = elevation;
+      it.islandId = islandId;
+      it.islandName = options.islandName || islandSummary.name;
+      it.owner = owner;
+      it.faction = faction;
+      if (options.terrainType) {
+        it.terrainType = options.terrainType;
+      }
+      if (options.isRim !== undefined) {
+        it.isRim = Boolean(options.isRim);
+        it.manualRimOverride = Boolean(options.manualRimOverride);
+      }
+      rec.islandId = islandId;
+      this.recomputeIslandRims(world);
+      return {
+        ok: true,
+        updated: true,
+        entityId: rec.islandTileId,
+        islandId,
+        q: cleanQ,
+        r: cleanR,
+      };
+    }
+
+    const tileEntity = world.createEntity('island_tile');
+    const isManualRim = options.isRim !== undefined;
+    const initialRim = isManualRim ? Boolean(options.isRim) : true;
+    const terrainType = options.terrainType || (initialRim ? 'rim' : 'grass');
+
+    world.addComponent(
+      tileEntity,
+      'Position',
+      createPositionComponent(cleanQ, cleanR, elevation, { layerOrder: 0 })
+    );
+    const tileComp = createIslandTileComponent({
+      islandId,
+      islandName: options.islandName || islandSummary.name,
+      owner,
+      faction,
+      terrainType,
+      isRim: initialRim,
+      cliffDepth: options.cliffDepth ?? 2,
+      buildable: options.buildable !== undefined ? Boolean(options.buildable) : true,
+    });
+    if (options.manualRimOverride || isManualRim) {
+      tileComp.manualRimOverride = Boolean(options.manualRimOverride ?? true);
+    }
+    world.addComponent(tileEntity, 'IslandTile', tileComp);
+
+    rec = rec || {
+      q: cleanQ,
+      r: cleanR,
+      islandId,
+      islandTileId: null,
+      bridgeTileId: null,
+      geyserId: null,
+      structureId: null,
+    };
+    rec.islandId = islandId;
+    rec.islandTileId = tileEntity;
+    tileIndex.set(key, rec);
+
+    if (!islandSummary.tileIds.includes(tileEntity)) {
+      islandSummary.tileIds.push(tileEntity);
+    }
+
+    this.recomputeIslandRims(world);
+    this.editHistory.push({ action: 'paint_island', q: cleanQ, r: cleanR, islandId });
+    world.emit('editor:tile_painted', { q: cleanQ, r: cleanR, islandId, entityId: tileEntity });
+
+    return {
+      ok: true,
+      created: true,
+      entityId: tileEntity,
+      islandId,
+      q: cleanQ,
+      r: cleanR,
+    };
+  }
+
+  /**
+   * Erases a floating island tile (and any attached geyser/structure) at `(q, r)`.
+   */
+  eraseIslandTile(world, q, r) {
+    const cleanQ = Math.round(q);
+    const cleanR = Math.round(r);
+    const key = tileKey(cleanQ, cleanR);
+    const { tileIndex, islands } = this._ensureResources(world);
+    const rec = tileIndex.get(key);
+
+    if (!rec || (!rec.islandTileId && !rec.geyserId)) {
+      return { ok: false, reason: `No island tile at (${cleanQ}, ${cleanR})` };
+    }
+
+    if (rec.structureId && world.hasEntity(rec.structureId)) {
+      world.destroyEntity(rec.structureId);
+      rec.structureId = null;
+    }
+
+    if (rec.geyserId && world.hasEntity(rec.geyserId)) {
+      const gid = rec.geyserId;
+      world.destroyEntity(gid);
+      rec.geyserId = null;
+      for (const summary of islands.values()) {
+        summary.geyserIds = summary.geyserIds.filter((id) => id !== gid);
+      }
+    }
+
+    const removedEntityId = rec.islandTileId;
+    const islandId = rec.islandId;
+    if (removedEntityId && world.hasEntity(removedEntityId)) {
+      world.destroyEntity(removedEntityId);
+    }
+    rec.islandTileId = null;
+    rec.islandId = null;
+
+    if (islandId && islands.has(islandId)) {
+      const summary = islands.get(islandId);
+      summary.tileIds = summary.tileIds.filter((id) => id !== removedEntityId);
+      summary.rimTileKeys = summary.rimTileKeys.filter((k) => k !== key);
+    }
+
+    if (!rec.bridgeTileId && !rec.geyserId && !rec.structureId) {
+      tileIndex.delete(key);
+    }
+
+    this.recomputeIslandRims(world);
+    this.editHistory.push({ action: 'erase_island', q: cleanQ, r: cleanR, islandId });
+    world.emit('editor:tile_erased', { q: cleanQ, r: cleanR, islandId, removedEntityId });
+
+    return {
+      ok: true,
+      removedEntityId,
+      q: cleanQ,
+      r: cleanR,
+    };
+  }
+
+  /**
+   * Toggles the `isRim` anchor flag on an island tile at `(q, r)`.
+   */
+  toggleRimAnchor(world, q, r, forceState = undefined) {
+    const cleanQ = Math.round(q);
+    const cleanR = Math.round(r);
+    const key = tileKey(cleanQ, cleanR);
+    const { tileIndex } = this._ensureResources(world);
+    const rec = tileIndex.get(key);
+
+    if (!rec || !rec.islandTileId || !world.hasEntity(rec.islandTileId)) {
+      return { ok: false, reason: `Cannot toggle rim anchor: no island tile at (${cleanQ}, ${cleanR})` };
+    }
+
+    const it = world.getComponent(rec.islandTileId, 'IslandTile');
+    const nextRim = forceState !== undefined ? Boolean(forceState) : !it.isRim;
+    it.isRim = nextRim;
+    it.manualRimOverride = true;
+    if (it.terrainType !== 'geyser_pad' && it.terrainType !== 'sanctuary') {
+      it.terrainType = nextRim ? 'rim' : 'grass';
+    }
+
+    this.recomputeIslandRims(world);
+    this.editHistory.push({ action: 'toggle_rim', q: cleanQ, r: cleanR, isRim: nextRim });
+    world.emit('editor:rim_toggled', { q: cleanQ, r: cleanR, isRim: nextRim, entityId: rec.islandTileId });
+
+    return {
+      ok: true,
+      q: cleanQ,
+      r: cleanR,
+      isRim: nextRim,
+      entityId: rec.islandTileId,
+    };
+  }
+
+  /**
+   * Places a Storm Crystal Geyser at `(q, r)`, automatically creating an underlying island tile
+   * if one does not yet exist (unless `options.requireExistingIslandTile` is true).
+   */
+  placeStormGeyser(world, q, r, options = {}) {
+    const cleanQ = Math.round(q);
+    const cleanR = Math.round(r);
+    const key = tileKey(cleanQ, cleanR);
+    const { tileIndex, islands } = this._ensureResources(world);
+
+    let rec = tileIndex.get(key);
+    if (!rec || !rec.islandTileId || !world.hasEntity(rec.islandTileId)) {
+      if (options.requireExistingIslandTile) {
+        return { ok: false, reason: `Cannot place Storm Geyser in empty sky void at (${cleanQ}, ${cleanR})` };
+      }
+      const paintRes = this.paintIslandTile(world, cleanQ, cleanR, {
+        islandId: options.islandId,
+        owner: options.owner,
+        faction: options.faction,
+        terrainType: 'geyser_pad',
+        buildable: false,
+      });
+      if (!paintRes.ok) return paintRes;
+      rec = tileIndex.get(key);
+    }
+
+    if (rec.structureId && world.hasEntity(rec.structureId)) {
+      if (options.replaceStructure) {
+        world.destroyEntity(rec.structureId);
+        rec.structureId = null;
+      } else {
+        return { ok: false, reason: `Tile (${cleanQ}, ${cleanR}) already has a structure` };
+      }
+    }
+
+    const crystals = Number(options.crystals) || 1500;
+    const maxCrystals = Number(options.maxCrystals) || Math.max(crystals, 1500);
+    const it = world.getComponent(rec.islandTileId, 'IslandTile');
+    const pos = world.getComponent(rec.islandTileId, 'Position');
+    it.terrainType = 'geyser_pad';
+    it.buildable = false;
+
+    if (rec.geyserId && world.hasEntity(rec.geyserId)) {
+      const existingGeyser = world.getComponent(rec.geyserId, 'StormGeyser');
+      existingGeyser.crystals = crystals;
+      existingGeyser.maxCrystals = maxCrystals;
+      return {
+        ok: true,
+        updated: true,
+        geyserId: rec.geyserId,
+        q: cleanQ,
+        r: cleanR,
+        crystals,
+      };
+    }
+
+    const geyserEntity = world.createEntity('storm_geyser');
+    world.addComponent(
+      geyserEntity,
+      'Position',
+      createPositionComponent(cleanQ, cleanR, (pos ? pos.elevation : 1) + 0.1, { layerOrder: 2 })
+    );
+    world.addComponent(
+      geyserEntity,
+      'StormGeyser',
+      createStormGeyserComponent({
+        crystals,
+        maxCrystals,
+        regenRate: options.regenRate ?? 1.5,
+      })
+    );
+
+    rec.geyserId = geyserEntity;
+    const summary = islands.get(rec.islandId);
+    if (summary && !summary.geyserIds.includes(geyserEntity)) {
+      summary.geyserIds.push(geyserEntity);
+    }
+
+    this.editHistory.push({ action: 'place_geyser', q: cleanQ, r: cleanR, crystals });
+    world.emit('editor:geyser_placed', { q: cleanQ, r: cleanR, geyserId: geyserEntity, crystals });
+
+    return {
+      ok: true,
+      created: true,
+      geyserId: geyserEntity,
+      q: cleanQ,
+      r: cleanR,
+      crystals,
+    };
+  }
+
+  /**
+   * Removes a Storm Geyser at `(q, r)` while keeping the underlying island tile buildable.
+   */
+  removeStormGeyser(world, q, r) {
+    const cleanQ = Math.round(q);
+    const cleanR = Math.round(r);
+    const key = tileKey(cleanQ, cleanR);
+    const { tileIndex, islands } = this._ensureResources(world);
+    const rec = tileIndex.get(key);
+
+    if (!rec || !rec.geyserId || !world.hasEntity(rec.geyserId)) {
+      return { ok: false, reason: `No Storm Geyser at (${cleanQ}, ${cleanR})` };
+    }
+
+    const removedGeyserId = rec.geyserId;
+    world.destroyEntity(removedGeyserId);
+    rec.geyserId = null;
+
+    if (rec.islandTileId && world.hasEntity(rec.islandTileId)) {
+      const it = world.getComponent(rec.islandTileId, 'IslandTile');
+      it.buildable = true;
+      it.terrainType = it.isRim ? 'rim' : 'grass';
+    }
+
+    for (const summary of islands.values()) {
+      summary.geyserIds = summary.geyserIds.filter((id) => id !== removedGeyserId);
+    }
+
+    this.editHistory.push({ action: 'remove_geyser', q: cleanQ, r: cleanR });
+    world.emit('editor:geyser_removed', { q: cleanQ, r: cleanR, removedGeyserId });
+
+    return {
+      ok: true,
+      removedGeyserId,
+      q: cleanQ,
+      r: cleanR,
+    };
+  }
+
+  /**
+   * Applies the specified editor brush mode at `(q, r)`.
+   */
+  applyBrush(world, q, r, brushMode = this.activeBrush, options = {}) {
+    const mode = brushMode || this.activeBrush;
+    if (mode === 'paint_island') {
+      return this.paintIslandTile(world, q, r, options);
+    }
+    if (mode === 'erase_island') {
+      return this.eraseIslandTile(world, q, r);
+    }
+    if (mode === 'toggle_rim') {
+      return this.toggleRimAnchor(world, q, r, options.forceState);
+    }
+    if (mode === 'place_geyser') {
+      return this.placeStormGeyser(world, q, r, options);
+    }
+    if (mode === 'remove_geyser') {
+      return this.removeStormGeyser(world, q, r);
+    }
+    return { ok: false, reason: `Unknown brush mode: ${mode}` };
+  }
+
+  /**
+   * Exports the current sculpted archipelago (islands, tiles, rim anchors, and Storm Geysers)
+   * into a portable JSON map string.
+   */
+  exportCustomMapJSON(world, metadata = {}) {
+    const { islands } = this._ensureResources(world);
+    const grid = this.grid || world.getResource('grid');
+
+    const islandEntries = [];
+    for (const summary of islands.values()) {
+      islandEntries.push({
+        islandId: summary.islandId,
+        name: summary.name,
+        owner: summary.owner,
+        faction: summary.faction,
+        centerQ: summary.centerQ,
+        centerR: summary.centerR,
+        radius: summary.radius,
+      });
+    }
+
+    const tiles = [];
+    const tileEntityIds = world.query(['Position', 'IslandTile']).sort((a, b) => a - b);
+    for (const tid of tileEntityIds) {
+      const pos = world.getComponent(tid, 'Position');
+      const it = world.getComponent(tid, 'IslandTile');
+      tiles.push({
+        q: pos.q,
+        r: pos.r,
+        elevation: pos.elevation,
+        islandId: it.islandId,
+        islandName: it.islandName,
+        owner: it.owner,
+        faction: it.faction,
+        terrainType: it.terrainType,
+        isRim: Boolean(it.isRim),
+        manualRimOverride: Boolean(it.manualRimOverride),
+        cliffDepth: it.cliffDepth,
+        buildable: Boolean(it.buildable),
+      });
+    }
+
+    const geysers = [];
+    const geyserEntityIds = world.query(['Position', 'StormGeyser']).sort((a, b) => a - b);
+    const tileIndex = world.getResource('tileIndex') || new Map();
+    for (const gid of geyserEntityIds) {
+      const pos = world.getComponent(gid, 'Position');
+      const g = world.getComponent(gid, 'StormGeyser');
+      const rec = tileIndex.get(tileKey(pos.q, pos.r));
+      geysers.push({
+        q: pos.q,
+        r: pos.r,
+        elevation: pos.elevation,
+        islandId: rec ? rec.islandId : 1,
+        crystals: g.crystals,
+        maxCrystals: g.maxCrystals,
+        regenRate: g.regenRate,
+      });
+    }
+
+    const mapData = {
+      version: '1.0.0',
+      format: 'netstorm_custom_archipelago',
+      name: metadata.name || 'Custom Nimbus Archipelago',
+      gridTopology: grid ? grid.topology : steerConfig.gridTopology,
+      islands: islandEntries,
+      tiles,
+      geysers,
+      metadata,
+    };
+
+    return JSON.stringify(mapData);
+  }
+
+  /**
+   * Imports a custom archipelago JSON map into `world`, replacing existing island tiles
+   * and Storm Geysers while preserving or updating topology and recomputing connectivity.
+   */
+  importCustomMapJSON(world, jsonString, options = {}) {
+    if (typeof jsonString !== 'string' || !jsonString.trim()) {
+      throw new Error('Custom map JSON string must be non-empty');
+    }
+    let parsed = null;
+    try {
+      parsed = JSON.parse(jsonString);
+    } catch (err) {
+      throw new Error(`Failed to parse custom map JSON: ${err.message}`);
+    }
+    if (!parsed || !Array.isArray(parsed.tiles)) {
+      throw new Error('Invalid custom map schema: missing tiles array');
+    }
+
+    if (parsed.gridTopology && !options.preserveTopology) {
+      updateSteerConfig({ gridTopology: parsed.gridTopology });
+    }
+
+    // Clear existing IslandTile and StormGeyser entities
+    for (const gid of world.query(['StormGeyser'])) {
+      world.destroyEntity(gid);
+    }
+    for (const tid of world.query(['IslandTile'])) {
+      world.destroyEntity(tid);
+    }
+
+    const tileIndex = new Map();
+    const islandsMeta = new Map();
+
+    // Retain existing bridges/structures in tileIndex if keepBridges/keepStructures
+    if (options.keepBridges !== false) {
+      for (const bid of world.query(['Position', 'BridgeTile'])) {
+        const pos = world.getComponent(bid, 'Position');
+        const key = tileKey(pos.q, pos.r);
+        tileIndex.set(key, {
+          q: pos.q,
+          r: pos.r,
+          islandId: null,
+          islandTileId: null,
+          bridgeTileId: bid,
+          geyserId: null,
+          structureId: null,
+        });
+      }
+    } else {
+      for (const bid of world.query(['BridgeTile'])) {
+        world.destroyEntity(bid);
+      }
+    }
+
+    for (const sid of world.query(['Position', 'Structure'])) {
+      const pos = world.getComponent(sid, 'Position');
+      const key = tileKey(pos.q, pos.r);
+      const rec = tileIndex.get(key) || {
+        q: pos.q,
+        r: pos.r,
+        islandId: null,
+        islandTileId: null,
+        bridgeTileId: null,
+        geyserId: null,
+        structureId: null,
+      };
+      rec.structureId = sid;
+      tileIndex.set(key, rec);
+    }
+
+    for (const isl of parsed.islands || []) {
+      islandsMeta.set(isl.islandId, {
+        islandId: isl.islandId,
+        name: isl.name || `Custom Sky Isle #${isl.islandId}`,
+        owner: isl.owner || 'neutral',
+        faction: isl.faction || 'sun',
+        centerQ: isl.centerQ ?? 0,
+        centerR: isl.centerR ?? 0,
+        radius: isl.radius ?? 2,
+        tileIds: [],
+        rimTileKeys: [],
+        geyserIds: [],
+      });
+    }
+
+    world.setResource('tileIndex', tileIndex);
+    world.setResource('islands', islandsMeta);
+
+    // Recreate all custom island tiles
+    for (const t of parsed.tiles) {
+      const summary = this._ensureIslandSummary(world, t.islandId || 1, t.q, t.r, {
+        islandName: t.islandName,
+        owner: t.owner,
+        faction: t.faction,
+      });
+
+      const tileEntity = world.createEntity('island_tile');
+      world.addComponent(
+        tileEntity,
+        'Position',
+        createPositionComponent(t.q, t.r, t.elevation ?? 1, { layerOrder: 0 })
+      );
+      const comp = createIslandTileComponent({
+        islandId: summary.islandId,
+        islandName: t.islandName || summary.name,
+        owner: t.owner || summary.owner,
+        faction: t.faction || summary.faction,
+        terrainType: t.terrainType || (t.isRim ? 'rim' : 'grass'),
+        isRim: Boolean(t.isRim),
+        cliffDepth: t.cliffDepth ?? 2,
+        buildable: t.buildable !== undefined ? Boolean(t.buildable) : true,
+      });
+      if (t.manualRimOverride) {
+        comp.manualRimOverride = true;
+      }
+      world.addComponent(tileEntity, 'IslandTile', comp);
+
+      const key = tileKey(t.q, t.r);
+      const rec = tileIndex.get(key) || {
+        q: t.q,
+        r: t.r,
+        islandId: summary.islandId,
+        islandTileId: null,
+        bridgeTileId: null,
+        geyserId: null,
+        structureId: null,
+      };
+      rec.islandId = summary.islandId;
+      rec.islandTileId = tileEntity;
+      tileIndex.set(key, rec);
+
+      summary.tileIds.push(tileEntity);
+      if (comp.isRim) {
+        summary.rimTileKeys.push(key);
+      }
+    }
+
+    // Recreate all custom Storm Geysers
+    let geyserCount = 0;
+    for (const g of parsed.geysers || []) {
+      const res = this.placeStormGeyser(world, g.q, g.r, {
+        islandId: g.islandId || 1,
+        crystals: g.crystals ?? 1500,
+        maxCrystals: g.maxCrystals ?? 1500,
+        regenRate: g.regenRate ?? 1.5,
+        replaceStructure: true,
+      });
+      if (res.ok) geyserCount += 1;
+    }
+
+    this.recomputeIslandRims(world);
+    const energySys = world.getResource('energySystem');
+    if (energySys) {
+      energySys.update(world);
+    }
+
+    world.emit('editor:map_imported', {
+      islandCount: islandsMeta.size,
+      tileCount: parsed.tiles.length,
+      geyserCount,
+    });
+
+    return {
+      ok: true,
+      name: parsed.name || 'Custom Nimbus Archipelago',
+      islandCount: islandsMeta.size,
+      tileCount: parsed.tiles.length,
+      geyserCount,
+    };
+  }
+}
+
+
 // --- MODULE: src/audio/WebAudioSystem.js ---
 // Web Audio API Soundscape & Event Synthesizer — Blueprint §9.1–9.3
 // Synthesizes procedural sound effects and Nimbus atmospheric music via Web Audio API
@@ -5076,21 +6355,65 @@ class LockstepCommandManager {
     this.grid = grid;
     this.commandLog = [];
     this.nextSeq = 1;
+    this._applyingRemote = false;
     world.setResource('lockstep', this);
   }
 
-  issueCommand(type, payload = {}, owner = 'player') {
+  issueCommand(type, payload = {}, owner = 'player', options = {}) {
+    const normalizedPayload = JSON.parse(JSON.stringify(payload));
+    if (type === 'PLACE_BRIDGE') {
+      const bridgeSys = this.world.getResource('bridgeSystem');
+      if (bridgeSys) {
+        if (!normalizedPayload.piece) {
+          normalizedPayload.piece = JSON.parse(JSON.stringify(bridgeSys.getActivePiece()));
+        }
+        if (normalizedPayload.rotationSteps === undefined) {
+          normalizedPayload.rotationSteps = bridgeSys.rotationSteps;
+        }
+      }
+    }
+
     const cmd = {
-      seq: this.nextSeq++,
-      tick: this.world.tickCount,
+      seq: options.seq ?? this.nextSeq++,
+      tick: options.tick ?? this.world.tickCount,
       owner,
       type,
-      payload: JSON.parse(JSON.stringify(payload)),
+      payload: normalizedPayload,
     };
+    if (cmd.seq >= this.nextSeq) {
+      this.nextSeq = cmd.seq + 1;
+    }
     this.commandLog.push(cmd);
     const result = this._executeCommand(cmd);
-    this.world.emit('lockstep:command', { command: cmd, result });
+    this.world.emit('lockstep:command', {
+      command: cmd,
+      result,
+      isRemote: Boolean(options.isRemote || this._applyingRemote),
+    });
     return { command: cmd, result };
+  }
+
+  applyRemoteCommand(remoteCmd) {
+    if (!remoteCmd || !remoteCmd.type) {
+      return { ok: false, reason: 'Invalid remote command packet' };
+    }
+    this._applyingRemote = true;
+    try {
+      const { command, result } = this.issueCommand(
+        remoteCmd.type,
+        remoteCmd.payload || {},
+        remoteCmd.owner || 'player',
+        {
+          seq: remoteCmd.seq,
+          tick: remoteCmd.tick,
+          isRemote: true,
+        }
+      );
+      this.world.emit('lockstep:remote_applied', { command, result });
+      return { ok: true, command, result };
+    } finally {
+      this._applyingRemote = false;
+    }
   }
 
   _executeCommand(cmd) {
@@ -5141,6 +6464,22 @@ class LockstepCommandManager {
       return capSys.dispatchCaptureTransport(this.world, owner, payload.priestId || null);
     }
 
+    if (type === 'CAST_SPELL') {
+      const spellSys = this.world.getResource('furySpellSystem');
+      if (!spellSys) return { ok: false, reason: 'No FurySpellSystem registered' };
+      return spellSys.castFurySpell(
+        this.world,
+        owner,
+        payload.spellId,
+        payload.q ?? payload.targetQ ?? 0,
+        payload.r ?? payload.targetR ?? 0,
+        {
+          free: Boolean(payload.free),
+          ignoreCooldown: Boolean(payload.ignoreCooldown),
+        }
+      );
+    }
+
     return { ok: false, reason: `Unknown command type: ${type}` };
   }
 
@@ -5150,7 +6489,8 @@ class LockstepCommandManager {
 
   /**
    * Computes a deterministic FNV-1a 32-bit state hash across all entity positions,
-   * bridge states, crystal balances, and structure health for multiplayer sync checks.
+   * bridge states, crystal balances, structure health, Priest states, and spell buffs
+   * for multiplayer sync checks.
    */
   computeStateChecksum() {
     let hash = 0x811c9dc5;
@@ -5162,6 +6502,10 @@ class LockstepCommandManager {
     };
 
     feed(`tick:${this.world.tickCount};`);
+    const econ = this.world.getResource('economy');
+    if (econ) {
+      feed(`CR:${Math.floor(econ.player?.crystals || 0)}:${Math.floor(econ.enemy?.crystals || 0)};`);
+    }
     const ids = Array.from(this.world.entities).sort((a, b) => a - b);
     for (const id of ids) {
       const pos = this.world.getComponent(id, 'Position');
@@ -5176,9 +6520,539 @@ class LockstepCommandManager {
       if (hp) {
         feed(`H:${Math.round(hp.hp)};`);
       }
+      const pr = this.world.getComponent(id, 'Priest');
+      if (pr) {
+        feed(`P:${pr.state};`);
+      }
+      const es = this.world.getComponent(id, 'EnergySource');
+      if (es) {
+        feed(`ES:${es.output};`);
+      }
+      const att = this.world.getComponent(id, 'Attack');
+      if (att && att.frozenTimer > 0) {
+        feed(`FR:${Math.round(att.frozenTimer * 10)};`);
+      }
+      const mov = this.world.getComponent(id, 'Movement');
+      if (mov) {
+        feed(`MV:${Math.round((mov.speed || 0) * 100)};`);
+      }
     }
 
     return (`00000000${hash.toString(16)}`).slice(-8);
+  }
+}
+
+
+// --- MODULE: src/net/MultiplayerRoomAdapter.js ---
+// Online Multiplayer Room Synchronization Adapter — Blueprint §1, §2.3, §8
+// Connects LockstepCommandManager to a multi-tab / peer room synchronization bus
+// (BroadcastChannel + in-memory room hub + deterministic frame packet exchange +
+// JSON match replay export/import) so two peers on the same room code synchronize
+// lockstep commands (PLACE_BRIDGE, BUILD_STRUCTURE, MOVE_PRIEST, CAPTURE_PRIEST, CAST_SPELL).
+
+const IN_MEMORY_ROOM_BUS = new Map();
+let nextPeerCounter = 1;
+class MultiplayerRoomAdapter {
+  constructor(sessionOrWorld, lockstep = null, options = {}) {
+    if (sessionOrWorld && sessionOrWorld.world) {
+      this.session = sessionOrWorld;
+      this.world = sessionOrWorld.world;
+      this.lockstep = lockstep || sessionOrWorld.lockstep || this.world.getResource('lockstep');
+    } else {
+      this.session = null;
+      this.world = sessionOrWorld;
+      this.lockstep = lockstep || (this.world ? this.world.getResource('lockstep') : null);
+    }
+
+    this.peerId = options.peerId || `peer_${nextPeerCounter++}`;
+    this.roomCode = null;
+    this.connected = false;
+    this.autoBroadcast = options.autoBroadcast !== false;
+    this.immediateSync = options.immediateSync !== false;
+    this.broadcastChannel = null;
+
+    this.knownPeers = new Set();
+    this.pendingRemoteCommands = [];
+    this.sentPackets = [];
+    this.receivedPackets = [];
+    this.appliedCommandKeys = new Set();
+    this.lastSyncedChecksum = null;
+    this.desyncCount = 0;
+    this.syncState = 'standalone';
+
+    if (this.world) {
+      this.world.setResource('multiplayerAdapter', this);
+      this._bindWorldEvents();
+    }
+
+    if (options.roomCode) {
+      this.joinRoom(options.roomCode);
+    }
+  }
+
+  _bindWorldEvents() {
+    this.world.on('lockstep:command', (evt) => {
+      if (!evt || !evt.command) return;
+      const cmdKey = `${evt.command.owner}:${evt.command.seq}:${evt.command.tick}`;
+      this.appliedCommandKeys.add(cmdKey);
+
+      if (evt.isRemote) return;
+      if (this.connected && this.autoBroadcast) {
+        this.broadcastCommand(evt.command);
+      }
+    });
+  }
+
+  /**
+   * Joins a multiplayer room by room code, connecting via both the in-memory room bus
+   * and native Browser BroadcastChannel (when available).
+   */
+  joinRoom(roomCode = 'nimbus-room-1') {
+    const cleanCode = String(roomCode || 'nimbus-room-1').trim() || 'nimbus-room-1';
+    if (this.connected && this.roomCode === cleanCode) {
+      return this.getStatus();
+    }
+
+    if (this.connected) {
+      this.leaveRoom();
+    }
+
+    this.roomCode = cleanCode;
+    this.connected = true;
+    this.syncState = 'synced';
+
+    // 1. Register in in-memory room bus (enables deterministic multi-session sync in JSC & same tab)
+    if (!IN_MEMORY_ROOM_BUS.has(cleanCode)) {
+      IN_MEMORY_ROOM_BUS.set(cleanCode, new Set());
+    }
+    const roomSet = IN_MEMORY_ROOM_BUS.get(cleanCode);
+    for (const other of roomSet) {
+      if (other !== this && other.peerId !== this.peerId) {
+        this.knownPeers.add(other.peerId);
+        other.knownPeers.add(this.peerId);
+      }
+    }
+    roomSet.add(this);
+
+    // 2. Register native BroadcastChannel for cross-tab browser synchronization
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        this.broadcastChannel = new BroadcastChannel(`netstorm:room:${cleanCode}`);
+        this.broadcastChannel.onmessage = (event) => {
+          if (event && event.data) {
+            this.receivePacket(event.data);
+          }
+        };
+      } catch (_) {
+        this.broadcastChannel = null;
+      }
+    }
+
+    // Announce presence to room peers
+    this._transmitPacket({
+      packetType: 'PEER_HELLO',
+      roomCode: this.roomCode,
+      senderPeerId: this.peerId,
+      tick: this.world ? this.world.tickCount : 0,
+      checksum: this.lockstep ? this.lockstep.computeStateChecksum() : null,
+    });
+
+    if (this.world) {
+      this.world.emit('multiplayer:joined', this.getStatus());
+    }
+    return this.getStatus();
+  }
+
+  connect(roomCode = 'nimbus-room-1') {
+    return this.joinRoom(roomCode);
+  }
+
+  leaveRoom() {
+    if (this.roomCode && IN_MEMORY_ROOM_BUS.has(this.roomCode)) {
+      const roomSet = IN_MEMORY_ROOM_BUS.get(this.roomCode);
+      roomSet.delete(this);
+      if (roomSet.size === 0) {
+        IN_MEMORY_ROOM_BUS.delete(this.roomCode);
+      }
+    }
+    if (this.broadcastChannel) {
+      try {
+        this.broadcastChannel.close();
+      } catch (_) {
+        // Ignore close error
+      }
+      this.broadcastChannel = null;
+    }
+    this.connected = false;
+    this.syncState = 'standalone';
+    this.knownPeers.clear();
+    return this.getStatus();
+  }
+
+  disconnect() {
+    return this.leaveRoom();
+  }
+
+  _transmitPacket(packet) {
+    const serialized = JSON.parse(JSON.stringify(packet));
+    this.sentPackets.push(serialized);
+
+    // Deliver to in-memory room peers
+    if (this.roomCode && IN_MEMORY_ROOM_BUS.has(this.roomCode)) {
+      const roomSet = IN_MEMORY_ROOM_BUS.get(this.roomCode);
+      for (const peer of roomSet) {
+        if (peer !== this && peer.peerId !== this.peerId) {
+          peer.receivePacket(JSON.parse(JSON.stringify(serialized)));
+        }
+      }
+    }
+
+    // Deliver to cross-tab BroadcastChannel peers
+    if (this.broadcastChannel) {
+      try {
+        this.broadcastChannel.postMessage(serialized);
+      } catch (_) {
+        // Ignore postMessage failure in restricted contexts
+      }
+    }
+
+    return serialized;
+  }
+
+  /**
+   * Broadcasts a single lockstep command packet to all peers in the active room.
+   */
+  broadcastCommand(command) {
+    if (!command || !command.type) return null;
+    const packet = {
+      packetType: 'LOCKSTEP_CMD',
+      roomCode: this.roomCode || 'local',
+      senderPeerId: this.peerId,
+      tick: command.tick ?? (this.world ? this.world.tickCount : 0),
+      command: JSON.parse(JSON.stringify(command)),
+      checksumAfter: this.lockstep ? this.lockstep.computeStateChecksum() : null,
+    };
+    return this._transmitPacket(packet);
+  }
+
+  /**
+   * Creates a deterministic command frame packet for a specific tick (or all commands at `tick`).
+   */
+  createFramePacket(tick = this.world ? this.world.tickCount : 0) {
+    const allCmds = this.lockstep ? this.lockstep.getCommandLog() : [];
+    const commandsAtTick = allCmds.filter((c) => c.tick === tick);
+    return {
+      packetType: 'LOCKSTEP_FRAME',
+      roomCode: this.roomCode || 'local',
+      senderPeerId: this.peerId,
+      tick,
+      commands: JSON.parse(JSON.stringify(commandsAtTick)),
+      checksum: this.lockstep ? this.lockstep.computeStateChecksum() : null,
+    };
+  }
+
+  /**
+   * Applies a deterministic command frame packet received from a peer.
+   */
+  applyFramePacket(framePacket) {
+    if (!framePacket || !Array.isArray(framePacket.commands)) {
+      return { ok: false, reason: 'Invalid frame packet' };
+    }
+    let appliedCount = 0;
+    for (const cmd of framePacket.commands) {
+      const cmdKey = `${cmd.owner}:${cmd.seq}:${cmd.tick}`;
+      if (this.appliedCommandKeys.has(cmdKey)) continue;
+      this.appliedCommandKeys.add(cmdKey);
+      if (this.lockstep) {
+        this.lockstep.applyRemoteCommand(cmd);
+        appliedCount += 1;
+      }
+    }
+
+    const localChecksum = this.lockstep ? this.lockstep.computeStateChecksum() : null;
+    const currentTick = this.world ? this.world.tickCount : 0;
+    let checksumMatch = true;
+    if (framePacket.checksum && currentTick === framePacket.tick) {
+      checksumMatch = localChecksum === framePacket.checksum;
+      this.lastSyncedChecksum = localChecksum;
+      if (!checksumMatch) {
+        this.desyncCount += 1;
+        this.syncState = 'desynced';
+      } else {
+        this.syncState = 'synced';
+      }
+    }
+
+    return {
+      ok: true,
+      appliedCount,
+      localChecksum,
+      remoteChecksum: framePacket.checksum || null,
+      checksumMatch,
+    };
+  }
+
+  /**
+   * Handles incoming room packets from BroadcastChannel or in-memory room peers.
+   */
+  receivePacket(packet) {
+    if (!packet || typeof packet !== 'object') {
+      return { ok: false, reason: 'Malformed packet' };
+    }
+    if (packet.senderPeerId === this.peerId) {
+      return { ok: false, ignoredSelf: true };
+    }
+    if (this.roomCode && packet.roomCode && packet.roomCode !== this.roomCode) {
+      return { ok: false, reason: 'Room code mismatch' };
+    }
+
+    this.receivedPackets.push(JSON.parse(JSON.stringify(packet)));
+    if (packet.senderPeerId) {
+      this.knownPeers.add(packet.senderPeerId);
+    }
+
+    if (packet.packetType === 'PEER_HELLO') {
+      this._transmitPacket({
+        packetType: 'PEER_ACK',
+        roomCode: this.roomCode,
+        senderPeerId: this.peerId,
+        tick: this.world ? this.world.tickCount : 0,
+        checksum: this.lockstep ? this.lockstep.computeStateChecksum() : null,
+      });
+      return { ok: true, packetType: 'PEER_HELLO' };
+    }
+
+    if (packet.packetType === 'PEER_ACK') {
+      return { ok: true, packetType: 'PEER_ACK' };
+    }
+
+    if (packet.packetType === 'LOCKSTEP_FRAME') {
+      return this.applyFramePacket(packet);
+    }
+
+    if (packet.packetType === 'LOCKSTEP_CMD' && packet.command) {
+      const cmd = packet.command;
+      const cmdKey = `${cmd.owner}:${cmd.seq}:${cmd.tick}`;
+      if (this.appliedCommandKeys.has(cmdKey)) {
+        return { ok: true, duplicate: true };
+      }
+
+      const curTick = this.world ? this.world.tickCount : 0;
+      if (!this.immediateSync || cmd.tick > curTick) {
+        this.pendingRemoteCommands.push({ packet, cmd });
+        return { ok: true, queued: true, targetTick: cmd.tick };
+      }
+
+      this.appliedCommandKeys.add(cmdKey);
+      const res = this.lockstep ? this.lockstep.applyRemoteCommand(cmd) : { ok: false };
+      const localChecksum = this.lockstep ? this.lockstep.computeStateChecksum() : null;
+
+      if (packet.checksumAfter && curTick === packet.tick) {
+        this.lastSyncedChecksum = localChecksum;
+        if (localChecksum === packet.checksumAfter) {
+          this.syncState = 'synced';
+        } else {
+          this.desyncCount += 1;
+          this.syncState = 'desynced';
+        }
+      }
+
+      if (this.world) {
+        this.world.emit('multiplayer:command_synced', {
+          command: cmd,
+          senderPeerId: packet.senderPeerId,
+          localChecksum,
+          remoteChecksum: packet.checksumAfter,
+          syncState: this.syncState,
+        });
+      }
+
+      return {
+        ok: true,
+        applied: true,
+        result: res.result,
+        localChecksum,
+        remoteChecksum: packet.checksumAfter,
+        checksumMatch: !packet.checksumAfter || localChecksum === packet.checksumAfter,
+      };
+    }
+
+    return { ok: false, reason: `Unsupported packetType: ${packet.packetType}` };
+  }
+
+  /**
+   * Flushes any queued remote commands whose tick <= current world.tickCount.
+   */
+  flushPendingCommands() {
+    if (!this.lockstep || this.pendingRemoteCommands.length === 0) return 0;
+    const curTick = this.world ? this.world.tickCount : 0;
+    let flushed = 0;
+
+    this.pendingRemoteCommands.sort((a, b) => (a.cmd.tick - b.cmd.tick) || (a.cmd.seq - b.cmd.seq));
+    const remaining = [];
+
+    for (const item of this.pendingRemoteCommands) {
+      const { packet, cmd } = item;
+      const cmdKey = `${cmd.owner}:${cmd.seq}:${cmd.tick}`;
+      if (this.appliedCommandKeys.has(cmdKey)) continue;
+
+      if (cmd.tick <= curTick) {
+        this.appliedCommandKeys.add(cmdKey);
+        this.lockstep.applyRemoteCommand(cmd);
+        flushed += 1;
+        if (packet.checksumAfter && cmd.tick === curTick) {
+          const localChecksum = this.lockstep.computeStateChecksum();
+          this.lastSyncedChecksum = localChecksum;
+          this.syncState = localChecksum === packet.checksumAfter ? 'synced' : 'desynced';
+          if (this.syncState === 'desynced') this.desyncCount += 1;
+        }
+      } else {
+        remaining.push(item);
+      }
+    }
+
+    this.pendingRemoteCommands = remaining;
+    return flushed;
+  }
+
+  update(_world, _dt) {
+    this.flushPendingCommands();
+  }
+
+  /**
+   * Verifies state checksum synchronization against another MultiplayerRoomAdapter or checksum string.
+   */
+  verifyPeerSync(otherAdapterOrChecksum) {
+    const localChecksum = this.lockstep ? this.lockstep.computeStateChecksum() : null;
+    const remoteChecksum = typeof otherAdapterOrChecksum === 'string'
+      ? otherAdapterOrChecksum
+      : otherAdapterOrChecksum?.lockstep?.computeStateChecksum();
+    const match = Boolean(localChecksum && remoteChecksum && localChecksum === remoteChecksum);
+    this.lastSyncedChecksum = localChecksum;
+    this.syncState = match ? 'synced' : 'desynced';
+    if (!match) {
+      this.desyncCount += 1;
+    }
+    return {
+      match,
+      localChecksum,
+      remoteChecksum,
+      tick: this.world ? this.world.tickCount : 0,
+      syncState: this.syncState,
+    };
+  }
+
+  /**
+   * Exports a deterministic JSON match replay log containing initial configuration,
+   * ordered lockstep commands, final tick, and final state checksum.
+   */
+  exportMatchReplayJSON(metadata = {}) {
+    const scenario = this.world ? this.world.getResource('scenario') : null;
+    const grid = this.world ? this.world.getResource('grid') : null;
+    const commands = this.lockstep ? this.lockstep.getCommandLog() : [];
+    const finalChecksum = this.lockstep ? this.lockstep.computeStateChecksum() : null;
+
+    const payload = {
+      version: '1.0.0',
+      format: 'netstorm_lockstep_replay',
+      roomCode: this.roomCode || 'local',
+      exportedByPeer: this.peerId,
+      scenarioId: scenario ? scenario.id : (steerConfig.activeScenario || 'mission_1_sun_sanctuary'),
+      gridTopology: grid ? grid.topology : steerConfig.gridTopology,
+      steer: JSON.parse(JSON.stringify(steerConfig)),
+      finalTick: this.world ? this.world.tickCount : 0,
+      finalChecksum,
+      commands: JSON.parse(JSON.stringify(commands)),
+      metadata,
+    };
+    return JSON.stringify(payload);
+  }
+
+  /**
+   * Imports a deterministic JSON match replay log and executes all recorded commands
+   * across their exact simulation ticks on `targetSession` (or `this.session`).
+   */
+  importMatchReplayJSON(jsonString, options = {}) {
+    if (typeof jsonString !== 'string' || !jsonString.trim()) {
+      throw new Error('Match replay JSON string must be non-empty');
+    }
+    let parsed = null;
+    try {
+      parsed = JSON.parse(jsonString);
+    } catch (err) {
+      throw new Error(`Failed to parse match replay JSON: ${err.message}`);
+    }
+    if (!parsed || !Array.isArray(parsed.commands)) {
+      throw new Error('Invalid match replay schema: missing commands array');
+    }
+
+    const targetWorld = options.world || (options.session ? options.session.world : this.world);
+    const targetLockstep = options.lockstep || (options.session ? options.session.lockstep : this.lockstep);
+    const dt = Number(options.tickDt) || 0.25;
+
+    if (!targetWorld || !targetLockstep) {
+      throw new Error('MultiplayerRoomAdapter.importMatchReplayJSON requires an active world and lockstep instance');
+    }
+
+    if (parsed.gridTopology) {
+      updateSteerConfig({ gridTopology: parsed.gridTopology });
+    }
+
+    const sortedCmds = parsed.commands
+      .slice()
+      .sort((a, b) => (a.tick - b.tick) || (a.seq - b.seq));
+    const finalTick = Math.max(
+      Number(parsed.finalTick) || 0,
+      sortedCmds.length > 0 ? sortedCmds[sortedCmds.length - 1].tick : 0
+    );
+
+    let cmdIdx = 0;
+    let appliedCommands = 0;
+
+    while (targetWorld.tickCount < finalTick) {
+      while (cmdIdx < sortedCmds.length && sortedCmds[cmdIdx].tick <= targetWorld.tickCount) {
+        const c = sortedCmds[cmdIdx++];
+        targetLockstep.applyRemoteCommand(c);
+        appliedCommands += 1;
+      }
+      targetWorld.tick(dt);
+    }
+
+    while (cmdIdx < sortedCmds.length) {
+      const c = sortedCmds[cmdIdx++];
+      targetLockstep.applyRemoteCommand(c);
+      appliedCommands += 1;
+    }
+
+    const checksum = targetLockstep.computeStateChecksum();
+    const checksumMatch = parsed.finalChecksum ? checksum === parsed.finalChecksum : true;
+    this.lastSyncedChecksum = checksum;
+    this.syncState = checksumMatch ? 'synced' : 'desynced';
+
+    return {
+      ok: true,
+      appliedCommands,
+      finalTick: targetWorld.tickCount,
+      checksum,
+      expectedChecksum: parsed.finalChecksum || null,
+      checksumMatch,
+    };
+  }
+
+  getStatus() {
+    return {
+      connected: this.connected,
+      roomCode: this.roomCode,
+      peerId: this.peerId,
+      peerCount: this.knownPeers.size + (this.connected ? 1 : 0),
+      knownPeers: Array.from(this.knownPeers),
+      packetsSent: this.sentPackets.length,
+      packetsReceived: this.receivedPackets.length,
+      pendingCommands: this.pendingRemoteCommands.length,
+      lastSyncedChecksum: this.lastSyncedChecksum || (this.lockstep ? this.lockstep.computeStateChecksum() : null),
+      desyncCount: this.desyncCount,
+      syncState: this.syncState,
+    };
   }
 }
 
@@ -5254,6 +7128,7 @@ class StateSnapshotManager {
     const tutorialSys = world.getResource('tutorialSystem');
     const combatSys = world.getResource('combatSystem');
     const progSys = world.getResource('progressionSystem');
+    const furySpellSys = world.getResource('furySpellSystem');
 
     const tileIndex = world.getResource('tileIndex');
     const islands = world.getResource('islands');
@@ -5313,6 +7188,7 @@ class StateSnapshotManager {
               aiDecisionTimer: progSys.aiDecisionTimer,
             }
           : null,
+        furySpellSystem: furySpellSys ? furySpellSys.serialize() : null,
       },
     };
 
@@ -5453,6 +7329,11 @@ class StateSnapshotManager {
     const progSys = world.getResource('progressionSystem');
     if (progSys && sys.progressionSystem) {
       progSys.aiDecisionTimer = Number(sys.progressionSystem.aiDecisionTimer) || 0;
+    }
+
+    const furySpellSys = world.getResource('furySpellSystem');
+    if (furySpellSys && sys.furySpellSystem) {
+      furySpellSys.deserialize(sys.furySpellSystem);
     }
 
     const energySys = world.getResource('energySystem');
@@ -6567,11 +8448,17 @@ class IsometricRenderer {
           Math.round(16 * z)
         );
       }
+      const attack = world.getComponent(id, 'Attack');
       if (consumer && !consumer.powered) {
         ctx.fillStyle = '#f87171';
         ctx.font = 'bold 11px sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('⚡OFF', center.x, center.y - Math.round(26 * z));
+      } else if (attack && attack.frozenTimer > 0) {
+        ctx.fillStyle = '#93c5fd';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('❄️ICE', center.x, center.y - Math.round(26 * z));
       }
     } else if (structure.structureType === 'altar') {
       // Altar of Sacrifice stepped pyramid
@@ -6695,6 +8582,22 @@ class IsometricRenderer {
       return;
     }
 
+    if (activeTool === 'spell') {
+      const poly = this.grid.getTilePolygon(q, r, 1, this.camera, 0.96);
+      this._drawPolygon(ctx, poly, 'rgba(192, 132, 252, 0.36)', '#c084fc', 2);
+      for (const n of this.grid.getNeighbors(q, r)) {
+        const nPoly = this.grid.getTilePolygon(n.q, n.r, 1, this.camera, 0.88);
+        this._drawPolygon(ctx, nPoly, 'rgba(192, 132, 252, 0.16)', 'rgba(192, 132, 252, 0.5)', 1);
+      }
+      return;
+    }
+
+    if (activeTool === 'sculpt') {
+      const poly = this.grid.getTilePolygon(q, r, 1, this.camera, 0.96);
+      this._drawPolygon(ctx, poly, 'rgba(16, 185, 129, 0.32)', '#10b981', 2);
+      return;
+    }
+
     const poly = this.grid.getTilePolygon(q, r, 1, this.camera, 0.95);
     this._drawPolygon(ctx, poly, 'rgba(250, 204, 21, 0.22)', '#facc15', 1.5);
   }
@@ -6771,12 +8674,13 @@ class IsometricRenderer {
 
 
 // --- MODULE: src/main.js ---
-// NetStorm: Islands at War — Complete Browser Recreation Entry Point (Gates G0–G9)
+// NetStorm: Islands at War — Complete Browser Recreation Entry Point (Gates G0–G10)
 // Wires the ECS World, Dual-Mode IsometricGrid, Seeded IslandGenerator,
 // CampaignScenarios, BridgeBuildingSystem, AStarPathfinder + NavigationSystem,
 // ResourceGatheringSystem, EnergyManagementSystem, CombatSystem, PriestCaptureSystem,
-// ProgressionSystem, AISiegePlannerSystem, TutorialCoachSystem, WebAudioSystem,
-// AssetManager + LockstepCommandManager, StateSnapshotManager, WebGLStormPipeline,
+// ProgressionSystem, AISiegePlannerSystem, TutorialCoachSystem, FurySpellSystem,
+// MapEditorSystem, WebAudioSystem, AssetManager + LockstepCommandManager,
+// MultiplayerRoomAdapter, StateSnapshotManager, WebGLStormPipeline,
 // IsometricRenderer, and the live Gate & Steer Continuity HUD.
 function createNetStormSession(options = {}) {
   const scenarioId = options.scenarioId || steerConfig.activeScenario || 'mission_1_sun_sanctuary';
@@ -6796,6 +8700,7 @@ function createNetStormSession(options = {}) {
   const resourceSystem = new ResourceGatheringSystem(grid, pathfinder);
   const energySystem = new EnergyManagementSystem(grid);
   const combatSystem = new CombatSystem(grid);
+  const furySpellSystem = new FurySpellSystem(grid);
   const priestCaptureSystem = new PriestCaptureSystem(grid, pathfinder);
   const progressionSystem = new ProgressionSystem(grid, {
     aiEnabled,
@@ -6810,6 +8715,8 @@ function createNetStormSession(options = {}) {
       ? Boolean(options.tutorialEnabled)
       : (steerConfig.tutorialEnabled !== false),
   });
+  const mapEditor = new MapEditorSystem(grid);
+  mapEditor.init(world);
   const audioSystem = new WebAudioSystem();
   const webglPipeline = new WebGLStormPipeline(grid, {
     canvas: options.fxCanvas || null,
@@ -6828,6 +8735,7 @@ function createNetStormSession(options = {}) {
   world.addSystem(resourceSystem, 25);
   world.addSystem(energySystem, 30);
   world.addSystem(combatSystem, 35);
+  world.addSystem(furySpellSystem, 38);
   world.addSystem(priestCaptureSystem, 40);
   world.addSystem(progressionSystem, 45);
   world.addSystem(aiSiegePlanner, 47);
@@ -6898,6 +8806,10 @@ function createNetStormSession(options = {}) {
     resourceSystem,
     energySystem,
     combatSystem,
+    furySpellSystem,
+    castFurySpell: (owner, spellId, targetQ, targetR, opts) =>
+      furySpellSystem.castFurySpell(world, owner, spellId, targetQ, targetR, opts),
+    mapEditor,
     priestCaptureSystem,
     progressionSystem,
     aiSiegePlanner,
@@ -6905,6 +8817,7 @@ function createNetStormSession(options = {}) {
     audioSystem,
     webglPipeline,
     lockstep,
+    multiplayerAdapter: null,
     snapshotManager: null,
     scenarioSpec,
     listScenarios,
@@ -6916,6 +8829,15 @@ function createNetStormSession(options = {}) {
     GATE_META,
     updateSteerConfig,
   };
+
+  const multiplayerAdapter = new MultiplayerRoomAdapter(session, lockstep, {
+    peerId: options.peerId,
+    roomCode: options.roomCode || null,
+    autoBroadcast: options.autoBroadcast,
+    immediateSync: options.immediateSync,
+  });
+  world.addSystem(multiplayerAdapter, 65);
+  session.multiplayerAdapter = multiplayerAdapter;
 
   const snapshotManager = new StateSnapshotManager(session, grid);
   snapshotManager.createSnapshot('initial_start');
@@ -6949,12 +8871,17 @@ function mountBrowserUI(session) {
 
   const uiState = {
     activeTool: 'bridge',
+    sculptBrush: 'paint_island',
     hoverTile: null,
     bridgeSystem: activeSession.bridgeSystem,
     isDragging: false,
     dragStartX: 0,
     dragStartY: 0,
   };
+
+  if (activeSession.multiplayerAdapter) {
+    activeSession.multiplayerAdapter.joinRoom(steerConfig.roomCode || 'nimbus-room-1');
+  }
 
   const stageEl = document.getElementById('viewport') || worldCanvas?.parentElement;
   const handleResize = () => {
@@ -7000,12 +8927,24 @@ function mountBrowserUI(session) {
     sess.world.on('tutorial:completed', () => {
       showBanner('🏅 All 5 Nimbus Onboarding Steps Mastered!');
     });
+
+    sess.world.on('spell:cast', (p) => {
+      showBanner(`⚡ Cast ${p.spellName} at (${p.targetQ}, ${p.targetR})!`);
+    });
+
+    sess.world.on('multiplayer:command_synced', (p) => {
+      showBanner(`🌐 Synced Peer Command [${p.command.type}] • Hash #${p.localChecksum}`);
+    });
   };
   bindSessionEvents(activeSession);
 
   const switchScenario = (scenarioId) => {
+    const prevRoom = activeSession.multiplayerAdapter?.roomCode || steerConfig.roomCode || 'nimbus-room-1';
+    if (activeSession.multiplayerAdapter) {
+      activeSession.multiplayerAdapter.leaveRoom();
+    }
     updateSteerConfig({ activeScenario: scenarioId });
-    activeSession = createNetStormSession({ scenarioId, fxCanvas });
+    activeSession = createNetStormSession({ scenarioId, fxCanvas, roomCode: prevRoom });
     window.netstormSession = activeSession;
     renderer.grid = activeSession.grid;
     renderer.webglPipeline = activeSession.webglPipeline;
@@ -7041,6 +8980,41 @@ function mountBrowserUI(session) {
 
   document.querySelectorAll('#tool-palette .tool-btn').forEach((btn) => {
     btn.addEventListener('click', () => setActiveTool(btn.dataset.tool));
+  });
+
+  document.getElementById('btn-cast-spell')?.addEventListener('click', () => {
+    setActiveTool('spell');
+    const spellId = resolveSpellId(steerConfig.defaultFaction);
+    const spec = FURY_SPELL_CATALOG[spellId];
+    const ePos = activeSession.world.getComponent(activeSession.enemyPriestId, 'Position') || { q: 8, r: -3 };
+    const { result } = activeSession.lockstep.issueCommand('CAST_SPELL', {
+      spellId,
+      q: ePos.q,
+      r: ePos.r,
+    }, 'player');
+    if (!result.ok) {
+      showBanner(`⚡ ${spec ? spec.name : 'Fury Spell'} Active — ${result.reason}. Click any tile to cast!`);
+    }
+  });
+
+  document.getElementById('btn-cycle-sculpt')?.addEventListener('click', () => {
+    const nextBrush = activeSession.mapEditor.cycleBrushMode();
+    uiState.sculptBrush = nextBrush;
+    setActiveTool('sculpt');
+    const lbl = document.getElementById('sculpt-brush-label');
+    if (lbl) lbl.textContent = nextBrush.replace('_', ' ');
+    showBanner(`🗺️ Map Sculptor Brush → ${nextBrush.toUpperCase()} (Click any tile to apply)`);
+  });
+
+  document.getElementById('room-sync-pill')?.addEventListener('click', () => {
+    const mp = activeSession.multiplayerAdapter;
+    if (!mp) return;
+    const status = mp.getStatus();
+    const framePkt = mp.createFramePacket();
+    mp._transmitPacket(framePkt);
+    showBanner(
+      `🌐 Room "${status.roomCode}" • Peer ${status.peerId} • ${status.peerCount} Peer(s) • Hash #${status.lastSyncedChecksum} (${status.syncState.toUpperCase()})`
+    );
   });
 
   document.getElementById('btn-rotate-bridge')?.addEventListener('click', () => {
@@ -7231,7 +9205,7 @@ function mountBrowserUI(session) {
       const world = activeSession.world;
       const rec = getTileRecord(world, tile.q, tile.r);
       if (!rec) {
-        inspectorEl.textContent = `Sky Void (${tile.q}, ${tile.r}) — Place a bridge segment connected to an island rim.`;
+        inspectorEl.textContent = `Sky Void (${tile.q}, ${tile.r}) — Place a bridge segment or use 🗺️ Sculpt Island to paint new terrain.`;
       } else if (rec.geyserId && world.hasEntity(rec.geyserId)) {
         const g = world.getComponent(rec.geyserId, 'StormGeyser');
         inspectorEl.textContent = `💎 Storm Geyser (${tile.q}, ${tile.r}) — ${Math.floor(g.crystals)} / ${g.maxCrystals} crystals.`;
@@ -7272,6 +9246,27 @@ function mountBrowserUI(session) {
     } else if (uiState.activeTool === 'priest') {
       const { result } = activeSession.lockstep.issueCommand('MOVE_PRIEST', { q: tile.q, r: tile.r }, 'player');
       if (!result.found) showBanner('⚠️ Destination unreachable without connecting bridges!');
+    } else if (uiState.activeTool === 'spell') {
+      const spellId = resolveSpellId(steerConfig.defaultFaction);
+      const { result } = activeSession.lockstep.issueCommand('CAST_SPELL', {
+        spellId,
+        q: tile.q,
+        r: tile.r,
+      }, 'player');
+      if (!result.ok) showBanner(`⚠️ ${result.reason}`);
+    } else if (uiState.activeTool === 'sculpt') {
+      const res = activeSession.mapEditor.applyBrush(
+        activeSession.world,
+        tile.q,
+        tile.r,
+        uiState.sculptBrush,
+        { owner: 'player', faction: steerConfig.defaultFaction }
+      );
+      if (res.ok) {
+        showBanner(`🗺️ Sculpted (${tile.q}, ${tile.r}) [${uiState.sculptBrush.toUpperCase()}]`);
+      } else {
+        showBanner(`⚠️ ${res.reason}`);
+      }
     } else {
       const { result } = activeSession.lockstep.issueCommand('BUILD_STRUCTURE', {
         q: tile.q,
@@ -7304,6 +9299,8 @@ function mountBrowserUI(session) {
     else if (e.key === '5') setActiveTool('barricade');
     else if (e.key === '6') setActiveTool('altar');
     else if (e.key.toLowerCase() === 'p') setActiveTool('priest');
+    else if (e.key.toLowerCase() === 'f') setActiveTool('spell');
+    else if (e.key.toLowerCase() === 'm') setActiveTool('sculpt');
     else if (e.key.toLowerCase() === 'r') {
       const step = activeSession.bridgeSystem.rotateActivePiece(1);
       const deg = activeSession.grid.topology === 'hex-isometric' ? step * 60 : step * 90;
@@ -7334,7 +9331,7 @@ function mountBrowserUI(session) {
     const dt = Math.min(0.1, (now - lastTime) / 1000);
     lastTime = now;
 
-    const { world, bridgeSystem, progressionSystem, tutorialSystem, lockstep } = activeSession;
+    const { world, bridgeSystem, progressionSystem, tutorialSystem, furySpellSystem, multiplayerAdapter, lockstep } = activeSession;
     world.tick(dt);
     renderer.renderSky(world.elapsedTime);
     renderer.renderWorld(world, uiState);
@@ -7350,6 +9347,25 @@ function mountBrowserUI(session) {
       const f = FACTIONS[steerConfig.defaultFaction] || FACTIONS.sun;
       factionEl.textContent = steerConfig.defaultFaction.toUpperCase();
       factionEl.style.color = f.primaryColor;
+    }
+
+    if (furySpellSystem) {
+      const spellBtn = document.getElementById('btn-cast-spell') || document.querySelector('[data-tool="spell"]');
+      if (spellBtn) {
+        const spellId = resolveSpellId(steerConfig.defaultFaction);
+        const cd = furySpellSystem.getCooldownRemaining('player', spellId);
+        spellBtn.textContent = cd > 0
+          ? `⚡ Cast Fury Spell [F] (${Math.ceil(cd)}s)`
+          : '⚡ Cast Fury Spell [F]';
+      }
+    }
+
+    if (multiplayerAdapter) {
+      const roomPill = document.getElementById('room-sync-pill');
+      if (roomPill) {
+        const st = multiplayerAdapter.getStatus();
+        roomPill.textContent = `🌐 Room Sync: ${st.roomCode || 'local'} (#${st.lastSyncedChecksum})`;
+      }
     }
 
     const consumers = world.query(['EnergyConsumer']).filter((id) => {
@@ -7445,7 +9461,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 if (typeof window !== "undefined" && window.netstormSession) {
   const descEl = document.getElementById("gate-focus-desc");
   const gateDescriptions = {
-    ALL: "All 10 Gates (G0–G9) Live",
+    ALL: "All 11 Gates (G0–G10) Live",
+    G10: "G10: Elemental Fury Active Spells, Room Sync & Custom Map Sculptor",
     G9: "G9: AI Bridge & Siege Planner, 5-Step Tutorial & State Snapshots",
     G8: "G8: WebGL2 GPU Storm Shaders, 3 Campaign Missions & 4-Fury VFX",
     G7: "G7: Web Audio Synth, Offscreen Sprite Atlas & Lockstep Netcode",
@@ -7491,9 +9508,13 @@ if (typeof window !== "undefined" && window.netstormSession) {
   document.getElementById("btn-demo-stun")?.addEventListener("click", () => {
     const s = window.netstormSession;
     const ePos = s.world.getComponent(s.enemyPriestId, "Position") || { q: 8, r: -3 };
-    s.webglPipeline.triggerLightningBolt(ePos.q, ePos.r - 4, ePos.q, ePos.r, "#c084fc");
-    s.webglPipeline.spawnParticleBurst(ePos.q, ePos.r, "thunder", 22);
-    s.combatSystem.applyDamage(s.world, s.enemyPriestId, 999, { owner: "player", faction: "thunder" });
+    s.lockstep.issueCommand("CAST_SPELL", {
+      spellId: "thunder_judgement",
+      q: ePos.q,
+      r: ePos.r,
+      free: true,
+      ignoreCooldown: true,
+    }, "player");
     s.lockstep.issueCommand("CAPTURE_PRIEST", {}, "player");
   });
 }

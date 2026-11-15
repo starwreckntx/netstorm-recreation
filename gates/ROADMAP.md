@@ -1,6 +1,6 @@
 # NetStorm: Islands at War — Piece-by-Piece Gate Roadmap
 
-This roadmap decomposes the **Technical Blueprint for Browser-Based Recreation of NetStorm: Islands at War** into **10 sequential, verifiable Gates (`G0`–`G9`)**.
+This roadmap decomposes the **Technical Blueprint for Browser-Based Recreation of NetStorm: Islands at War** into **11 sequential, verifiable Gates (`G0`–`G10`)**.
 
 At the end of every Gate:
 1. Automated verification (`python3 scripts/gate.py verify`) runs JavaScriptCore (`jsc`) unit/integration tests and architectural contract checks.
@@ -23,3 +23,4 @@ At the end of every Gate:
 | **G7** | **Web Audio Soundscape, Asset Atlas Pipeline & Multiplayer Lockstep** | §7, §8, §9 | Procedural + asset-driven `WebAudioSystem` (storm ambiance, bridge snap, cannon fire, altar thunder), offscreen sprite atlas caching (`AssetManager`), deterministic command log for online/WebRTC multiplayer | `tests/g7_audio_and_netcode.test.js` |
 | **G8** | **WebGL2 GPU Shader Pipeline, Multi-Island Campaign Scenarios & Gate-Steer Studio** | §2.1–2.3, §3.2, §7.2 | Orthographic WebGL2 storm glow & GPU particle/lightning pipeline (`WebGLStormPipeline`), 3 playable multi-island Campaign Missions (`CampaignScenarios`), 4-Fury distinct tower silhouettes & energy rings, and in-game Gate Approval & Scenario Switcher | `tests/g8_webgl_and_campaign.test.js` |
 | **G9** | **Autonomous AI Bridge & Siege Planner, Interactive Tutorial Onboarding & Deterministic State Save/Replay** | §2.3, §5, §6.4, §8 | Spatial `AISiegePlannerSystem` (`relaxed` / `standard` / `aggressive`), 5-step interactive `TutorialCoachSystem`, lossless `StateSnapshotManager` checkpoint save/restore & replay scrubbing | `tests/g9_ai_tutorial_snapshot.test.js` |
+| **G10** | **Online Multiplayer Room Adapter, Elemental Fury Active Spells & Custom Archipelago Map Editor** | §1, §2.1, §2.2, §4.1–4.3, §8 | Active Elemental Fury spells (`FurySpellSystem`: `sun_flare`, `wind_cyclone`, `rain_blizzard`, `thunder_judgement`), multi-tab/peer lockstep room synchronization & replay export/import (`MultiplayerRoomAdapter`), and custom Nimbus archipelago terrain/rim/geyser sculptor (`MapEditorSystem`) | `tests/g10_spells_multiplayer_editor.test.js` |

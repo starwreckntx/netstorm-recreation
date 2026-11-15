@@ -16,22 +16,25 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NetStorm: Islands at War — Live Gate G9 Approval &amp; Steer Render</title>
+  <title>NetStorm: Islands at War — Live Gate G10 Approval &amp; Steer Render</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
 </head>
 <body class="bg-transparent text-[var(--foreground)] antialiased p-2 select-none">
   <div class="bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] rounded-xl p-3 shadow-sm">
-    <!-- Top Header: Gate Approval Status + Checkpoints + Campaign Scenario + Steer Controls -->
+    <!-- Top Header: Gate Approval Status + Room Sync + Checkpoints + Campaign Scenario + Steer Controls -->
     <div class="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-[var(--border)]">
       <div class="flex flex-wrap items-center gap-1.5">
         <span id="gate-status-pill" class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-amber-500/20 text-amber-400 border border-amber-500/40">
-          ⏸ AWAITING GATE G9 APPROVAL
+          ⏸ AWAITING GATE G10 APPROVAL
         </span>
-        <button id="btn-approve-gate" class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 hover:bg-emerald-500/30 cursor-pointer" title="Mark Gate G9 Approved">
+        <button id="btn-approve-gate" class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 hover:bg-emerald-500/30 cursor-pointer" title="Mark Gate G10 Approved">
           ✓ Approve Gate
         </button>
         <button id="btn-steer-rebuild" class="px-2 py-0.5 rounded text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/50 hover:bg-sky-500/30 cursor-pointer" title="Apply Steer &amp; Rebuild Active Scenario">
           ↻ Steer &amp; Rebuild
+        </button>
+        <button id="room-sync-pill" class="px-2 py-0.5 rounded text-xs font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/50 hover:bg-cyan-500/30 cursor-pointer" title="BroadcastChannel &amp; Lockstep Multiplayer Room Sync">
+          🌐 Room Sync
         </button>
         <button id="btn-save-checkpoint" class="px-2 py-0.5 rounded text-xs font-semibold bg-purple-500/20 text-purple-300 border border-purple-500/50 hover:bg-purple-500/30 cursor-pointer" title="Save Deterministic World Snapshot Checkpoint">
           💾 Save Checkpoint
@@ -40,7 +43,7 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
           ⏪ Restore Checkpoint
         </button>
         <span class="text-xs text-[var(--muted-foreground)] hidden sm:inline" id="gate-focus-desc">
-          All 10 Gates (G0–G9) Live
+          All 11 Gates (G0–G10) Live
         </span>
       </div>
 
@@ -58,7 +61,8 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
         </select>
 
         <select id="gate-Preset-select" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded px-2 py-1 text-xs" title="Inspect Gate">
-          <option value="ALL">G0–G9: Full Build</option>
+          <option value="ALL">G0–G10: Full Build</option>
+          <option value="G10">G10: Fury Spells, Room Sync &amp; Map Sculptor</option>
           <option value="G9">G9: AI Siege, Tutorial &amp; Snapshots</option>
           <option value="G8">G8: WebGL2 &amp; Campaigns</option>
           <option value="G7">G7: Audio, Atlas &amp; Lockstep</option>
@@ -118,6 +122,8 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
         <button class="tool-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-medium text-xs" data-tool="barricade">[5] Barrier</button>
         <button class="tool-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-medium text-xs" data-tool="altar">[6] Altar</button>
         <button class="tool-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-medium text-xs" data-tool="priest">[P] Move Priest</button>
+        <button id="btn-cast-spell" class="tool-btn px-2 py-1 rounded border border-amber-500/40 bg-amber-500/10 font-medium text-xs" data-tool="spell" title="Cast Active Elemental Fury Spell [F]">⚡ Cast Fury Spell [F]</button>
+        <button id="btn-cycle-sculpt" class="tool-btn px-2 py-1 rounded border border-emerald-500/40 bg-emerald-500/10 font-medium text-xs" data-tool="sculpt" title="Sculpt Custom Floating Island Terrain, Rim Anchors &amp; Storm Geysers [M]">🗺️ Sculpt Island (<span id="sculpt-brush-label">paint</span>)</button>
         <button id="btn-capture-priest" class="px-2 py-1 rounded border border-purple-500/40 bg-purple-500/10 font-medium text-xs" title="Dispatch Transport to Capture Stunned Enemy Priest">[C] Capture</button>
       </div>
 
@@ -184,10 +190,10 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
     <div class="flex flex-wrap items-center justify-between gap-2 mt-2 pt-1.5 border-t border-[var(--border)] text-xs text-[var(--muted-foreground)]">
       <div class="truncate">
         <strong class="text-[var(--foreground)]" id="cursor-coords">(0, 0)</strong> —
-        <span id="tile-inspector">Complete the 5 Tutorial Steps, steer AI Difficulty, or Save/Restore Checkpoints at any tick.</span>
+        <span id="tile-inspector">Cast Elemental Fury Spells [F], Sculpt Custom Islands [M], or Sync Rooms across tabs!</span>
       </div>
       <div class="font-mono text-xs text-sky-400 truncate" id="lockstep-log-preview">
-        [Tick 0] Gate G9 Ready for Approval
+        [Tick 0] Gate G10 Ready for Approval
       </div>
     </div>
   </div>
@@ -200,7 +206,8 @@ HTML_TEMPLATE_TAIL = """
 if (typeof window !== "undefined" && window.netstormSession) {
   const descEl = document.getElementById("gate-focus-desc");
   const gateDescriptions = {
-    ALL: "All 10 Gates (G0–G9) Live",
+    ALL: "All 11 Gates (G0–G10) Live",
+    G10: "G10: Elemental Fury Active Spells, Room Sync & Custom Map Sculptor",
     G9: "G9: AI Bridge & Siege Planner, 5-Step Tutorial & State Snapshots",
     G8: "G8: WebGL2 GPU Storm Shaders, 3 Campaign Missions & 4-Fury VFX",
     G7: "G7: Web Audio Synth, Offscreen Sprite Atlas & Lockstep Netcode",
@@ -246,9 +253,13 @@ if (typeof window !== "undefined" && window.netstormSession) {
   document.getElementById("btn-demo-stun")?.addEventListener("click", () => {
     const s = window.netstormSession;
     const ePos = s.world.getComponent(s.enemyPriestId, "Position") || { q: 8, r: -3 };
-    s.webglPipeline.triggerLightningBolt(ePos.q, ePos.r - 4, ePos.q, ePos.r, "#c084fc");
-    s.webglPipeline.spawnParticleBurst(ePos.q, ePos.r, "thunder", 22);
-    s.combatSystem.applyDamage(s.world, s.enemyPriestId, 999, { owner: "player", faction: "thunder" });
+    s.lockstep.issueCommand("CAST_SPELL", {
+      spellId: "thunder_judgement",
+      q: ePos.q,
+      r: ePos.r,
+      free: true,
+      ignoreCooldown: true,
+    }, "player");
     s.lockstep.issueCommand("CAPTURE_PRIEST", {}, "player");
   });
 }

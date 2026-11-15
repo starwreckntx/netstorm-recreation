@@ -26,7 +26,7 @@ LEDGER_MD_PATH = ROOT / "gates" / "CONTEXT_LEDGER.md"
 STEER_JS_PATH = ROOT / "src" / "config" / "steerConfig.js"
 JSC_BIN = "/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc"
 
-GATE_ORDER = ["G0", "G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8", "G9"]
+GATE_ORDER = ["G0", "G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8", "G9", "G10"]
 
 
 def load_state():

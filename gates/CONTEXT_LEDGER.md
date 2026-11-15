@@ -116,3 +116,17 @@
 - **Summary**: Implemented AISiegePlannerSystem (hex & square topologies, difficulty profiles), 5-step interactive TutorialCoachSystem, lossless StateSnapshotManager save/restore/scrubbing, and Gate G9 HUD controls.
 - **Active Steer Snapshot**: `{"gridTopology": "hex-isometric", "rendererMode": "layered-canvas-webgl-ready", "defaultFaction": "sun", "tileWidth": 64, "tileHeight": 32, "bridgeStabilizeSeconds": 4.0, "unconnectedBridgeDecaySeconds": 16.0, "startingStormCrystals": 750, "cameraZoomDefault": 1.0, "audioEnabled": true, "webglShadersEnabled": true, "stormIntensity": 1.0, "activeScenario": "mission_1_sun_sanctuary", "aiDifficulty": "standard", "tutorialEnabled": true}`
 - **Now Entering**: `G9` — Autonomous AI Bridge & Siege Planner, Interactive Tutorial Onboarding & Deterministic State Save/Replay
+
+### [Gate G9 -> G10] Handoff Snapshot (2026-11-15)
+- **Completed Gate**: `G9` — Autonomous AI Bridge & Siege Planner, Interactive Tutorial Onboarding & Deterministic State Save/Replay
+- **Verification**: All required files & JSC suites (`tests/g0_ecs_and_grid.test.js` .. `tests/g9_ai_tutorial_snapshot.test.js`) passed.
+- **Summary**: User approved Gate G9 live render (`netstorm_live_gate_approval.html`); advancing to Gate G10 (Online Multiplayer Room Adapter, Elemental Fury Active Spells & Custom Archipelago Map Editor).
+- **Active Steer Snapshot**: `{"gridTopology": "hex-isometric", "rendererMode": "layered-canvas-webgl-ready", "defaultFaction": "sun", "tileWidth": 64, "tileHeight": 32, "bridgeStabilizeSeconds": 4.0, "unconnectedBridgeDecaySeconds": 16.0, "startingStormCrystals": 750, "cameraZoomDefault": 1.0, "audioEnabled": true, "webglShadersEnabled": true, "stormIntensity": 1.0, "activeScenario": "mission_1_sun_sanctuary", "aiDifficulty": "standard", "tutorialEnabled": true, "roomCode": "nimbus-room-1"}`
+- **Now Entering**: `G10` — Online Multiplayer Room Adapter, Elemental Fury Active Spells & Custom Archipelago Map Editor
+
+### [Gate G10 -> G10] Handoff Snapshot (2026-11-15)
+- **Completed Gate**: `G10` — Online Multiplayer Room Adapter, Elemental Fury Active Spells & Custom Archipelago Map Editor
+- **Verification**: All required files & JSC suites (`tests/g0_ecs_and_grid.test.js, tests/g1_islands_and_geysers.test.js, tests/g2_bridge_mechanics.test.js, tests/g3_pathfinding.test.js, tests/g4_economy_and_units.test.js, tests/g5_factions_and_combat.test.js, tests/g6_capture_and_progression.test.js, tests/g7_audio_and_netcode.test.js, tests/g8_webgl_and_campaign.test.js, tests/g9_ai_tutorial_snapshot.test.js, tests/g10_spells_multiplayer_editor.test.js`) passed.
+- **Summary**: Implemented FurySpellSystem (4 active elemental spells: sun_flare, wind_cyclone, rain_blizzard, thunder_judgement), MultiplayerRoomAdapter (BroadcastChannel + lockstep room sync & match replay export/import), MapEditorSystem (custom island/rim/geyser sculpting & JSON export/import), and Gate G10 HUD controls.
+- **Active Steer Snapshot**: `{"gridTopology": "hex-isometric", "rendererMode": "layered-canvas-webgl-ready", "defaultFaction": "sun", "tileWidth": 64, "tileHeight": 32, "bridgeStabilizeSeconds": 4.0, "unconnectedBridgeDecaySeconds": 16.0, "startingStormCrystals": 750, "cameraZoomDefault": 1.0, "audioEnabled": true, "webglShadersEnabled": true, "stormIntensity": 1.0, "activeScenario": "mission_1_sun_sanctuary", "aiDifficulty": "standard", "tutorialEnabled": true, "roomCode": "nimbus-room-1"}`
+- **Now Entering**: `G10` — Online Multiplayer Room Adapter, Elemental Fury Active Spells & Custom Archipelago Map Editor

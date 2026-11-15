@@ -16,11 +16,12 @@ export const DEFAULT_STEER_CONFIG = {
   "stormIntensity": 1.0,
   "activeScenario": "mission_1_sun_sanctuary",
   "aiDifficulty": "standard",
-  "tutorialEnabled": true
+  "tutorialEnabled": true,
+  "roomCode": "nimbus-room-1"
 };
 
 export const GATE_META = {
-  "currentGate": "G9",
+  "currentGate": "G10",
   "gateStatus": "awaiting_gate_approval",
   "completedGates": [
     "G0",
@@ -32,9 +33,10 @@ export const GATE_META = {
     "G6",
     "G7",
     "G8",
-    "G9"
+    "G9",
+    "G10"
   ],
-  "gateName": "Autonomous AI Bridge & Siege Planner, Interactive Tutorial Onboarding & Deterministic State Save/Replay"
+  "gateName": "Online Multiplayer Room Adapter, Elemental Fury Active Spells & Custom Archipelago Map Editor"
 };
 
 export const steerConfig = {
