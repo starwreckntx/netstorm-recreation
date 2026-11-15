@@ -39,3 +39,10 @@
 - **Summary**: Implemented ECS World kernel, dual-topology hex/square IsometricGrid math, HTML5 layered viewport & Steer HUD scaffold.
 - **Active Steer Snapshot**: `{"gridTopology": "hex-isometric", "rendererMode": "layered-canvas-webgl-ready", "defaultFaction": "sun", "tileWidth": 64, "tileHeight": 32, "bridgeStabilizeSeconds": 4.0, "unconnectedBridgeDecaySeconds": 16.0, "startingStormCrystals": 750, "cameraZoomDefault": 1.0, "audioEnabled": true}`
 - **Now Entering**: `G1` — World of Nimbus: Floating Islands, Elevation & Storm Geysers
+
+### [Gate G1 -> G2] Handoff Snapshot (2026-11-15)
+- **Completed Gate**: `G1` — World of Nimbus: Floating Islands, Elevation & Storm Geysers
+- **Verification**: All required files & JSC suites (`tests/g0_ecs_and_grid.test.js, tests/g1_islands_and_geysers.test.js`) passed.
+- **Summary**: Implemented seeded floating IslandGenerator with multi-tier elevations, cliff rims, StormGeyserSystem, and full ECS component catalog.
+- **Active Steer Snapshot**: `{"gridTopology": "hex-isometric", "rendererMode": "layered-canvas-webgl-ready", "defaultFaction": "sun", "tileWidth": 64, "tileHeight": 32, "bridgeStabilizeSeconds": 4.0, "unconnectedBridgeDecaySeconds": 16.0, "startingStormCrystals": 750, "cameraZoomDefault": 1.0, "audioEnabled": true}`
+- **Now Entering**: `G2` — Tetris-Style Bridge-Building & Structural Stability System

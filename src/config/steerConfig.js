@@ -15,12 +15,13 @@ export const DEFAULT_STEER_CONFIG = {
 };
 
 export const GATE_META = {
-  "currentGate": "G1",
+  "currentGate": "G2",
   "gateStatus": "in_progress",
   "completedGates": [
-    "G0"
+    "G0",
+    "G1"
   ],
-  "gateName": "World of Nimbus: Floating Islands, Elevation & Storm Geysers"
+  "gateName": "Tetris-Style Bridge-Building & Structural Stability System"
 };
 
 export const steerConfig = {

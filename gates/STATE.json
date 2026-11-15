@@ -1,10 +1,11 @@
 {
   "project": "NetStorm: Islands at War \u2014 Browser Recreation",
   "version": "0.1.0",
-  "currentGate": "G1",
+  "currentGate": "G2",
   "gateStatus": "in_progress",
   "completedGates": [
-    "G0"
+    "G0",
+    "G1"
   ],
   "steer": {
     "gridTopology": "hex-isometric",
