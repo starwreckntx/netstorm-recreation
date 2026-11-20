@@ -25,7 +25,7 @@ export const DEFAULT_STEER_CONFIG = {
 };
 
 export const GATE_META = {
-  "currentGate": "H10",
+  "currentGate": "H11",
   "gateStatus": "in_progress",
   "completedGates": [
     "G0",
@@ -44,9 +44,10 @@ export const GATE_META = {
     "G13",
     "G14",
     "H8",
-    "H9"
+    "H9",
+    "H10"
   ],
-  "gateName": "Horizon G10 \u2014 Unit & Hauler Audio"
+  "gateName": "Horizon G11 \u2014 Spatial Audio (Stereo Pan & Distance Attenuation)"
 };
 
 export const steerConfig = {
