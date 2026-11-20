@@ -23,7 +23,7 @@ export const DEFAULT_STEER_CONFIG = {
 };
 
 export const GATE_META = {
-  "currentGate": "H9",
+  "currentGate": "H10",
   "gateStatus": "in_progress",
   "completedGates": [
     "G0",
@@ -41,9 +41,10 @@ export const GATE_META = {
     "G12",
     "G13",
     "G14",
-    "H8"
+    "H8",
+    "H9"
   ],
-  "gateName": "Horizon G9 \u2014 Bridge Stress & Collapse Audio"
+  "gateName": "Horizon G10 \u2014 Unit & Hauler Audio"
 };
 
 export const steerConfig = {

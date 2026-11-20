@@ -1,7 +1,7 @@
 {
   "project": "Driftspire",
   "version": "2.0.0",
-  "currentGate": "H9",
+  "currentGate": "H10",
   "gateStatus": "in_progress",
   "completedGates": [
     "G0",
@@ -19,7 +19,8 @@
     "G12",
     "G13",
     "G14",
-    "H8"
+    "H8",
+    "H9"
   ],
   "steer": {
     "gridTopology": "hex-isometric",

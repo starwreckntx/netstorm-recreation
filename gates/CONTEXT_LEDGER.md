@@ -194,3 +194,10 @@
 - **Summary**: Approved Horizon G8 (H8) Audio Foundation (sample-based OGG playback via AssetManager & Master SFX controls); advancing to Horizon G9 (H9) Bridge Stress & Collapse Audio.
 - **Active Steer Snapshot**: `{"gridTopology": "hex-isometric", "rendererMode": "layered-canvas-webgl-ready", "defaultFaction": "stone", "tileWidth": 64, "tileHeight": 32, "bridgeStabilizeSeconds": 4.0, "unconnectedBridgeDecaySeconds": 16.0, "startingAetherShards": 750, "cameraZoomDefault": 1.0, "audioEnabled": true, "sfxVolume": 0.75, "webglShadersEnabled": true, "stormIntensity": 1.0, "activeScenario": "mission_1_stone_haven", "aiDifficulty": "standard", "tutorialEnabled": true, "roomCode": "squall-room-1"}`
 - **Now Entering**: `H9` — Horizon G9 — Bridge Stress & Collapse Audio
+
+### [Gate H9 -> H10] Handoff Snapshot (2026-11-20)
+- **Completed Gate**: `H9` — Horizon G9 — Bridge Stress & Collapse Audio
+- **Verification**: All required files & JSC suites (`tests/g2_bridge_mechanics.test.js, tests/h8_audio_foundation.test.js, tests/h9_bridge_stress_audio.test.js`) passed.
+- **Summary**: Approved Horizon G9 (H9) Bridge Stress & Collapse Audio; advancing to Horizon G10 (H10) Unit & Hauler Audio.
+- **Active Steer Snapshot**: `{"gridTopology": "hex-isometric", "rendererMode": "layered-canvas-webgl-ready", "defaultFaction": "stone", "tileWidth": 64, "tileHeight": 32, "bridgeStabilizeSeconds": 4.0, "unconnectedBridgeDecaySeconds": 16.0, "startingAetherShards": 750, "cameraZoomDefault": 1.0, "audioEnabled": true, "sfxVolume": 0.75, "audioBridgeStress": true, "webglShadersEnabled": true, "stormIntensity": 1.0, "activeScenario": "mission_1_stone_haven", "aiDifficulty": "standard", "tutorialEnabled": true, "roomCode": "squall-room-1"}`
+- **Now Entering**: `H10` — Horizon G10 — Unit & Hauler Audio
