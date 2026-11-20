@@ -1,8 +1,8 @@
 {
   "project": "Driftspire",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "currentGate": "G14",
-  "gateStatus": "completed",
+  "gateStatus": "approved",
   "completedGates": [
     "G0",
     "G1",
