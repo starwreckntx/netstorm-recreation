@@ -124,9 +124,9 @@ export class WeatherHazardSystem {
 
       for (const eid of world.query(['Position', 'Health'])) {
         if (!world.hasEntity(eid)) continue;
-        // Do not strike already stunned/carried/sacrificed Wardens
+        // Do not strike already stunned/carried/bound Wardens
         const warden = world.getComponent(eid, 'Warden');
-        if (warden && (warden.state === 'stunned' || warden.state === 'carried' || warden.state === 'sacrificed')) {
+        if (warden && (warden.state === 'stunned' || warden.state === 'carried' || warden.state === 'bound')) {
           continue;
         }
         const pos = world.getComponent(eid, 'Position');

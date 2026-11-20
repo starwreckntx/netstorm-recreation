@@ -163,3 +163,10 @@
 - **Summary**: Implemented Gate G12 (WeatherHazardSystem: Sky Funnels, Squall Bolts, temporary Rim Erosion & recovery, Aether Surges, renderer overlays, lockstep & snapshot integration) and verified in hex & square topologies.
 - **Active Steer Snapshot**: `{"gridTopology": "hex-isometric", "rendererMode": "layered-canvas-webgl-ready", "defaultFaction": "stone", "tileWidth": 64, "tileHeight": 32, "bridgeStabilizeSeconds": 4.0, "unconnectedBridgeDecaySeconds": 16.0, "startingAetherShards": 750, "cameraZoomDefault": 1.0, "audioEnabled": true, "webglShadersEnabled": true, "stormIntensity": 1.0, "activeScenario": "mission_1_stone_haven", "aiDifficulty": "standard", "tutorialEnabled": true, "roomCode": "squall-room-1"}`
 - **Now Entering**: `G13` — Persistent Campaign World Map, Knowledge Tree & Cross-Mission Relics
+
+### [Gate G13 -> G14] Handoff Snapshot (2026-11-19)
+- **Completed Gate**: `G13` — Persistent Campaign World Map, Knowledge Tree & Cross-Mission Relics
+- **Verification**: All required files & JSC suites (`tests/g0_ecs_and_grid.test.js, tests/g11_faction_units_and_aerial.test.js, tests/g13_campaign_persistence.test.js`) passed.
+- **Summary**: Implemented Gate G13 (Squall Atlas CampaignWorldMap, Warden Ranks, Driftspire Relics, Aspect Knowledge Tree, persistent JSON/localStorage saves & live session bonus injection) and verified in hex & square topologies.
+- **Active Steer Snapshot**: `{"gridTopology": "hex-isometric", "rendererMode": "layered-canvas-webgl-ready", "defaultFaction": "stone", "tileWidth": 64, "tileHeight": 32, "bridgeStabilizeSeconds": 4.0, "unconnectedBridgeDecaySeconds": 16.0, "startingAetherShards": 750, "cameraZoomDefault": 1.0, "audioEnabled": true, "webglShadersEnabled": true, "stormIntensity": 1.0, "activeScenario": "mission_1_stone_haven", "aiDifficulty": "standard", "tutorialEnabled": true, "roomCode": "squall-room-1"}`
+- **Now Entering**: `G14` — WebRTC Signaling & Matchmaking Lobby, Spectator Replay Theater & Performance Telemetry

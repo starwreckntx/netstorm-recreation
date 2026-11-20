@@ -21,7 +21,7 @@ export const DEFAULT_STEER_CONFIG = {
 };
 
 export const GATE_META = {
-  "currentGate": "G13",
+  "currentGate": "G14",
   "gateStatus": "in_progress",
   "completedGates": [
     "G0",
@@ -36,9 +36,10 @@ export const GATE_META = {
     "G9",
     "G10",
     "G11",
-    "G12"
+    "G12",
+    "G13"
   ],
-  "gateName": "Persistent Campaign World Map, Knowledge Tree & Cross-Mission Relics"
+  "gateName": "WebRTC Signaling & Matchmaking Lobby, Spectator Replay Theater & Performance Telemetry"
 };
 
 export const steerConfig = {

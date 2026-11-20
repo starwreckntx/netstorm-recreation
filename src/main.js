@@ -21,6 +21,13 @@ import {
   listScenarios,
   evaluateScenarioObjectives,
 } from './world/CampaignScenarios.js';
+import {
+  CampaignWorldMap,
+  CAMPAIGN_REGIONS,
+  RELIC_CATALOG,
+  KNOWLEDGE_TREE,
+  WARDEN_RANKS,
+} from './world/CampaignWorldMap.js';
 import { BridgeBuildingSystem } from './systems/BridgeBuildingSystem.js';
 import { AStarPathfinder, NavigationSystem } from './pathfinding/AStarPathfinder.js';
 import {
@@ -179,6 +186,22 @@ export function createDriftspireSession(options = {}) {
 
   // Reset tutorial state after initial map structures are spawned so onboarding starts at Step 1
   tutorialSystem.reset();
+
+  // Persistent Squall Atlas campaign progression & cross-mission Relic/Knowledge bonuses (Gate G13)
+  const campaignMap = options.campaignMap || new CampaignWorldMap({
+    loadSaved: Boolean(options.loadSavedCampaign),
+    autoSave: options.autoSaveCampaign !== false,
+  });
+  world.setResource('campaignMap', campaignMap);
+  if (options.applyCampaignBonuses) {
+    campaignMap.applyBonusesToWorld(world, 'player');
+  }
+  world.on('warden:bound', (payload) => {
+    if (payload && payload.victorOwner === 'player') {
+      campaignMap.recordMissionVictory(scenarioSpec.id, { bindings: 1 });
+    }
+  });
+
   energySystem.update(world);
 
   const session = {
@@ -209,6 +232,7 @@ export function createDriftspireSession(options = {}) {
     lockstep,
     multiplayerAdapter: null,
     snapshotManager: null,
+    campaignMap,
     scenarioSpec,
     listScenarios,
     evaluateObjectives: () => evaluateScenarioObjectives(world, scenarioSpec.id),
