@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Driftspire — Live Gate G11 Approval &amp; Steer Render</title>
+  <title>Driftspire — Live Production Build (Gates G0–G14)</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
 </head>
 <body class="bg-transparent text-[var(--foreground)] antialiased p-2 select-none">
@@ -11,11 +11,11 @@
     <!-- Top Header: Gate Approval Status + Room Sync + Checkpoints + Campaign Scenario + Steer Controls -->
     <div class="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-[var(--border)]">
       <div class="flex flex-wrap items-center gap-1.5">
-        <span id="gate-status-pill" class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-amber-500/20 text-amber-400 border border-amber-500/40">
-          ⏸ AWAITING GATE G11 APPROVAL
+        <span id="gate-status-pill" class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+          ✓ DRIFTSPIRE G0–G14 READY
         </span>
-        <button id="btn-approve-gate" class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 hover:bg-emerald-500/30 cursor-pointer" title="Mark Gate G11 Approved">
-          ✓ Approve Gate
+        <button id="btn-approve-gate" class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 hover:bg-emerald-500/30 cursor-pointer" title="Mark Gate G14 Approved">
+          ✓ Approve Release
         </button>
         <button id="btn-steer-rebuild" class="px-2 py-0.5 rounded text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/50 hover:bg-sky-500/30 cursor-pointer" title="Apply Steer &amp; Rebuild Active Scenario">
           ↻ Steer &amp; Rebuild
@@ -30,7 +30,10 @@
           ⏪ Restore Checkpoint
         </button>
         <span class="text-xs text-[var(--muted-foreground)] hidden sm:inline" id="gate-focus-desc">
-          Gates G0–G11 Live (Gate Set II Open)
+          Gates G0–G14 Live (Full Production Suite)
+        </span>
+        <span class="text-xs font-mono px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] text-emerald-400" id="pulse-telemetry-pill">
+          📊 60 FPS
         </span>
       </div>
 
@@ -48,7 +51,10 @@
         </select>
 
         <select id="gate-Preset-select" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded px-2 py-1 text-xs" title="Inspect Gate">
-          <option value="ALL">G0–G11: Full Build</option>
+          <option value="ALL">G0–G14: Full Production Build</option>
+          <option value="G14">G14: Signaling Lobby, Chronicle Theater &amp; Pulse Telemetry</option>
+          <option value="G13">G13: Squall Atlas Campaign Map, Knowledge Tree &amp; Relics</option>
+          <option value="G12">G12: Sky Funnels, Rim Erosion &amp; Aether Surges</option>
           <option value="G11">G11: Aerial Siege Units, Outpost Relays &amp; 4-Aspect Roster</option>
           <option value="G10">G10: Aspect Spells, Room Sync &amp; Map Sculptor</option>
           <option value="G9">G9: AI Siege, Tutorial &amp; Snapshots</option>
@@ -172,6 +178,9 @@
         </button>
         <button id="btn-demo-aerial" style="background: rgba(16,185,129,0.88); color: #fff; border: 1px solid rgba(52,211,153,0.5); border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: 600; cursor: pointer;">
           🦅 Launch Aerial &amp; Outpost
+        </button>
+        <button id="btn-demo-weather" style="background: rgba(2,132,199,0.88); color: #fff; border: 1px solid rgba(56,189,248,0.5); border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: 600; cursor: pointer;">
+          🌪️ Trigger Squall Front
         </button>
         <button id="btn-demo-ai-step" style="background: rgba(180,83,9,0.88); color: #fff; border: 1px solid rgba(251,191,36,0.5); border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: 600; cursor: pointer;">
           🤖 Step AI Siege Planner
@@ -525,8 +534,8 @@ const DEFAULT_STEER_CONFIG = {
   "roomCode": "squall-room-1"
 };
 const GATE_META = {
-  "currentGate": "G11",
-  "gateStatus": "awaiting_user_approval",
+  "currentGate": "G14",
+  "gateStatus": "in_progress",
   "completedGates": [
     "G0",
     "G1",
@@ -538,9 +547,12 @@ const GATE_META = {
     "G7",
     "G8",
     "G9",
-    "G10"
+    "G10",
+    "G11",
+    "G12",
+    "G13"
   ],
-  "gateName": "Elemental Faction Unit Roster, Outpost Bridge Relays & Mobile Aerial Siege Units"
+  "gateName": "WebRTC Signaling & Matchmaking Lobby, Spectator Replay Theater & Performance Telemetry"
 };
 const steerConfig = {
   ...DEFAULT_STEER_CONFIG
@@ -1789,6 +1801,837 @@ function evaluateScenarioObjectives(world, scenarioId = 'mission_1_stone_haven')
 }
 
 
+// --- MODULE: src/systems/ResourceGatheringSystem.js ---
+// Warden, Haulers/Transports & Aether Shard Economy — Design §2.1, §5
+// Manages Aether Shard reserves, Warden commands, and autonomous Hauler/Transport
+// harvesting loops between reachable AetherVents and Workshops/Altars.
+function initEconomy(world, options = {}) {
+  const startCrystals = Number(options.startingCrystals ?? steerConfig.startingAetherShards ?? 750);
+  const economy = {
+    player: {
+      crystals: startCrystals,
+      totalCollected: 0,
+      totalSpent: 0,
+      faction: options.playerFaction || steerConfig.defaultFaction || 'stone',
+    },
+    enemy: {
+      crystals: startCrystals,
+      totalCollected: 0,
+      totalSpent: 0,
+      faction: options.enemyFaction || 'thunder',
+    },
+  };
+  world.setResource('economy', economy);
+  return economy;
+}
+function getAetherShards(world, owner = 'player') {
+  const economy = world.getResource('economy') || initEconomy(world);
+  return economy[owner] ? Math.floor(economy[owner].crystals) : 0;
+}
+function addAetherShards(world, owner = 'player', amount = 0) {
+  const economy = world.getResource('economy') || initEconomy(world);
+  if (!economy[owner] || amount <= 0) return getAetherShards(world, owner);
+  economy[owner].crystals += amount;
+  economy[owner].totalCollected += amount;
+  world.emit('crystal:deposited', {
+    owner,
+    amount,
+    balance: economy[owner].crystals,
+  });
+  return Math.floor(economy[owner].crystals);
+}
+function spendAetherShards(world, owner = 'player', amount = 0) {
+  const economy = world.getResource('economy') || initEconomy(world);
+  if (!economy[owner] || amount < 0) return false;
+  if (economy[owner].crystals < amount) {
+    return false;
+  }
+  economy[owner].crystals -= amount;
+  economy[owner].totalSpent += amount;
+  world.emit('crystal:spent', {
+    owner,
+    amount,
+    balance: economy[owner].crystals,
+  });
+  return true;
+}
+function spawnWarden(world, q, r, options = {}) {
+  const owner = options.owner || 'player';
+  const faction = options.faction || (owner === 'player' ? (steerConfig.defaultFaction || 'stone') : 'thunder');
+  const entityId = world.createEntity(`${owner}_warden`);
+
+  world.addComponent(entityId, 'Position', createPositionComponent(q, r, 1.15, { layerOrder: 5 }));
+  world.addComponent(
+    entityId,
+    'Health',
+    createHealthComponent(options.maxHp ?? 240, { essentialWarden: true })
+  );
+  world.addComponent(
+    entityId,
+    'Warden',
+    createWardenComponent({
+      owner,
+      faction,
+      name: owner === 'player' ? 'Arch-Warden of Squall' : 'Shadow Hierophant',
+    })
+  );
+  world.addComponent(
+    entityId,
+    'Movement',
+    createMovementComponent({ speed: options.speed ?? 2.4 })
+  );
+  world.addComponent(
+    entityId,
+    'ResourceGatherer',
+    createResourceGathererComponent({
+      owner,
+      unitType: 'warden',
+      capacity: 40,
+      harvestDuration: 1.0,
+    })
+  );
+
+  return entityId;
+}
+function spawnResourceHauler(world, q, r, options = {}) {
+  const owner = options.owner || 'player';
+  const entityId = world.createEntity(`${owner}_hauler`);
+
+  world.addComponent(entityId, 'Position', createPositionComponent(q, r, 1.1, { layerOrder: 4 }));
+  world.addComponent(entityId, 'Health', createHealthComponent(options.maxHp ?? 150));
+  world.addComponent(
+    entityId,
+    'Movement',
+    createMovementComponent({ speed: options.speed ?? 2.8 })
+  );
+  world.addComponent(
+    entityId,
+    'ResourceGatherer',
+    createResourceGathererComponent({
+      owner,
+      unitType: options.unitType || 'hauler',
+      capacity: options.capacity ?? 50,
+      harvestDuration: options.harvestDuration ?? 1.0,
+    })
+  );
+
+  return entityId;
+}
+class ResourceGatheringSystem {
+  constructor(grid, pathfinder) {
+    this.name = 'ResourceGatheringSystem';
+    this.grid = grid;
+    this.pathfinder = pathfinder;
+  }
+
+  init(world) {
+    if (!world.getResource('economy')) {
+      initEconomy(world);
+    }
+    world.setResource('resourceSystem', this);
+  }
+
+  /**
+   * Finds the closest reachable AetherVent with available crystals for an entity at (startQ, startR).
+   */
+  findBestReachableVent(world, startQ, startR) {
+    const ventIds = world.query(['Position', 'AetherVent']);
+    let bestVentId = null;
+    let bestPathResult = null;
+    let bestScore = Infinity;
+
+    for (const gid of ventIds) {
+      const vent = world.getComponent(gid, 'AetherVent');
+      if (!vent || vent.crystals < 5) continue;
+      const gPos = world.getComponent(gid, 'Position');
+
+      // If already adjacent to this vent
+      if (this.grid.distance(startQ, startR, gPos.q, gPos.r) <= 1) {
+        return {
+          ventId: gid,
+          pathResult: { found: true, path: [{ q: startQ, r: startR }], totalCost: 0 },
+        };
+      }
+
+      const pathRes = this.pathfinder.findPathToAdjacent(world, startQ, startR, gPos.q, gPos.r);
+      if (pathRes.found) {
+        const loadPenalty = (vent.activeHarvesters || 0) * 1.5;
+        const score = pathRes.totalCost + loadPenalty;
+        if (score < bestScore) {
+          bestScore = score;
+          bestVentId = gid;
+          bestPathResult = pathRes;
+        }
+      }
+    }
+
+    return bestVentId ? { ventId: bestVentId, pathResult: bestPathResult } : null;
+  }
+
+  /**
+   * Finds the closest reachable friendly drop-off (Workshop, Altar, or friendly Island Haven).
+   */
+  findBestDropoff(world, owner, startQ, startR) {
+    const structures = world.query(['Position', 'Structure']);
+    const candidates = [];
+
+    for (const sid of structures) {
+      const st = world.getComponent(sid, 'Structure');
+      if (st.owner !== owner) continue;
+      if (st.structureType === 'workshop' || st.structureType === 'altar') {
+        const sPos = world.getComponent(sid, 'Position');
+        candidates.push({ id: sid, q: sPos.q, r: sPos.r });
+      }
+    }
+
+    // Fallback to owner's home island center if no workshop/altar exists yet
+    if (candidates.length === 0) {
+      const islands = world.getResource('islands');
+      if (islands) {
+        for (const meta of islands.values()) {
+          if (meta.owner === owner) {
+            candidates.push({ id: null, q: meta.centerQ, r: meta.centerR });
+          }
+        }
+      }
+    }
+
+    let best = null;
+    let bestCost = Infinity;
+
+    for (const cand of candidates) {
+      if (this.grid.distance(startQ, startR, cand.q, cand.r) <= 1) {
+        return {
+          dropoffId: cand.id,
+          q: cand.q,
+          r: cand.r,
+          pathResult: { found: true, path: [{ q: startQ, r: startR }], totalCost: 0 },
+        };
+      }
+      const res = this.pathfinder.findPathToAdjacent(world, startQ, startR, cand.q, cand.r);
+      if (res.found && res.totalCost < bestCost) {
+        bestCost = res.totalCost;
+        best = {
+          dropoffId: cand.id,
+          q: cand.q,
+          r: cand.r,
+          pathResult: res,
+        };
+      }
+    }
+
+    return best;
+  }
+
+  update(world, dt) {
+    const gathererIds = world.query(['Position', 'ResourceGatherer', 'Movement']);
+
+    // Reset activeHarvesters counter on vents each tick
+    for (const gid of world.query(['AetherVent'])) {
+      const g = world.getComponent(gid, 'AetherVent');
+      g.activeHarvesters = 0;
+    }
+
+    for (const id of gathererIds) {
+      const gatherer = world.getComponent(id, 'ResourceGatherer');
+      const pos = world.getComponent(id, 'Position');
+      const mov = world.getComponent(id, 'Movement');
+      const warden = world.getComponent(id, 'Warden');
+
+      // If this entity is a Warden that is stunned, carried, bound, or manually moving, skip auto-hauler loop
+      if (warden) {
+        if (warden.state === 'stunned' || warden.state === 'carried' || warden.state === 'bound') {
+          continue;
+        }
+        // Warden harvests crystals when standing adjacent to a vent while idle
+        if (mov.path && mov.pathIndex < mov.path.length) {
+          warden.state = 'moving';
+          continue;
+        }
+        warden.state = 'idle';
+        for (const gid of world.query(['Position', 'AetherVent'])) {
+          const gPos = world.getComponent(gid, 'Position');
+          const vent = world.getComponent(gid, 'AetherVent');
+          if (vent.crystals > 0 && this.grid.distance(pos.q, pos.r, gPos.q, gPos.r) <= 1) {
+            warden.state = 'harvesting';
+            gatherer.harvestTimer += dt;
+            if (gatherer.harvestTimer >= gatherer.harvestDuration) {
+              gatherer.harvestTimer = 0;
+              const chunk = Math.min(15, vent.crystals);
+              vent.crystals -= chunk;
+              addAetherShards(world, gatherer.owner, chunk);
+            }
+            break;
+          }
+        }
+        continue;
+      }
+
+      // Skip Haulers/Transports currently assigned to a Warden capture mission (Gate G6)
+      if (gatherer.state === 'to_stunned_warden' || gatherer.state === 'carrying_warden') {
+        continue;
+      }
+
+      if (gatherer.targetVentId && world.hasEntity(gatherer.targetVentId)) {
+        const g = world.getComponent(gatherer.targetVentId, 'AetherVent');
+        if (g) g.activeHarvesters += 1;
+      }
+
+      // Autonomous Hauler/Transport State Machine: idle -> to_vent -> harvesting -> to_dropoff
+      if (gatherer.state === 'idle') {
+        if (gatherer.carrying > 0) {
+          const drop = this.findBestDropoff(world, gatherer.owner, pos.q, pos.r);
+          if (drop) {
+            gatherer.targetDropoffId = drop.dropoffId;
+            gatherer.state = 'to_dropoff';
+            mov.path = drop.pathResult.path;
+            mov.pathIndex = mov.path.length > 1 ? 1 : 0;
+            const last = mov.path[mov.path.length - 1];
+            mov.targetQ = last.q;
+            mov.targetR = last.r;
+          }
+        } else {
+          const found = this.findBestReachableVent(world, pos.q, pos.r);
+          if (found) {
+            gatherer.targetVentId = found.ventId;
+            gatherer.state = 'to_vent';
+            mov.path = found.pathResult.path;
+            mov.pathIndex = mov.path.length > 1 ? 1 : 0;
+            const last = mov.path[mov.path.length - 1];
+            mov.targetQ = last.q;
+            mov.targetR = last.r;
+          }
+        }
+      } else if (gatherer.state === 'to_vent') {
+        if (!gatherer.targetVentId || !world.hasEntity(gatherer.targetVentId)) {
+          gatherer.state = 'idle';
+          continue;
+        }
+        const gPos = world.getComponent(gatherer.targetVentId, 'Position');
+        const vent = world.getComponent(gatherer.targetVentId, 'AetherVent');
+        if (!vent || vent.crystals <= 0) {
+          gatherer.targetVentId = null;
+          gatherer.state = 'idle';
+          continue;
+        }
+
+        if (this.grid.distance(pos.q, pos.r, gPos.q, gPos.r) <= 1) {
+          mov.path = [];
+          mov.pathIndex = 0;
+          gatherer.state = 'harvesting';
+          gatherer.harvestTimer = 0;
+        } else if (!mov.path || mov.pathIndex >= mov.path.length) {
+          // Path finished or interrupted before reaching vent -> re-evaluate
+          gatherer.state = 'idle';
+        }
+      } else if (gatherer.state === 'harvesting') {
+        if (!gatherer.targetVentId || !world.hasEntity(gatherer.targetVentId)) {
+          gatherer.state = 'idle';
+          continue;
+        }
+        const vent = world.getComponent(gatherer.targetVentId, 'AetherVent');
+        if (!vent || vent.crystals <= 0) {
+          gatherer.state = gatherer.carrying > 0 ? 'idle' : 'idle';
+          continue;
+        }
+
+        gatherer.harvestTimer += dt;
+        if (gatherer.harvestTimer >= gatherer.harvestDuration) {
+          gatherer.harvestTimer = 0;
+          const needed = gatherer.capacity - gatherer.carrying;
+          const taken = Math.min(needed, vent.crystals);
+          vent.crystals = Math.round((vent.crystals - taken) * 100) / 100;
+          gatherer.carrying += taken;
+
+          const drop = this.findBestDropoff(world, gatherer.owner, pos.q, pos.r);
+          if (drop) {
+            gatherer.targetDropoffId = drop.dropoffId;
+            gatherer.state = 'to_dropoff';
+            mov.path = drop.pathResult.path;
+            mov.pathIndex = mov.path.length > 1 ? 1 : 0;
+            const last = mov.path[mov.path.length - 1];
+            mov.targetQ = last.q;
+            mov.targetR = last.r;
+          } else {
+            gatherer.state = 'idle';
+          }
+        }
+      } else if (gatherer.state === 'to_dropoff') {
+        const drop = this.findBestDropoff(world, gatherer.owner, pos.q, pos.r);
+        if (!drop) {
+          gatherer.state = 'idle';
+          continue;
+        }
+        if (this.grid.distance(pos.q, pos.r, drop.q, drop.r) <= 1) {
+          const delivered = gatherer.carrying;
+          gatherer.carrying = 0;
+          gatherer.totalHarvested += delivered;
+          addAetherShards(world, gatherer.owner, delivered);
+          gatherer.state = 'idle';
+          mov.path = [];
+          mov.pathIndex = 0;
+        } else if (!mov.path || mov.pathIndex >= mov.path.length) {
+          // Re-assign dropoff path
+          mov.path = drop.pathResult.path;
+          mov.pathIndex = mov.path.length > 1 ? 1 : 0;
+        }
+      }
+    }
+  }
+}
+
+
+// --- MODULE: src/world/CampaignWorldMap.js ---
+// Squall Atlas — Persistent Campaign World Map, Knowledge Tree & Cross-Mission Relics — Gate G13
+// Tracks mission unlocks, Warden Rank progression (Initiate -> Bridgewright -> Squallkeeper -> Arch-Warden),
+// cross-mission Driftspire Relics, Aspect Knowledge Tree unlocks, and persistent JSON/localStorage saves.
+const WARDEN_RANKS = [
+  { id: 'initiate', name: 'Initiate', minXp: 0 },
+  { id: 'bridgewright', name: 'Bridgewright', minXp: 100 },
+  { id: 'squallkeeper', name: 'Squallkeeper', minXp: 250 },
+  { id: 'arch_warden', name: 'Arch-Warden', minXp: 450 },
+];
+const RELIC_CATALOG = {
+  basalt_heartstone: {
+    id: 'basalt_heartstone',
+    name: 'Basalt Heartstone',
+    aspect: 'stone',
+    description: '+120 starting Aether Shards and +30 bonus HP on starting player structures.',
+    startingShardsBonus: 120,
+    structureHpBonus: 30,
+  },
+  kestrel_compass: {
+    id: 'kestrel_compass',
+    name: 'Kestrel Compass',
+    aspect: 'wind',
+    description: '+0.45 speed on player Haulers and Aerial Siege Units.',
+    unitSpeedBonus: 0.45,
+  },
+  frostlens_prism: {
+    id: 'frostlens_prism',
+    name: 'Frostlens Prism',
+    aspect: 'rain',
+    description: '+1 Aether Generator power radius across island and bridge networks.',
+    generatorRadiusBonus: 1,
+  },
+  fulcrum_coil: {
+    id: 'fulcrum_coil',
+    name: 'Fulcrum Coil',
+    aspect: 'thunder',
+    description: '20% faster Aspect Spell recharge cooldown.',
+    spellCooldownMultiplier: 0.8,
+  },
+};
+const KNOWLEDGE_TREE = {
+  masonry_spans: {
+    id: 'masonry_spans',
+    name: 'Masonry Spans',
+    cost: 1,
+    prerequisite: null,
+    description: 'Starting bridges stabilize faster and player structures gain +20 HP.',
+    structureHpBonus: 20,
+  },
+  aether_conduits: {
+    id: 'aether_conduits',
+    name: 'Aether Conduits',
+    cost: 1,
+    prerequisite: 'masonry_spans',
+    description: '+100 starting Aether Shards in every campaign deployment.',
+    startingShardsBonus: 100,
+  },
+  sky_harbors: {
+    id: 'sky_harbors',
+    name: 'Sky Harbors',
+    cost: 2,
+    prerequisite: 'masonry_spans',
+    description: 'Unlocks Kestrel Compass mastery (+0.3 unit speed across islands and the Squall).',
+    unitSpeedBonus: 0.3,
+  },
+  squall_mastery: {
+    id: 'squall_mastery',
+    name: 'Squall Mastery',
+    cost: 2,
+    prerequisite: 'aether_conduits',
+    description: '+1 Generator radius and -10% Aspect Spell cooldown.',
+    generatorRadiusBonus: 1,
+    spellCooldownMultiplier: 0.9,
+  },
+};
+const CAMPAIGN_REGIONS = [
+  {
+    regionId: 'region_stone_haven',
+    scenarioId: 'mission_1_stone_haven',
+    name: 'Stone Haven Reach',
+    aspect: 'stone',
+    prerequisiteRegionId: null,
+    rewardXp: 120,
+    rewardKnowledgePoints: 2,
+    rewardRelicId: 'basalt_heartstone',
+    mapCoords: { x: 0.2, y: 0.65 },
+  },
+  {
+    regionId: 'region_tempest_crossing',
+    scenarioId: 'mission_2_tempest_crossing',
+    name: 'Tempest Crossing',
+    aspect: 'wind',
+    prerequisiteRegionId: 'region_stone_haven',
+    rewardXp: 160,
+    rewardKnowledgePoints: 2,
+    rewardRelicId: 'kestrel_compass',
+    mapCoords: { x: 0.52, y: 0.42 },
+  },
+  {
+    regionId: 'region_four_aspects',
+    scenarioId: 'mission_3_four_aspects',
+    name: 'Crown of the Four Aspects',
+    aspect: 'thunder',
+    prerequisiteRegionId: 'region_tempest_crossing',
+    rewardXp: 220,
+    rewardKnowledgePoints: 3,
+    rewardRelicId: 'fulcrum_coil',
+    mapCoords: { x: 0.82, y: 0.28 },
+  },
+];
+
+const DEFAULT_STORAGE_KEY = 'driftspire_squall_atlas_v1';
+class CampaignWorldMap {
+  constructor(options = {}) {
+    this.storageKey = options.storageKey || DEFAULT_STORAGE_KEY;
+    this.autoSave = options.autoSave !== false;
+    this.reset();
+    if (options.loadSaved) {
+      this.loadFromStorage();
+    }
+  }
+
+  reset() {
+    this.wardenXp = 0;
+    this.knowledgePoints = 1; // 1 starter Knowledge Point so players can explore the tree immediately
+    this.completedRegions = [];
+    this.unlockedRegions = ['region_stone_haven'];
+    this.ownedRelics = [];
+    this.equippedRelics = [];
+    this.unlockedKnowledge = [];
+    this.missionHistory = [];
+  }
+
+  getWardenRank() {
+    let rank = WARDEN_RANKS[0];
+    for (const tier of WARDEN_RANKS) {
+      if (this.wardenXp >= tier.minXp) {
+        rank = tier;
+      }
+    }
+    return rank;
+  }
+
+  listRegions() {
+    return CAMPAIGN_REGIONS.map((r) => ({
+      ...r,
+      unlocked: this.unlockedRegions.includes(r.regionId),
+      completed: this.completedRegions.includes(r.regionId),
+    }));
+  }
+
+  isRegionUnlocked(regionIdOrScenarioId) {
+    const region = this._findRegion(regionIdOrScenarioId);
+    if (!region) return false;
+    return this.unlockedRegions.includes(region.regionId);
+  }
+
+  _findRegion(regionIdOrScenarioId) {
+    return (
+      CAMPAIGN_REGIONS.find(
+        (r) => r.regionId === regionIdOrScenarioId || r.scenarioId === regionIdOrScenarioId
+      ) || null
+    );
+  }
+
+  /**
+   * Records a campaign mission victory, awarding XP, Knowledge Points, Relics,
+   * and unlocking downstream Squall Atlas regions.
+   */
+  recordMissionVictory(regionIdOrScenarioId, metrics = {}) {
+    const region = this._findRegion(regionIdOrScenarioId);
+    if (!region) {
+      return { ok: false, reason: `Unknown Squall Atlas region "${regionIdOrScenarioId}"` };
+    }
+
+    const firstClear = !this.completedRegions.includes(region.regionId);
+    if (firstClear) {
+      this.completedRegions.push(region.regionId);
+    }
+
+    const xpGain = firstClear ? region.rewardXp : Math.round(region.rewardXp * 0.4);
+    const kpGain = firstClear ? region.rewardKnowledgePoints : 1;
+    this.wardenXp += xpGain;
+    this.knowledgePoints += kpGain;
+
+    let awardedRelic = null;
+    if (region.rewardRelicId && RELIC_CATALOG[region.rewardRelicId]) {
+      if (!this.ownedRelics.includes(region.rewardRelicId)) {
+        this.ownedRelics.push(region.rewardRelicId);
+        awardedRelic = RELIC_CATALOG[region.rewardRelicId];
+        if (this.equippedRelics.length < 2) {
+          this.equippedRelics.push(region.rewardRelicId);
+        }
+      }
+    }
+
+    // Unlock any downstream regions whose prerequisite is now completed
+    const newlyUnlocked = [];
+    for (const candidate of CAMPAIGN_REGIONS) {
+      if (
+        candidate.prerequisiteRegionId === region.regionId &&
+        !this.unlockedRegions.includes(candidate.regionId)
+      ) {
+        this.unlockedRegions.push(candidate.regionId);
+        newlyUnlocked.push(candidate.regionId);
+      }
+    }
+
+    this.missionHistory.push({
+      regionId: region.regionId,
+      scenarioId: region.scenarioId,
+      completedAt: Date.now(),
+      firstClear,
+      xpGain,
+      kpGain,
+      bindings: Number(metrics.bindings || 1),
+    });
+
+    if (this.autoSave) {
+      this.saveToStorage();
+    }
+
+    return {
+      ok: true,
+      regionId: region.regionId,
+      firstClear,
+      xpGain,
+      kpGain,
+      awardedRelic,
+      newlyUnlocked,
+      rank: this.getWardenRank(),
+    };
+  }
+
+  grantRelic(relicId, autoEquip = true) {
+    if (!RELIC_CATALOG[relicId]) {
+      return { ok: false, reason: `Unknown relic "${relicId}"` };
+    }
+    if (!this.ownedRelics.includes(relicId)) {
+      this.ownedRelics.push(relicId);
+    }
+    if (autoEquip && !this.equippedRelics.includes(relicId) && this.equippedRelics.length < 2) {
+      this.equippedRelics.push(relicId);
+    }
+    if (this.autoSave) this.saveToStorage();
+    return { ok: true, relic: RELIC_CATALOG[relicId] };
+  }
+
+  equipRelic(relicId) {
+    if (!this.ownedRelics.includes(relicId)) {
+      return { ok: false, reason: `Relic "${relicId}" is not owned` };
+    }
+    if (this.equippedRelics.includes(relicId)) {
+      return { ok: true, equippedRelics: this.equippedRelics.slice() };
+    }
+    if (this.equippedRelics.length >= 2) {
+      this.equippedRelics.shift();
+    }
+    this.equippedRelics.push(relicId);
+    if (this.autoSave) this.saveToStorage();
+    return { ok: true, equippedRelics: this.equippedRelics.slice() };
+  }
+
+  unlockKnowledgeNode(nodeId) {
+    const node = KNOWLEDGE_TREE[nodeId];
+    if (!node) {
+      return { ok: false, reason: `Unknown knowledge node "${nodeId}"` };
+    }
+    if (this.unlockedKnowledge.includes(nodeId)) {
+      return { ok: true, alreadyUnlocked: true, node };
+    }
+    if (node.prerequisite && !this.unlockedKnowledge.includes(node.prerequisite)) {
+      return {
+        ok: false,
+        reason: `Requires prerequisite knowledge "${node.prerequisite}"`,
+      };
+    }
+    if (this.knowledgePoints < node.cost) {
+      return {
+        ok: false,
+        reason: `Insufficient Knowledge Points (requires ${node.cost}, have ${this.knowledgePoints})`,
+      };
+    }
+
+    this.knowledgePoints -= node.cost;
+    this.unlockedKnowledge.push(nodeId);
+    if (this.autoSave) this.saveToStorage();
+    return { ok: true, node, remainingPoints: this.knowledgePoints };
+  }
+
+  /**
+   * Aggregates active cross-mission bonuses from equipped Relics & Knowledge Tree unlocks.
+   */
+  computeActiveBonuses() {
+    let startingShardsBonus = 0;
+    let structureHpBonus = 0;
+    let unitSpeedBonus = 0;
+    let generatorRadiusBonus = 0;
+    let spellCooldownMultiplier = 1.0;
+
+    for (const rid of this.equippedRelics) {
+      const relic = RELIC_CATALOG[rid];
+      if (!relic) continue;
+      startingShardsBonus += relic.startingShardsBonus || 0;
+      structureHpBonus += relic.structureHpBonus || 0;
+      unitSpeedBonus += relic.unitSpeedBonus || 0;
+      generatorRadiusBonus += relic.generatorRadiusBonus || 0;
+      if (relic.spellCooldownMultiplier) {
+        spellCooldownMultiplier *= relic.spellCooldownMultiplier;
+      }
+    }
+
+    for (const kid of this.unlockedKnowledge) {
+      const node = KNOWLEDGE_TREE[kid];
+      if (!node) continue;
+      startingShardsBonus += node.startingShardsBonus || 0;
+      structureHpBonus += node.structureHpBonus || 0;
+      unitSpeedBonus += node.unitSpeedBonus || 0;
+      generatorRadiusBonus += node.generatorRadiusBonus || 0;
+      if (node.spellCooldownMultiplier) {
+        spellCooldownMultiplier *= node.spellCooldownMultiplier;
+      }
+    }
+
+    return {
+      startingShardsBonus,
+      structureHpBonus,
+      unitSpeedBonus: Number(unitSpeedBonus.toFixed(2)),
+      generatorRadiusBonus,
+      spellCooldownMultiplier: Number(spellCooldownMultiplier.toFixed(3)),
+    };
+  }
+
+  /**
+   * Applies active cross-mission Relic and Knowledge Tree bonuses to a live ECS World.
+   */
+  applyBonusesToWorld(world, owner = 'player') {
+    const bonuses = this.computeActiveBonuses();
+
+    if (bonuses.startingShardsBonus > 0) {
+      addAetherShards(world, owner, bonuses.startingShardsBonus);
+    }
+
+    if (bonuses.structureHpBonus > 0) {
+      for (const sid of world.query(['Structure', 'Health'])) {
+        const st = world.getComponent(sid, 'Structure');
+        if (st.owner !== owner) continue;
+        const hp = world.getComponent(sid, 'Health');
+        hp.maxHp += bonuses.structureHpBonus;
+        hp.hp += bonuses.structureHpBonus;
+      }
+    }
+
+    if (bonuses.generatorRadiusBonus > 0) {
+      for (const gid of world.query(['EnergySource'])) {
+        const src = world.getComponent(gid, 'EnergySource');
+        if (src.owner !== owner) continue;
+        src.radius += bonuses.generatorRadiusBonus;
+      }
+    }
+
+    if (bonuses.unitSpeedBonus > 0) {
+      for (const uid of world.query(['Movement'])) {
+        const rg = world.getComponent(uid, 'ResourceGatherer');
+        const wd = world.getComponent(uid, 'Warden');
+        const uOwner = rg ? rg.owner : (wd ? wd.owner : null);
+        if (uOwner !== owner) continue;
+        const mov = world.getComponent(uid, 'Movement');
+        mov.speed = Number((mov.speed + bonuses.unitSpeedBonus).toFixed(2));
+      }
+    }
+
+    world.setResource('campaignBonuses', bonuses);
+    return bonuses;
+  }
+
+  serialize() {
+    return {
+      version: '1.0.0',
+      wardenXp: this.wardenXp,
+      knowledgePoints: this.knowledgePoints,
+      completedRegions: this.completedRegions.slice(),
+      unlockedRegions: this.unlockedRegions.slice(),
+      ownedRelics: this.ownedRelics.slice(),
+      equippedRelics: this.equippedRelics.slice(),
+      unlockedKnowledge: this.unlockedKnowledge.slice(),
+      missionHistory: JSON.parse(JSON.stringify(this.missionHistory)),
+    };
+  }
+
+  deserialize(data) {
+    if (!data || typeof data !== 'object') return false;
+    this.wardenXp = Number(data.wardenXp) || 0;
+    this.knowledgePoints = Number(data.knowledgePoints) || 0;
+    this.completedRegions = Array.isArray(data.completedRegions) ? data.completedRegions.slice() : [];
+    this.unlockedRegions = Array.isArray(data.unlockedRegions) && data.unlockedRegions.length > 0
+      ? data.unlockedRegions.slice()
+      : ['region_stone_haven'];
+    this.ownedRelics = Array.isArray(data.ownedRelics) ? data.ownedRelics.slice() : [];
+    this.equippedRelics = Array.isArray(data.equippedRelics) ? data.equippedRelics.slice(0, 2) : [];
+    this.unlockedKnowledge = Array.isArray(data.unlockedKnowledge) ? data.unlockedKnowledge.slice() : [];
+    this.missionHistory = Array.isArray(data.missionHistory)
+      ? JSON.parse(JSON.stringify(data.missionHistory))
+      : [];
+    return true;
+  }
+
+  exportJSON() {
+    return JSON.stringify(this.serialize());
+  }
+
+  importJSON(jsonStr) {
+    if (typeof jsonStr !== 'string' || !jsonStr.trim()) {
+      throw new Error('CampaignWorldMap JSON string must be non-empty');
+    }
+    const parsed = JSON.parse(jsonStr);
+    this.deserialize(parsed);
+    if (this.autoSave) this.saveToStorage();
+    return this.serialize();
+  }
+
+  saveToStorage() {
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage) {
+        localStorage.setItem(this.storageKey, this.exportJSON());
+        return true;
+      }
+    } catch (_) {
+      // Ignore storage quota / private mode errors
+    }
+    return false;
+  }
+
+  loadFromStorage() {
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage) {
+        const raw = localStorage.getItem(this.storageKey);
+        if (raw) {
+          this.deserialize(JSON.parse(raw));
+          return true;
+        }
+      }
+    } catch (_) {
+      // Ignore parse / storage errors
+    }
+    return false;
+  }
+}
+
+
 // --- MODULE: src/systems/BridgeBuildingSystem.js ---
 // Tetromino-Style Bridge-Building & Structural Stability System — Design §1, §2.1, §4.2, §5
 // Manages randomized polyomino bridge pieces, rotation in hex/square topologies,
@@ -2704,386 +3547,6 @@ class NavigationSystem {
         x: Math.round(steerX),
         y: Math.round(steerY),
       };
-    }
-  }
-}
-
-
-// --- MODULE: src/systems/ResourceGatheringSystem.js ---
-// Warden, Haulers/Transports & Aether Shard Economy — Design §2.1, §5
-// Manages Aether Shard reserves, Warden commands, and autonomous Hauler/Transport
-// harvesting loops between reachable AetherVents and Workshops/Altars.
-function initEconomy(world, options = {}) {
-  const startCrystals = Number(options.startingCrystals ?? steerConfig.startingAetherShards ?? 750);
-  const economy = {
-    player: {
-      crystals: startCrystals,
-      totalCollected: 0,
-      totalSpent: 0,
-      faction: options.playerFaction || steerConfig.defaultFaction || 'stone',
-    },
-    enemy: {
-      crystals: startCrystals,
-      totalCollected: 0,
-      totalSpent: 0,
-      faction: options.enemyFaction || 'thunder',
-    },
-  };
-  world.setResource('economy', economy);
-  return economy;
-}
-function getAetherShards(world, owner = 'player') {
-  const economy = world.getResource('economy') || initEconomy(world);
-  return economy[owner] ? Math.floor(economy[owner].crystals) : 0;
-}
-function addAetherShards(world, owner = 'player', amount = 0) {
-  const economy = world.getResource('economy') || initEconomy(world);
-  if (!economy[owner] || amount <= 0) return getAetherShards(world, owner);
-  economy[owner].crystals += amount;
-  economy[owner].totalCollected += amount;
-  world.emit('crystal:deposited', {
-    owner,
-    amount,
-    balance: economy[owner].crystals,
-  });
-  return Math.floor(economy[owner].crystals);
-}
-function spendAetherShards(world, owner = 'player', amount = 0) {
-  const economy = world.getResource('economy') || initEconomy(world);
-  if (!economy[owner] || amount < 0) return false;
-  if (economy[owner].crystals < amount) {
-    return false;
-  }
-  economy[owner].crystals -= amount;
-  economy[owner].totalSpent += amount;
-  world.emit('crystal:spent', {
-    owner,
-    amount,
-    balance: economy[owner].crystals,
-  });
-  return true;
-}
-function spawnWarden(world, q, r, options = {}) {
-  const owner = options.owner || 'player';
-  const faction = options.faction || (owner === 'player' ? (steerConfig.defaultFaction || 'stone') : 'thunder');
-  const entityId = world.createEntity(`${owner}_warden`);
-
-  world.addComponent(entityId, 'Position', createPositionComponent(q, r, 1.15, { layerOrder: 5 }));
-  world.addComponent(
-    entityId,
-    'Health',
-    createHealthComponent(options.maxHp ?? 240, { essentialWarden: true })
-  );
-  world.addComponent(
-    entityId,
-    'Warden',
-    createWardenComponent({
-      owner,
-      faction,
-      name: owner === 'player' ? 'Arch-Warden of Squall' : 'Shadow Hierophant',
-    })
-  );
-  world.addComponent(
-    entityId,
-    'Movement',
-    createMovementComponent({ speed: options.speed ?? 2.4 })
-  );
-  world.addComponent(
-    entityId,
-    'ResourceGatherer',
-    createResourceGathererComponent({
-      owner,
-      unitType: 'warden',
-      capacity: 40,
-      harvestDuration: 1.0,
-    })
-  );
-
-  return entityId;
-}
-function spawnResourceHauler(world, q, r, options = {}) {
-  const owner = options.owner || 'player';
-  const entityId = world.createEntity(`${owner}_hauler`);
-
-  world.addComponent(entityId, 'Position', createPositionComponent(q, r, 1.1, { layerOrder: 4 }));
-  world.addComponent(entityId, 'Health', createHealthComponent(options.maxHp ?? 150));
-  world.addComponent(
-    entityId,
-    'Movement',
-    createMovementComponent({ speed: options.speed ?? 2.8 })
-  );
-  world.addComponent(
-    entityId,
-    'ResourceGatherer',
-    createResourceGathererComponent({
-      owner,
-      unitType: options.unitType || 'hauler',
-      capacity: options.capacity ?? 50,
-      harvestDuration: options.harvestDuration ?? 1.0,
-    })
-  );
-
-  return entityId;
-}
-class ResourceGatheringSystem {
-  constructor(grid, pathfinder) {
-    this.name = 'ResourceGatheringSystem';
-    this.grid = grid;
-    this.pathfinder = pathfinder;
-  }
-
-  init(world) {
-    if (!world.getResource('economy')) {
-      initEconomy(world);
-    }
-    world.setResource('resourceSystem', this);
-  }
-
-  /**
-   * Finds the closest reachable AetherVent with available crystals for an entity at (startQ, startR).
-   */
-  findBestReachableVent(world, startQ, startR) {
-    const ventIds = world.query(['Position', 'AetherVent']);
-    let bestVentId = null;
-    let bestPathResult = null;
-    let bestScore = Infinity;
-
-    for (const gid of ventIds) {
-      const vent = world.getComponent(gid, 'AetherVent');
-      if (!vent || vent.crystals < 5) continue;
-      const gPos = world.getComponent(gid, 'Position');
-
-      // If already adjacent to this vent
-      if (this.grid.distance(startQ, startR, gPos.q, gPos.r) <= 1) {
-        return {
-          ventId: gid,
-          pathResult: { found: true, path: [{ q: startQ, r: startR }], totalCost: 0 },
-        };
-      }
-
-      const pathRes = this.pathfinder.findPathToAdjacent(world, startQ, startR, gPos.q, gPos.r);
-      if (pathRes.found) {
-        const loadPenalty = (vent.activeHarvesters || 0) * 1.5;
-        const score = pathRes.totalCost + loadPenalty;
-        if (score < bestScore) {
-          bestScore = score;
-          bestVentId = gid;
-          bestPathResult = pathRes;
-        }
-      }
-    }
-
-    return bestVentId ? { ventId: bestVentId, pathResult: bestPathResult } : null;
-  }
-
-  /**
-   * Finds the closest reachable friendly drop-off (Workshop, Altar, or friendly Island Haven).
-   */
-  findBestDropoff(world, owner, startQ, startR) {
-    const structures = world.query(['Position', 'Structure']);
-    const candidates = [];
-
-    for (const sid of structures) {
-      const st = world.getComponent(sid, 'Structure');
-      if (st.owner !== owner) continue;
-      if (st.structureType === 'workshop' || st.structureType === 'altar') {
-        const sPos = world.getComponent(sid, 'Position');
-        candidates.push({ id: sid, q: sPos.q, r: sPos.r });
-      }
-    }
-
-    // Fallback to owner's home island center if no workshop/altar exists yet
-    if (candidates.length === 0) {
-      const islands = world.getResource('islands');
-      if (islands) {
-        for (const meta of islands.values()) {
-          if (meta.owner === owner) {
-            candidates.push({ id: null, q: meta.centerQ, r: meta.centerR });
-          }
-        }
-      }
-    }
-
-    let best = null;
-    let bestCost = Infinity;
-
-    for (const cand of candidates) {
-      if (this.grid.distance(startQ, startR, cand.q, cand.r) <= 1) {
-        return {
-          dropoffId: cand.id,
-          q: cand.q,
-          r: cand.r,
-          pathResult: { found: true, path: [{ q: startQ, r: startR }], totalCost: 0 },
-        };
-      }
-      const res = this.pathfinder.findPathToAdjacent(world, startQ, startR, cand.q, cand.r);
-      if (res.found && res.totalCost < bestCost) {
-        bestCost = res.totalCost;
-        best = {
-          dropoffId: cand.id,
-          q: cand.q,
-          r: cand.r,
-          pathResult: res,
-        };
-      }
-    }
-
-    return best;
-  }
-
-  update(world, dt) {
-    const gathererIds = world.query(['Position', 'ResourceGatherer', 'Movement']);
-
-    // Reset activeHarvesters counter on vents each tick
-    for (const gid of world.query(['AetherVent'])) {
-      const g = world.getComponent(gid, 'AetherVent');
-      g.activeHarvesters = 0;
-    }
-
-    for (const id of gathererIds) {
-      const gatherer = world.getComponent(id, 'ResourceGatherer');
-      const pos = world.getComponent(id, 'Position');
-      const mov = world.getComponent(id, 'Movement');
-      const warden = world.getComponent(id, 'Warden');
-
-      // If this entity is a Warden that is stunned, carried, bound, or manually moving, skip auto-hauler loop
-      if (warden) {
-        if (warden.state === 'stunned' || warden.state === 'carried' || warden.state === 'bound') {
-          continue;
-        }
-        // Warden harvests crystals when standing adjacent to a vent while idle
-        if (mov.path && mov.pathIndex < mov.path.length) {
-          warden.state = 'moving';
-          continue;
-        }
-        warden.state = 'idle';
-        for (const gid of world.query(['Position', 'AetherVent'])) {
-          const gPos = world.getComponent(gid, 'Position');
-          const vent = world.getComponent(gid, 'AetherVent');
-          if (vent.crystals > 0 && this.grid.distance(pos.q, pos.r, gPos.q, gPos.r) <= 1) {
-            warden.state = 'harvesting';
-            gatherer.harvestTimer += dt;
-            if (gatherer.harvestTimer >= gatherer.harvestDuration) {
-              gatherer.harvestTimer = 0;
-              const chunk = Math.min(15, vent.crystals);
-              vent.crystals -= chunk;
-              addAetherShards(world, gatherer.owner, chunk);
-            }
-            break;
-          }
-        }
-        continue;
-      }
-
-      // Skip Haulers/Transports currently assigned to a Warden capture mission (Gate G6)
-      if (gatherer.state === 'to_stunned_warden' || gatherer.state === 'carrying_warden') {
-        continue;
-      }
-
-      if (gatherer.targetVentId && world.hasEntity(gatherer.targetVentId)) {
-        const g = world.getComponent(gatherer.targetVentId, 'AetherVent');
-        if (g) g.activeHarvesters += 1;
-      }
-
-      // Autonomous Hauler/Transport State Machine: idle -> to_vent -> harvesting -> to_dropoff
-      if (gatherer.state === 'idle') {
-        if (gatherer.carrying > 0) {
-          const drop = this.findBestDropoff(world, gatherer.owner, pos.q, pos.r);
-          if (drop) {
-            gatherer.targetDropoffId = drop.dropoffId;
-            gatherer.state = 'to_dropoff';
-            mov.path = drop.pathResult.path;
-            mov.pathIndex = mov.path.length > 1 ? 1 : 0;
-            const last = mov.path[mov.path.length - 1];
-            mov.targetQ = last.q;
-            mov.targetR = last.r;
-          }
-        } else {
-          const found = this.findBestReachableVent(world, pos.q, pos.r);
-          if (found) {
-            gatherer.targetVentId = found.ventId;
-            gatherer.state = 'to_vent';
-            mov.path = found.pathResult.path;
-            mov.pathIndex = mov.path.length > 1 ? 1 : 0;
-            const last = mov.path[mov.path.length - 1];
-            mov.targetQ = last.q;
-            mov.targetR = last.r;
-          }
-        }
-      } else if (gatherer.state === 'to_vent') {
-        if (!gatherer.targetVentId || !world.hasEntity(gatherer.targetVentId)) {
-          gatherer.state = 'idle';
-          continue;
-        }
-        const gPos = world.getComponent(gatherer.targetVentId, 'Position');
-        const vent = world.getComponent(gatherer.targetVentId, 'AetherVent');
-        if (!vent || vent.crystals <= 0) {
-          gatherer.targetVentId = null;
-          gatherer.state = 'idle';
-          continue;
-        }
-
-        if (this.grid.distance(pos.q, pos.r, gPos.q, gPos.r) <= 1) {
-          mov.path = [];
-          mov.pathIndex = 0;
-          gatherer.state = 'harvesting';
-          gatherer.harvestTimer = 0;
-        } else if (!mov.path || mov.pathIndex >= mov.path.length) {
-          // Path finished or interrupted before reaching vent -> re-evaluate
-          gatherer.state = 'idle';
-        }
-      } else if (gatherer.state === 'harvesting') {
-        if (!gatherer.targetVentId || !world.hasEntity(gatherer.targetVentId)) {
-          gatherer.state = 'idle';
-          continue;
-        }
-        const vent = world.getComponent(gatherer.targetVentId, 'AetherVent');
-        if (!vent || vent.crystals <= 0) {
-          gatherer.state = gatherer.carrying > 0 ? 'idle' : 'idle';
-          continue;
-        }
-
-        gatherer.harvestTimer += dt;
-        if (gatherer.harvestTimer >= gatherer.harvestDuration) {
-          gatherer.harvestTimer = 0;
-          const needed = gatherer.capacity - gatherer.carrying;
-          const taken = Math.min(needed, vent.crystals);
-          vent.crystals = Math.round((vent.crystals - taken) * 100) / 100;
-          gatherer.carrying += taken;
-
-          const drop = this.findBestDropoff(world, gatherer.owner, pos.q, pos.r);
-          if (drop) {
-            gatherer.targetDropoffId = drop.dropoffId;
-            gatherer.state = 'to_dropoff';
-            mov.path = drop.pathResult.path;
-            mov.pathIndex = mov.path.length > 1 ? 1 : 0;
-            const last = mov.path[mov.path.length - 1];
-            mov.targetQ = last.q;
-            mov.targetR = last.r;
-          } else {
-            gatherer.state = 'idle';
-          }
-        }
-      } else if (gatherer.state === 'to_dropoff') {
-        const drop = this.findBestDropoff(world, gatherer.owner, pos.q, pos.r);
-        if (!drop) {
-          gatherer.state = 'idle';
-          continue;
-        }
-        if (this.grid.distance(pos.q, pos.r, drop.q, drop.r) <= 1) {
-          const delivered = gatherer.carrying;
-          gatherer.carrying = 0;
-          gatherer.totalHarvested += delivered;
-          addAetherShards(world, gatherer.owner, delivered);
-          gatherer.state = 'idle';
-          mov.path = [];
-          mov.pathIndex = 0;
-        } else if (!mov.path || mov.pathIndex >= mov.path.length) {
-          // Re-assign dropoff path
-          mov.path = drop.pathResult.path;
-          mov.pathIndex = mov.path.length > 1 ? 1 : 0;
-        }
-      }
     }
   }
 }
@@ -6235,6 +6698,494 @@ function castAspectSpell(world, owner, spellId, targetQ, targetR, options = {}) 
 }
 
 
+// --- MODULE: src/systems/WeatherHazardSystem.js ---
+// Dynamic Squall Weather Hazards, Island Edge Erosion & Sky Whirlwinds — Gate G12
+// Implements deterministic roaming Sky Funnels (sky whirlwinds), Squall Bolts (lightning strikes),
+// temporary Rim Erosion (island-edge weathering & recovery), and Aether Surges (vent yield boosts).
+// Fully compatible with both `hex-isometric` and `square-isometric` topologies and StateSnapshotManager.
+const WEATHER_HAZARD_CATALOG = {
+  sky_funnel: {
+    id: 'sky_funnel',
+    name: 'Sky Funnel',
+    duration: 12.0,
+    radius: 1,
+    speed: 1.45,
+    damagePerSecond: 14,
+    bridgeDamagePerSecond: 18,
+    color: '#38bdf8',
+  },
+  squall_bolt: {
+    id: 'squall_bolt',
+    name: 'Squall Bolt',
+    duration: 1.5,
+    radius: 1,
+    instantDamage: 32,
+    color: '#c084fc',
+  },
+  rim_erosion: {
+    id: 'rim_erosion',
+    name: 'Rim Erosion',
+    duration: 10.0,
+    radius: 1,
+    color: '#f59e0b',
+  },
+  aether_surge: {
+    id: 'aether_surge',
+    name: 'Aether Surge',
+    duration: 10.0,
+    regenMultiplier: 2.5,
+    bonusShards: 120,
+    color: '#34d399',
+  },
+};
+class WeatherHazardSystem {
+  constructor(grid, options = {}) {
+    this.name = 'WeatherHazardSystem';
+    this.grid = grid;
+    this.rng = createSeededRng(options.seed ?? 7331);
+    this.frontInterval = options.frontInterval ?? 14.0;
+    this.frontTimer = options.initialDelay ?? 7.0;
+    this.nextHazardId = 1;
+    this.activeHazards = [];
+    this.erodedTiles = []; // { tileEntityId, q, r, remaining, previousBuildable }
+    this.activeSurges = []; // { ventEntityId, q, r, remaining, originalRegenRate }
+    this.hazardHistory = [];
+  }
+
+  init(world) {
+    world.setResource('weatherSystem', this);
+  }
+
+  getActiveHazards() {
+    return this.activeHazards.slice();
+  }
+
+  getErodedTiles() {
+    return this.erodedTiles.slice();
+  }
+
+  getActiveSurges() {
+    return this.activeSurges.slice();
+  }
+
+  /**
+   * Spawns a specific Squall weather hazard deterministically at (q, r).
+   */
+  spawnHazard(world, kind, q, r, options = {}) {
+    const spec = WEATHER_HAZARD_CATALOG[kind];
+    if (!spec) {
+      return { ok: false, reason: `Unknown weather hazard kind "${kind}"` };
+    }
+
+    const intensity = Math.max(0.25, Number(options.intensity ?? steerConfig.stormIntensity ?? 1.0));
+    const webgl = world.getResource('webglPipeline');
+    const combat = world.getResource('combatSystem');
+    const id = `haz_${this.nextHazardId++}`;
+
+    if (kind === 'sky_funnel') {
+      const targetQ = options.targetQ !== undefined ? Number(options.targetQ) : Number(q) + (this.rng() > 0.5 ? 4 : -4);
+      const targetR = options.targetR !== undefined ? Number(options.targetR) : Number(r) + (this.rng() > 0.5 ? 2 : -2);
+      const hazard = {
+        id,
+        kind: 'sky_funnel',
+        name: spec.name,
+        q: Number(q),
+        r: Number(r),
+        visualQ: Number(q),
+        visualR: Number(r),
+        targetQ,
+        targetR,
+        speed: options.speed ?? spec.speed,
+        radius: options.radius ?? spec.radius,
+        remaining: options.duration ?? spec.duration,
+        maxDuration: options.duration ?? spec.duration,
+        damagePerSecond: (options.damagePerSecond ?? spec.damagePerSecond) * intensity,
+        bridgeDamagePerSecond: (options.bridgeDamagePerSecond ?? spec.bridgeDamagePerSecond) * intensity,
+        tickAccumulator: 0,
+        affectedEntities: 0,
+      };
+      this.activeHazards.push(hazard);
+      if (webgl && typeof webgl.spawnParticleBurst === 'function') {
+        webgl.spawnParticleBurst(hazard.q, hazard.r, 'wind', 14);
+      }
+      this._recordAndEmit(world, hazard);
+      return { ok: true, hazard };
+    }
+
+    if (kind === 'squall_bolt') {
+      const damage = Math.round((options.damage ?? spec.instantDamage) * intensity);
+      const radius = options.radius ?? spec.radius;
+      const hitEntityIds = [];
+
+      for (const eid of world.query(['Position', 'Health'])) {
+        if (!world.hasEntity(eid)) continue;
+        // Do not strike already stunned/carried/bound Wardens
+        const warden = world.getComponent(eid, 'Warden');
+        if (warden && (warden.state === 'stunned' || warden.state === 'carried' || warden.state === 'bound')) {
+          continue;
+        }
+        const pos = world.getComponent(eid, 'Position');
+        if (this.grid.distance(q, r, pos.q, pos.r) <= radius) {
+          if (combat) {
+            combat.applyDamage(world, eid, damage, { owner: 'environment', kind: 'squall_bolt' });
+          } else {
+            const hp = world.getComponent(eid, 'Health');
+            hp.hp = Math.max(1, hp.hp - damage);
+          }
+          hitEntityIds.push(eid);
+        }
+      }
+
+      const hazard = {
+        id,
+        kind: 'squall_bolt',
+        name: spec.name,
+        q: Number(q),
+        r: Number(r),
+        visualQ: Number(q),
+        visualR: Number(r),
+        radius,
+        remaining: options.duration ?? spec.duration,
+        maxDuration: options.duration ?? spec.duration,
+        hitEntityIds,
+      };
+      this.activeHazards.push(hazard);
+      if (webgl && typeof webgl.triggerLightningBolt === 'function') {
+        webgl.triggerLightningBolt(Number(q), Number(r) - 2, Number(q), Number(r), spec.color);
+      }
+      this._recordAndEmit(world, hazard);
+      return { ok: true, hazard, hitEntityIds };
+    }
+
+    if (kind === 'rim_erosion') {
+      const tileIndex = world.getResource('tileIndex') || new Map();
+      const rec = tileIndex.get(tileKey(q, r));
+      if (!rec || !rec.islandTileId || !world.hasEntity(rec.islandTileId)) {
+        return { ok: false, reason: `No island rim tile at (${q}, ${r}) to erode` };
+      }
+      const islandTile = world.getComponent(rec.islandTileId, 'IslandTile');
+      if (rec.structureId && world.hasEntity(rec.structureId)) {
+        return { ok: false, reason: 'Cannot erode an island tile fortified by a structure' };
+      }
+      if (rec.ventId && world.hasEntity(rec.ventId)) {
+        return { ok: false, reason: 'Cannot erode an Aether Vent pad' };
+      }
+
+      const duration = options.duration ?? spec.duration;
+      const existing = this.erodedTiles.find((e) => e.tileEntityId === rec.islandTileId);
+      if (existing) {
+        existing.remaining = Math.max(existing.remaining, duration);
+      } else {
+        const previousBuildable = islandTile.buildable;
+        islandTile.eroded = true;
+        islandTile.buildable = false;
+        islandTile.erosionTimer = duration;
+        this.erodedTiles.push({
+          tileEntityId: rec.islandTileId,
+          q: Number(q),
+          r: Number(r),
+          remaining: duration,
+          previousBuildable,
+        });
+      }
+
+      const hazard = {
+        id,
+        kind: 'rim_erosion',
+        name: spec.name,
+        q: Number(q),
+        r: Number(r),
+        visualQ: Number(q),
+        visualR: Number(r),
+        remaining: duration,
+        maxDuration: duration,
+        tileEntityId: rec.islandTileId,
+      };
+      this.activeHazards.push(hazard);
+      if (webgl && typeof webgl.spawnParticleBurst === 'function') {
+        webgl.spawnParticleBurst(Number(q), Number(r), 'stone', 10);
+      }
+      this._recordAndEmit(world, hazard);
+      return { ok: true, hazard, tileEntityId: rec.islandTileId };
+    }
+
+    if (kind === 'aether_surge') {
+      const ventIds = world.query(['Position', 'AetherVent']);
+      let targetVentId = options.ventEntityId ?? null;
+      if (targetVentId === null) {
+        let bestDist = Infinity;
+        for (const vid of ventIds) {
+          const vPos = world.getComponent(vid, 'Position');
+          const d = this.grid.distance(q, r, vPos.q, vPos.r);
+          if (d < bestDist) {
+            bestDist = d;
+            targetVentId = vid;
+          }
+        }
+      }
+      if (targetVentId === null || !world.hasEntity(targetVentId)) {
+        return { ok: false, reason: 'No Aether Vent found for Aether Surge' };
+      }
+
+      const vent = world.getComponent(targetVentId, 'AetherVent');
+      const vPos = world.getComponent(targetVentId, 'Position');
+      const duration = options.duration ?? spec.duration;
+      const bonusShards = Math.round((options.bonusShards ?? spec.bonusShards) * intensity);
+
+      vent.crystals = Math.min(vent.maxCrystals, vent.crystals + bonusShards);
+      const existing = this.activeSurges.find((s) => s.ventEntityId === targetVentId);
+      if (existing) {
+        existing.remaining = Math.max(existing.remaining, duration);
+      } else {
+        const originalRegenRate = vent.regenRate;
+        vent.regenRate = Number((originalRegenRate * (options.regenMultiplier ?? spec.regenMultiplier)).toFixed(2));
+        vent.surging = true;
+        this.activeSurges.push({
+          ventEntityId: targetVentId,
+          q: vPos.q,
+          r: vPos.r,
+          remaining: duration,
+          originalRegenRate,
+        });
+      }
+
+      const hazard = {
+        id,
+        kind: 'aether_surge',
+        name: spec.name,
+        q: vPos.q,
+        r: vPos.r,
+        visualQ: vPos.q,
+        visualR: vPos.r,
+        remaining: duration,
+        maxDuration: duration,
+        ventEntityId: targetVentId,
+        bonusShards,
+      };
+      this.activeHazards.push(hazard);
+      if (webgl && typeof webgl.spawnParticleBurst === 'function') {
+        webgl.spawnParticleBurst(vPos.q, vPos.r, 'rain', 14);
+      }
+      this._recordAndEmit(world, hazard);
+      return { ok: true, hazard, ventEntityId: targetVentId };
+    }
+
+    return { ok: false, reason: `Unhandled hazard kind "${kind}"` };
+  }
+
+  /**
+   * Triggers one deterministic Squall weather front event (Sky Funnel, Squall Bolt,
+   * Rim Erosion on an unfortified rim tile, or Aether Surge on a vent).
+   */
+  triggerSquallFront(world) {
+    const roll = this.rng();
+    if (roll < 0.35) {
+      // Spawn a Sky Funnel drifting across the central Squall chasm
+      const startQ = Math.round((this.rng() - 0.5) * 8);
+      const startR = Math.round((this.rng() - 0.5) * 6);
+      const targetQ = -startQ + (startQ === 0 ? 3 : 0);
+      const targetR = -startR + (startR === 0 ? 2 : 0);
+      return this.spawnHazard(world, 'sky_funnel', startQ, startR, { targetQ, targetR });
+    }
+    if (roll < 0.62) {
+      // Trigger Rim Erosion on a free island rim tile
+      const rimCandidates = [];
+      const tileIndex = world.getResource('tileIndex') || new Map();
+      for (const tid of world.query(['Position', 'IslandTile'])) {
+        const tile = world.getComponent(tid, 'IslandTile');
+        if (!tile.isRim || tile.eroded) continue;
+        const pos = world.getComponent(tid, 'Position');
+        const rec = tileIndex.get(tileKey(pos.q, pos.r));
+        if (rec && !rec.structureId && !rec.ventId) {
+          rimCandidates.push({ q: pos.q, r: pos.r });
+        }
+      }
+      if (rimCandidates.length > 0) {
+        const pick = rimCandidates[Math.floor(this.rng() * rimCandidates.length)];
+        return this.spawnHazard(world, 'rim_erosion', pick.q, pick.r);
+      }
+    }
+    if (roll < 0.82) {
+      // Trigger an Aether Surge on a random Aether Vent
+      const ventIds = world.query(['Position', 'AetherVent']);
+      if (ventIds.length > 0) {
+        const vid = ventIds[Math.floor(this.rng() * ventIds.length)];
+        const vPos = world.getComponent(vid, 'Position');
+        return this.spawnHazard(world, 'aether_surge', vPos.q, vPos.r, { ventEntityId: vid });
+      }
+    }
+    // Otherwise fire a Squall Bolt in the central contested airspace
+    const q = Math.round((this.rng() - 0.5) * 6);
+    const r = Math.round((this.rng() - 0.5) * 4);
+    return this.spawnHazard(world, 'squall_bolt', q, r);
+  }
+
+  _recordAndEmit(world, hazard) {
+    this.hazardHistory.push({
+      id: hazard.id,
+      kind: hazard.kind,
+      q: hazard.q,
+      r: hazard.r,
+      tick: world.tickCount,
+    });
+    if (this.hazardHistory.length > 40) {
+      this.hazardHistory.shift();
+    }
+    world.emit('weather:hazard_spawned', {
+      id: hazard.id,
+      kind: hazard.kind,
+      name: hazard.name,
+      q: hazard.q,
+      r: hazard.r,
+    });
+  }
+
+  update(world, dt) {
+    const intensity = Number(steerConfig.stormIntensity ?? 1.0);
+    const combat = world.getResource('combatSystem');
+
+    // 1. Periodic Squall Front scheduling (when stormIntensity > 0)
+    if (intensity > 0) {
+      this.frontTimer -= dt * intensity;
+      if (this.frontTimer <= 0) {
+        this.frontTimer = this.frontInterval;
+        this.triggerSquallFront(world);
+      }
+    }
+
+    // 2. Advance active hazards (especially roaming Sky Funnels)
+    for (let i = this.activeHazards.length - 1; i >= 0; i -= 1) {
+      const h = this.activeHazards[i];
+      h.remaining -= dt;
+
+      if (h.kind === 'sky_funnel' && h.remaining > 0) {
+        const dq = h.targetQ - h.visualQ;
+        const dr = h.targetR - h.visualR;
+        const dist = Math.hypot(dq, dr);
+        if (dist > 0.1) {
+          const step = Math.min(dist, h.speed * dt);
+          h.visualQ += (dq / dist) * step;
+          h.visualR += (dr / dist) * step;
+          h.q = Math.round(h.visualQ);
+          h.r = Math.round(h.visualR);
+        } else {
+          // Reverse course smoothly across the Squall
+          const prevTargetQ = h.targetQ;
+          const prevTargetR = h.targetR;
+          h.targetQ = -prevTargetQ;
+          h.targetR = -prevTargetR;
+        }
+
+        // Apply funnel wind shear damage every 0.5s to entities within radius
+        h.tickAccumulator = (h.tickAccumulator || 0) + dt;
+        if (h.tickAccumulator >= 0.5) {
+          const stepDt = h.tickAccumulator;
+          h.tickAccumulator = 0;
+          for (const eid of world.query(['Position', 'Health'])) {
+            if (!world.hasEntity(eid)) continue;
+            const pos = world.getComponent(eid, 'Position');
+            if (this.grid.distance(h.q, h.r, pos.q, pos.r) > h.radius) continue;
+
+            const isBridge = world.hasComponent(eid, 'BridgeTile');
+            const isAerial = world.hasComponent(eid, 'AerialUnit');
+            const isHauler = world.hasComponent(eid, 'ResourceGatherer');
+            if (!isBridge && !isAerial && !isHauler) continue;
+
+            // Outpost-anchored solid bridges resist Sky Funnel shear
+            if (isBridge) {
+              const bt = world.getComponent(eid, 'BridgeTile');
+              if (bt.anchoredByOutpost) continue;
+            }
+
+            const dmg = Math.max(
+              1,
+              Math.round((isBridge ? h.bridgeDamagePerSecond : h.damagePerSecond) * stepDt)
+            );
+            if (combat) {
+              combat.applyDamage(world, eid, dmg, { owner: 'environment', kind: 'sky_funnel' });
+            } else {
+              const hp = world.getComponent(eid, 'Health');
+              hp.hp = Math.max(1, hp.hp - dmg);
+            }
+            h.affectedEntities += 1;
+          }
+        }
+      }
+
+      if (h.remaining <= 0) {
+        this.activeHazards.splice(i, 1);
+        world.emit('weather:hazard_expired', { id: h.id, kind: h.kind, q: h.q, r: h.r });
+      }
+    }
+
+    // 3. Recover eroded island rim tiles once their timer expires
+    for (let i = this.erodedTiles.length - 1; i >= 0; i -= 1) {
+      const er = this.erodedTiles[i];
+      er.remaining -= dt;
+      if (world.hasEntity(er.tileEntityId)) {
+        const tile = world.getComponent(er.tileEntityId, 'IslandTile');
+        if (tile) {
+          tile.erosionTimer = Math.max(0, er.remaining);
+          if (er.remaining <= 0) {
+            tile.eroded = false;
+            tile.buildable = er.previousBuildable !== undefined ? er.previousBuildable : true;
+            tile.erosionTimer = 0;
+          }
+        }
+      }
+      if (er.remaining <= 0) {
+        this.erodedTiles.splice(i, 1);
+        world.emit('weather:rim_recovered', { tileEntityId: er.tileEntityId, q: er.q, r: er.r });
+      }
+    }
+
+    // 4. Expire temporary Aether Surges and restore original vent regenRate
+    for (let i = this.activeSurges.length - 1; i >= 0; i -= 1) {
+      const sg = this.activeSurges[i];
+      sg.remaining -= dt;
+      if (sg.remaining <= 0) {
+        if (world.hasEntity(sg.ventEntityId)) {
+          const vent = world.getComponent(sg.ventEntityId, 'AetherVent');
+          if (vent) {
+            vent.regenRate = sg.originalRegenRate;
+            vent.surging = false;
+          }
+        }
+        this.activeSurges.splice(i, 1);
+        world.emit('weather:surge_expired', { ventEntityId: sg.ventEntityId, q: sg.q, r: sg.r });
+      }
+    }
+  }
+
+  serialize() {
+    return {
+      frontInterval: this.frontInterval,
+      frontTimer: this.frontTimer,
+      nextHazardId: this.nextHazardId,
+      rngState: typeof this.rng?.getState === 'function' ? this.rng.getState() : null,
+      activeHazards: JSON.parse(JSON.stringify(this.activeHazards)),
+      erodedTiles: JSON.parse(JSON.stringify(this.erodedTiles)),
+      activeSurges: JSON.parse(JSON.stringify(this.activeSurges)),
+      hazardHistory: JSON.parse(JSON.stringify(this.hazardHistory)),
+    };
+  }
+
+  deserialize(data) {
+    if (!data) return;
+    this.frontInterval = Number(data.frontInterval) || 14.0;
+    this.frontTimer = Number(data.frontTimer) || 7.0;
+    this.nextHazardId = Number(data.nextHazardId) || 1;
+    if (data.rngState !== null && data.rngState !== undefined && typeof this.rng?.setState === 'function') {
+      this.rng.setState(data.rngState);
+    }
+    this.activeHazards = JSON.parse(JSON.stringify(data.activeHazards || []));
+    this.erodedTiles = JSON.parse(JSON.stringify(data.erodedTiles || []));
+    this.activeSurges = JSON.parse(JSON.stringify(data.activeSurges || []));
+    this.hazardHistory = JSON.parse(JSON.stringify(data.hazardHistory || []));
+  }
+}
+
+
 // --- MODULE: src/world/MapEditorSystem.js ---
 // Custom Squall Archipelago Map Sculptor & JSON Serializer — Design §2.1, §2.2, §4.1–4.3
 // Allows painting/erasing floating island tiles, toggling rim anchors, placing/removing
@@ -7475,6 +8426,21 @@ class LockstepCommandManager {
       );
     }
 
+    if (type === 'TRIGGER_WEATHER') {
+      const weatherSys = this.world.getResource('weatherSystem');
+      if (!weatherSys) return { ok: false, reason: 'No WeatherHazardSystem registered' };
+      if (payload.kind) {
+        return weatherSys.spawnHazard(
+          this.world,
+          payload.kind,
+          payload.q ?? 0,
+          payload.r ?? 0,
+          payload.options || {}
+        );
+      }
+      return weatherSys.triggerSquallFront(this.world);
+    }
+
     return { ok: false, reason: `Unknown command type: ${type}` };
   }
 
@@ -8132,6 +9098,7 @@ class StateSnapshotManager {
     const combatSys = world.getResource('combatSystem');
     const progSys = world.getResource('progressionSystem');
     const aspectSpellSys = world.getResource('aspectSpellSystem');
+    const weatherSys = world.getResource('weatherSystem');
 
     const tileIndex = world.getResource('tileIndex');
     const islands = world.getResource('islands');
@@ -8192,6 +9159,7 @@ class StateSnapshotManager {
             }
           : null,
         aspectSpellSystem: aspectSpellSys ? aspectSpellSys.serialize() : null,
+        weatherSystem: weatherSys ? weatherSys.serialize() : null,
       },
     };
 
@@ -8337,6 +9305,11 @@ class StateSnapshotManager {
     const aspectSpellSys = world.getResource('aspectSpellSystem');
     if (aspectSpellSys && sys.aspectSpellSystem) {
       aspectSpellSys.deserialize(sys.aspectSpellSystem);
+    }
+
+    const weatherSys = world.getResource('weatherSystem');
+    if (weatherSys && sys.weatherSystem) {
+      weatherSys.deserialize(sys.weatherSystem);
     }
 
     const energySys = world.getResource('energySystem');
@@ -8492,6 +9465,415 @@ class StateSnapshotManager {
       elapsedTime: s.elapsedTime,
       checksum: s.checksum,
     }));
+  }
+}
+
+
+// --- MODULE: src/net/MatchmakingLobbySystem.js ---
+// Squall Signaling Lobby, Chronicle Theater & Pulse Telemetry — Gate G14
+// Provides:
+//   1. MatchmakingLobbySystem: room browser, player/spectator slots, readiness checks,
+//      and deterministic WebRTC SDP/ICE signaling envelopes (with browser RTCPeerConnection support).
+//   2. SpectatorReplayTheater: Chronicle Theater replay recording, speed control, and tick scrubbing.
+//   3. PulseTelemetryProfiler: real-time rolling FPS, ECS tick latency, and entity budget telemetry.
+class PulseTelemetryProfiler {
+  constructor(options = {}) {
+    this.windowSize = options.windowSize ?? 60;
+    this.frameDeltasMs = [];
+    this.tickDurationsMs = [];
+    this.totalFrames = 0;
+    this.lastEntityCount = 0;
+    this.lastBridgeCount = 0;
+    this.lastAerialCount = 0;
+    this.lastHazardCount = 0;
+  }
+
+  recordFrame(world, frameDeltaMs, tickDurationMs = 0) {
+    const dtMs = Math.max(0.1, Number(frameDeltaMs) || 16.67);
+    const tickMs = Math.max(0, Number(tickDurationMs) || 0);
+    this.frameDeltasMs.push(dtMs);
+    this.tickDurationsMs.push(tickMs);
+    if (this.frameDeltasMs.length > this.windowSize) {
+      this.frameDeltasMs.shift();
+    }
+    if (this.tickDurationsMs.length > this.windowSize) {
+      this.tickDurationsMs.shift();
+    }
+    this.totalFrames += 1;
+
+    if (world) {
+      this.lastEntityCount = world.entities ? world.entities.size : 0;
+      this.lastBridgeCount = typeof world.query === 'function' ? world.query(['BridgeTile']).length : 0;
+      this.lastAerialCount = typeof world.query === 'function' ? world.query(['AerialUnit']).length : 0;
+      const ws = typeof world.getResource === 'function' ? world.getResource('weatherSystem') : null;
+      this.lastHazardCount = ws && typeof ws.getActiveHazards === 'function'
+        ? ws.getActiveHazards().length
+        : 0;
+    }
+  }
+
+  getReport() {
+    const count = this.frameDeltasMs.length;
+    const avgFrameMs = count > 0
+      ? this.frameDeltasMs.reduce((a, b) => a + b, 0) / count
+      : 16.67;
+    const avgTickMs = this.tickDurationsMs.length > 0
+      ? this.tickDurationsMs.reduce((a, b) => a + b, 0) / this.tickDurationsMs.length
+      : 0;
+    const peakTickMs = this.tickDurationsMs.length > 0
+      ? Math.max(...this.tickDurationsMs)
+      : 0;
+    const fps = avgFrameMs > 0 ? Math.min(240, 1000 / avgFrameMs) : 60;
+
+    return {
+      fps: Number(fps.toFixed(1)),
+      avgFrameMs: Number(avgFrameMs.toFixed(2)),
+      avgTickMs: Number(avgTickMs.toFixed(2)),
+      peakTickMs: Number(peakTickMs.toFixed(2)),
+      totalFrames: this.totalFrames,
+      entities: this.lastEntityCount,
+      bridges: this.lastBridgeCount,
+      aerialUnits: this.lastAerialCount,
+      weatherHazards: this.lastHazardCount,
+    };
+  }
+
+  reset() {
+    this.frameDeltasMs = [];
+    this.tickDurationsMs = [];
+    this.totalFrames = 0;
+  }
+}
+class SpectatorReplayTheater {
+  constructor(session, options = {}) {
+    this.session = session;
+    this.playing = false;
+    this.playbackSpeed = options.playbackSpeed ?? 1.0;
+    this.currentTick = 0;
+    this.keyframes = []; // { tick, label, snapshotId, checksum }
+    this.commandTimeline = [];
+    this.stepAccumulator = 0;
+  }
+
+  recordKeyframe(label = null) {
+    const sm = this.session?.snapshotManager;
+    const world = this.session?.world;
+    if (!sm || !world) {
+      return { ok: false, reason: 'SnapshotManager not available for Chronicle Theater' };
+    }
+    const keyLabel = label || `chronicle_tick_${world.tickCount}`;
+    const snap = sm.createSnapshot(keyLabel);
+    const entry = {
+      tick: snap.tick,
+      label: snap.label,
+      snapshotId: snap.id,
+      checksum: snap.checksum,
+    };
+    this.keyframes.push(entry);
+    this.currentTick = snap.tick;
+    if (this.session.lockstep) {
+      this.commandTimeline = this.session.lockstep.getCommandLog();
+    }
+    return { ok: true, keyframe: entry };
+  }
+
+  play() {
+    this.playing = true;
+    return this.getTheaterState();
+  }
+
+  pause() {
+    this.playing = false;
+    return this.getTheaterState();
+  }
+
+  setPlaybackSpeed(speed) {
+    const allowed = [0.5, 1, 2, 4];
+    const num = Number(speed);
+    this.playbackSpeed = allowed.includes(num) ? num : Math.max(0.25, Math.min(4, num || 1));
+    return this.playbackSpeed;
+  }
+
+  seekToTick(targetTick) {
+    const sm = this.session?.snapshotManager;
+    if (!sm) {
+      return { ok: false, reason: 'SnapshotManager not available' };
+    }
+    const res = sm.scrubToTick(Number(targetTick) || 0);
+    if (res.ok) {
+      this.currentTick = res.tick;
+    }
+    return res;
+  }
+
+  step(dt) {
+    if (!this.playing || !this.session?.world) return false;
+    const scaledDt = Math.min(0.25, dt * this.playbackSpeed);
+    this.session.world.tick(scaledDt);
+    this.currentTick = this.session.world.tickCount;
+    return true;
+  }
+
+  exportReplayBundle() {
+    const sm = this.session?.snapshotManager;
+    return JSON.stringify({
+      version: '1.0.0',
+      theater: 'Chronicle Theater',
+      scenarioId: this.session?.scenarioSpec?.id || 'mission_1_stone_haven',
+      keyframes: this.keyframes.slice(),
+      commands: this.session?.lockstep ? this.session.lockstep.getCommandLog() : this.commandTimeline,
+      latestSnapshot: sm ? sm.resolveSnapshot('latest') : null,
+    });
+  }
+
+  loadReplayBundle(jsonStr) {
+    if (typeof jsonStr !== 'string' || !jsonStr.trim()) {
+      throw new Error('Replay bundle JSON must be non-empty');
+    }
+    const parsed = JSON.parse(jsonStr);
+    this.keyframes = Array.isArray(parsed.keyframes) ? parsed.keyframes.slice() : [];
+    this.commandTimeline = Array.isArray(parsed.commands) ? parsed.commands.slice() : [];
+    if (parsed.latestSnapshot && this.session?.snapshotManager) {
+      const res = this.session.snapshotManager.restoreSnapshot(parsed.latestSnapshot);
+      this.currentTick = res.tick;
+      return { ok: true, restoredTick: res.tick, commandCount: this.commandTimeline.length };
+    }
+    return { ok: true, restoredTick: this.currentTick, commandCount: this.commandTimeline.length };
+  }
+
+  getTheaterState() {
+    return {
+      playing: this.playing,
+      playbackSpeed: this.playbackSpeed,
+      currentTick: this.currentTick,
+      keyframeCount: this.keyframes.length,
+      commandCount: this.session?.lockstep
+        ? this.session.lockstep.getCommandLog().length
+        : this.commandTimeline.length,
+    };
+  }
+}
+class MatchmakingLobbySystem {
+  constructor(options = {}) {
+    this.name = 'MatchmakingLobbySystem';
+    this.localPeerId = options.peerId || `warden_${Math.floor(Math.random() * 100000)}`;
+    this.rooms = new Map();
+    this.activeRoomCode = null;
+    this.signalingPeers = new Map(); // remotePeerId -> { state, localOffer, remoteAnswer, iceCandidates }
+    this.nextRoomSeq = 1;
+  }
+
+  init(world) {
+    this.world = world;
+    world.setResource('lobbySystem', this);
+  }
+
+  createRoom(options = {}) {
+    const roomCode = options.roomCode || `squall-lobby-${this.nextRoomSeq++}`;
+    if (this.rooms.has(roomCode)) {
+      return { ok: false, reason: `Room "${roomCode}" already exists` };
+    }
+
+    const hostPeerId = options.hostPeerId || this.localPeerId;
+    const room = {
+      roomCode,
+      name: options.name || `Squall Match ${roomCode}`,
+      scenarioId: options.scenarioId || 'mission_1_stone_haven',
+      topology: options.topology || 'hex-isometric',
+      maxPlayers: options.maxPlayers ?? 2,
+      status: 'open', // 'open' | 'in_match' | 'completed'
+      hostPeerId,
+      players: [
+        {
+          peerId: hostPeerId,
+          faction: options.faction || 'stone',
+          ready: Boolean(options.ready),
+          role: 'player',
+        },
+      ],
+      spectators: [],
+      createdAt: Date.now(),
+    };
+
+    this.rooms.set(roomCode, room);
+    this.activeRoomCode = roomCode;
+    if (this.world) {
+      this.world.emit('lobby:room_created', { roomCode, hostPeerId });
+    }
+    return { ok: true, room: this._cloneRoom(room) };
+  }
+
+  listRooms(filter = {}) {
+    const out = [];
+    for (const room of this.rooms.values()) {
+      if (filter.status && room.status !== filter.status) continue;
+      if (filter.topology && room.topology !== filter.topology) continue;
+      out.push(this._cloneRoom(room));
+    }
+    return out;
+  }
+
+  joinRoom(roomCode, peerId = this.localPeerId, options = {}) {
+    const room = this.rooms.get(roomCode);
+    if (!room) {
+      return { ok: false, reason: `Room "${roomCode}" not found` };
+    }
+    if (options.spectator) {
+      if (!room.spectators.includes(peerId)) {
+        room.spectators.push(peerId);
+      }
+      this.activeRoomCode = roomCode;
+      return { ok: true, role: 'spectator', room: this._cloneRoom(room) };
+    }
+
+    const existing = room.players.find((p) => p.peerId === peerId);
+    if (existing) {
+      this.activeRoomCode = roomCode;
+      return { ok: true, role: 'player', room: this._cloneRoom(room) };
+    }
+    if (room.players.length >= room.maxPlayers) {
+      return { ok: false, reason: `Room "${roomCode}" is full (${room.maxPlayers}/${room.maxPlayers})` };
+    }
+    if (room.status !== 'open') {
+      return { ok: false, reason: `Room "${roomCode}" is already ${room.status}` };
+    }
+
+    room.players.push({
+      peerId,
+      faction: options.faction || 'thunder',
+      ready: Boolean(options.ready),
+      role: 'player',
+    });
+    this.activeRoomCode = roomCode;
+    if (this.world) {
+      this.world.emit('lobby:peer_joined', { roomCode, peerId, role: 'player' });
+    }
+    return { ok: true, role: 'player', room: this._cloneRoom(room) };
+  }
+
+  leaveRoom(roomCode = this.activeRoomCode, peerId = this.localPeerId) {
+    const room = this.rooms.get(roomCode);
+    if (!room) return { ok: false, reason: 'Room not found' };
+
+    room.players = room.players.filter((p) => p.peerId !== peerId);
+    room.spectators = room.spectators.filter((id) => id !== peerId);
+    if (this.activeRoomCode === roomCode && peerId === this.localPeerId) {
+      this.activeRoomCode = null;
+    }
+    if (room.players.length === 0) {
+      this.rooms.delete(roomCode);
+    }
+    return { ok: true, roomCode };
+  }
+
+  setPlayerReady(roomCode, peerId, ready = true) {
+    const room = this.rooms.get(roomCode);
+    if (!room) return { ok: false, reason: 'Room not found' };
+    const player = room.players.find((p) => p.peerId === peerId);
+    if (!player) return { ok: false, reason: `Peer "${peerId}" is not a player in room "${roomCode}"` };
+    player.ready = Boolean(ready);
+    return { ok: true, allReady: room.players.length >= 2 && room.players.every((p) => p.ready) };
+  }
+
+  startMatch(roomCode = this.activeRoomCode) {
+    const room = this.rooms.get(roomCode);
+    if (!room) return { ok: false, reason: 'Room not found' };
+    if (room.players.length < 2) {
+      return { ok: false, reason: 'At least 2 players are required to start a lobby match' };
+    }
+    if (!room.players.every((p) => p.ready)) {
+      return { ok: false, reason: 'All players must be ready before starting' };
+    }
+    room.status = 'in_match';
+    if (this.world) {
+      this.world.emit('lobby:match_started', {
+        roomCode: room.roomCode,
+        scenarioId: room.scenarioId,
+        players: room.players.slice(),
+      });
+    }
+    return { ok: true, room: this._cloneRoom(room) };
+  }
+
+  /**
+   * WebRTC Signaling Handshake — Offer / Answer / ICE Candidate exchange.
+   * Produces standards-shaped SDP/ICE envelopes that work over any WebSocket/BroadcastChannel relay
+   * and deterministically in headless tests.
+   */
+  createOfferSignal(remotePeerId, roomCode = this.activeRoomCode || 'squall-room-1') {
+    const offer = {
+      type: 'offer',
+      fromPeerId: this.localPeerId,
+      toPeerId: remotePeerId,
+      roomCode,
+      sdp: `v=0\r\no=- ${Date.now()} 2 IN IP4 127.0.0.1\r\ns=Driftspire-WebRTC-${roomCode}\r\nt=0 0\r\na=group:BUNDLE data`,
+      createdAt: Date.now(),
+    };
+    this.signalingPeers.set(remotePeerId, {
+      state: 'have-local-offer',
+      localOffer: offer,
+      remoteAnswer: null,
+      iceCandidates: [],
+    });
+    return offer;
+  }
+
+  acceptOfferAndCreateAnswer(offerEnvelope) {
+    if (!offerEnvelope || offerEnvelope.type !== 'offer' || !offerEnvelope.fromPeerId) {
+      return { ok: false, reason: 'Invalid WebRTC offer envelope' };
+    }
+    const answer = {
+      type: 'answer',
+      fromPeerId: this.localPeerId,
+      toPeerId: offerEnvelope.fromPeerId,
+      roomCode: offerEnvelope.roomCode,
+      sdp: `v=0\r\no=- ${Date.now()} 2 IN IP4 127.0.0.1\r\ns=Driftspire-WebRTC-Answer-${offerEnvelope.roomCode}\r\nt=0 0\r\na=group:BUNDLE data`,
+      createdAt: Date.now(),
+    };
+    this.signalingPeers.set(offerEnvelope.fromPeerId, {
+      state: 'connected',
+      localOffer: offerEnvelope,
+      remoteAnswer: answer,
+      iceCandidates: [],
+    });
+    return { ok: true, answer };
+  }
+
+  applyAnswerSignal(answerEnvelope) {
+    if (!answerEnvelope || answerEnvelope.type !== 'answer' || !answerEnvelope.fromPeerId) {
+      return { ok: false, reason: 'Invalid WebRTC answer envelope' };
+    }
+    const peer = this.signalingPeers.get(answerEnvelope.fromPeerId);
+    if (!peer) {
+      return { ok: false, reason: `No pending offer for peer "${answerEnvelope.fromPeerId}"` };
+    }
+    peer.remoteAnswer = answerEnvelope;
+    peer.state = 'connected';
+    return { ok: true, peerId: answerEnvelope.fromPeerId, state: peer.state };
+  }
+
+  addIceCandidate(remotePeerId, candidate) {
+    const peer = this.signalingPeers.get(remotePeerId);
+    if (!peer) {
+      return { ok: false, reason: `Unknown signaling peer "${remotePeerId}"` };
+    }
+    peer.iceCandidates.push(candidate);
+    return { ok: true, candidateCount: peer.iceCandidates.length };
+  }
+
+  getSignalingState(remotePeerId) {
+    const peer = this.signalingPeers.get(remotePeerId);
+    if (!peer) return null;
+    return {
+      state: peer.state,
+      hasOffer: Boolean(peer.localOffer),
+      hasAnswer: Boolean(peer.remoteAnswer),
+      iceCandidateCount: peer.iceCandidates.length,
+    };
+  }
+
+  _cloneRoom(room) {
+    return JSON.parse(JSON.stringify(room));
   }
 }
 
@@ -9317,6 +10699,48 @@ class IsometricRenderer {
       }
     }
 
+    // 3b. Render Dynamic Squall Weather Hazards (Sky Funnels, Squall Bolts, Aether Surges)
+    const weatherSys = world.getResource('weatherSystem');
+    if (weatherSys && typeof weatherSys.getActiveHazards === 'function') {
+      const z = this.camera.zoom;
+      for (const haz of weatherSys.getActiveHazards()) {
+        const scr = this.grid.gridToScreen(haz.visualQ ?? haz.q, haz.visualR ?? haz.r, 1.35, this.camera);
+        ctx.save();
+        if (haz.kind === 'sky_funnel') {
+          const pulse = 1 + 0.12 * Math.sin(world.elapsedTime * 8);
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+          ctx.lineWidth = 2.5;
+          for (let ring = 0; ring < 3; ring += 1) {
+            const rx = Math.round((12 + ring * 7) * z * pulse);
+            const ry = Math.round((6 + ring * 3.5) * z * pulse);
+            ctx.beginPath();
+            ctx.ellipse(scr.x, scr.y - ring * 9 * z, rx, ry, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.fillStyle = '#bae6fd';
+          ctx.font = 'bold 10px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('🌪️ FUNNEL', scr.x, scr.y - Math.round(32 * z));
+        } else if (haz.kind === 'squall_bolt') {
+          ctx.strokeStyle = '#e9d5ff';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(scr.x + 8, scr.y - 68 * z);
+          ctx.lineTo(scr.x - 6, scr.y - 34 * z);
+          ctx.lineTo(scr.x + 4, scr.y - 18 * z);
+          ctx.lineTo(scr.x, scr.y);
+          ctx.stroke();
+        } else if (haz.kind === 'aether_surge') {
+          ctx.strokeStyle = 'rgba(52, 211, 153, 0.8)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(scr.x, scr.y, Math.round(24 * z), Math.round(12 * z), 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
     // 4. Render WebGL2 / GPU Storm Shader & Elemental Particle Layer (Design §3.2, §7.2)
     const webgl = this.webglPipeline || world.getResource('webglPipeline');
     if (webgl) {
@@ -9348,7 +10772,12 @@ class IsometricRenderer {
       fill = '#164e63';
     }
 
-    this._drawPolygon(ctx, poly, fill, stroke, 1);
+    if (tile.eroded) {
+      fill = '#451a03';
+      stroke = 'rgba(245, 158, 11, 0.85)';
+    }
+
+    this._drawPolygon(ctx, poly, fill, stroke, tile.eroded ? 2 : 1);
   }
 
   _renderBridgeTile(ctx, item) {
@@ -9857,6 +11286,7 @@ function createDriftspireSession(options = {}) {
   const energySystem = new EnergyManagementSystem(grid);
   const aerialSystem = new AerialSiegeSystem(grid);
   const combatSystem = new CombatSystem(grid);
+  const weatherSystem = new WeatherHazardSystem(grid, { seed: options.weatherSeed ?? 7331 });
   const aspectSpellSystem = new AspectSpellSystem(grid);
   const wardenBindingSystem = new WardenBindingSystem(grid, pathfinder);
   const progressionSystem = new ProgressionSystem(grid, {
@@ -9893,6 +11323,7 @@ function createDriftspireSession(options = {}) {
   world.addSystem(energySystem, 30);
   world.addSystem(aerialSystem, 32);
   world.addSystem(combatSystem, 35);
+  world.addSystem(weatherSystem, 36);
   world.addSystem(aspectSpellSystem, 38);
   world.addSystem(wardenBindingSystem, 40);
   world.addSystem(progressionSystem, 45);
@@ -9952,6 +11383,22 @@ function createDriftspireSession(options = {}) {
 
   // Reset tutorial state after initial map structures are spawned so onboarding starts at Step 1
   tutorialSystem.reset();
+
+  // Persistent Squall Atlas campaign progression & cross-mission Relic/Knowledge bonuses (Gate G13)
+  const campaignMap = options.campaignMap || new CampaignWorldMap({
+    loadSaved: Boolean(options.loadSavedCampaign),
+    autoSave: options.autoSaveCampaign !== false,
+  });
+  world.setResource('campaignMap', campaignMap);
+  if (options.applyCampaignBonuses) {
+    campaignMap.applyBonusesToWorld(world, 'player');
+  }
+  world.on('warden:bound', (payload) => {
+    if (payload && payload.victorOwner === 'player') {
+      campaignMap.recordMissionVictory(scenarioSpec.id, { bindings: 1 });
+    }
+  });
+
   energySystem.update(world);
 
   const session = {
@@ -9967,6 +11414,8 @@ function createDriftspireSession(options = {}) {
     spawnAerialUnit: (owner, faction, unitType, opts) =>
       spawnAerialUnit(world, grid, owner, faction, unitType, opts),
     combatSystem,
+    weatherSystem,
+    spawnWeatherHazard: (kind, q, r, opts) => weatherSystem.spawnHazard(world, kind, q, r, opts),
     aspectSpellSystem,
     castAspectSpell: (owner, spellId, targetQ, targetR, opts) =>
       aspectSpellSystem.castAspectSpell(world, owner, spellId, targetQ, targetR, opts),
@@ -9980,6 +11429,7 @@ function createDriftspireSession(options = {}) {
     lockstep,
     multiplayerAdapter: null,
     snapshotManager: null,
+    campaignMap,
     scenarioSpec,
     listScenarios,
     evaluateObjectives: () => evaluateScenarioObjectives(world, scenarioSpec.id),
@@ -10003,6 +11453,17 @@ function createDriftspireSession(options = {}) {
   const snapshotManager = new StateSnapshotManager(session, grid);
   snapshotManager.createSnapshot('initial_start');
   session.snapshotManager = snapshotManager;
+
+  const lobbySystem = new MatchmakingLobbySystem({ peerId: options.peerId });
+  lobbySystem.init(world);
+  session.lobbySystem = lobbySystem;
+
+  const replayTheater = new SpectatorReplayTheater(session);
+  session.replayTheater = replayTheater;
+
+  const telemetry = new PulseTelemetryProfiler();
+  world.setResource('telemetry', telemetry);
+  session.telemetry = telemetry;
 
   return session;
 }
@@ -10538,11 +11999,17 @@ function mountBrowserUI(session) {
   // Main requestAnimationFrame Loop (Design §3.1, §7.1)
   let lastTime = performance.now();
   const frame = (now) => {
-    const dt = Math.min(0.1, (now - lastTime) / 1000);
+    const frameDeltaMs = Math.max(0.1, now - lastTime);
+    const dt = Math.min(0.1, frameDeltaMs / 1000);
     lastTime = now;
 
-    const { world, bridgeSystem, progressionSystem, tutorialSystem, aspectSpellSystem, multiplayerAdapter, lockstep } = activeSession;
+    const { world, bridgeSystem, progressionSystem, tutorialSystem, aspectSpellSystem, multiplayerAdapter, lockstep, telemetry } = activeSession;
+    const tickStart = performance.now();
     world.tick(dt);
+    const tickMs = performance.now() - tickStart;
+    if (telemetry) {
+      telemetry.recordFrame(world, frameDeltaMs, tickMs);
+    }
     renderer.renderSky(world.elapsedTime);
     renderer.renderWorld(world, uiState);
     renderer.renderBridgeQueuePreview(bridgeSystem);
@@ -10701,7 +12168,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 if (typeof window !== "undefined" && window.driftspireSession) {
   const descEl = document.getElementById("gate-focus-desc");
   const gateDescriptions = {
-    ALL: "Gates G0–G11 Live (Gate Set II Open)",
+    ALL: "Gates G0–G14 Live (Full Driftspire Production Suite)",
+    G14: "G14: Squall Signaling Lobby, Chronicle Theater Replay & Pulse Telemetry",
+    G13: "G13: Squall Atlas Campaign World Map, Knowledge Tree & Cross-Mission Relics",
+    G12: "G12: Dynamic Squall Weather Hazards (Sky Funnels, Squall Bolts, Rim Erosion & Aether Surges)",
     G11: "G11: Aerial Siege Units (Basalt Barge / Kestrel Wing), Outpost Relays & 4-Aspect Roster",
     G10: "G10: Elemental Aspect Active Spells, Room Sync & Custom Map Sculptor",
     G9: "G9: AI Bridge & Siege Planner, 5-Step Tutorial & State Snapshots",
@@ -10762,6 +12232,30 @@ if (typeof window !== "undefined" && window.driftspireSession) {
       banner.classList.remove("hidden");
     }
   });
+
+  document.getElementById("btn-demo-weather")?.addEventListener("click", () => {
+    const s = window.driftspireSession;
+    const res = s.lockstep.issueCommand("TRIGGER_WEATHER", {
+      kind: "sky_funnel",
+      q: -2,
+      r: 1,
+      options: { targetQ: 3, targetR: -2, duration: 10.0 },
+    }, "player");
+    const banner = document.getElementById("event-banner");
+    if (banner && res.result.ok) {
+      banner.textContent = "🌪️ Squall Front Triggered! Roaming Sky Funnel sweeping across the central chasm!";
+      banner.classList.remove("hidden");
+    }
+  });
+
+  setInterval(() => {
+    const s = window.driftspireSession;
+    const el = document.getElementById("pulse-telemetry-pill");
+    if (s && s.telemetry && el) {
+      const r = s.telemetry.getReport();
+      el.textContent = `📊 ${r.fps} FPS • ${r.entities} ents`;
+    }
+  }, 500);
 
   document.getElementById("btn-demo-ai-step")?.addEventListener("click", () => {
     const s = window.driftspireSession;

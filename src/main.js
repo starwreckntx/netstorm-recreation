@@ -67,6 +67,11 @@ import { WebAudioSystem } from './audio/WebAudioSystem.js';
 import { AssetManager, LockstepCommandManager } from './assets/AssetManager.js';
 import { MultiplayerRoomAdapter } from './net/MultiplayerRoomAdapter.js';
 import { StateSnapshotManager } from './net/StateSnapshotManager.js';
+import {
+  MatchmakingLobbySystem,
+  SpectatorReplayTheater,
+  PulseTelemetryProfiler,
+} from './net/MatchmakingLobbySystem.js';
 import { WebGLStormPipeline } from './render/WebGLStormPipeline.js';
 import { IsometricRenderer } from './render/IsometricRenderer.js';
 
@@ -256,6 +261,17 @@ export function createDriftspireSession(options = {}) {
   const snapshotManager = new StateSnapshotManager(session, grid);
   snapshotManager.createSnapshot('initial_start');
   session.snapshotManager = snapshotManager;
+
+  const lobbySystem = new MatchmakingLobbySystem({ peerId: options.peerId });
+  lobbySystem.init(world);
+  session.lobbySystem = lobbySystem;
+
+  const replayTheater = new SpectatorReplayTheater(session);
+  session.replayTheater = replayTheater;
+
+  const telemetry = new PulseTelemetryProfiler();
+  world.setResource('telemetry', telemetry);
+  session.telemetry = telemetry;
 
   return session;
 }
@@ -791,11 +807,17 @@ function mountBrowserUI(session) {
   // Main requestAnimationFrame Loop (Design §3.1, §7.1)
   let lastTime = performance.now();
   const frame = (now) => {
-    const dt = Math.min(0.1, (now - lastTime) / 1000);
+    const frameDeltaMs = Math.max(0.1, now - lastTime);
+    const dt = Math.min(0.1, frameDeltaMs / 1000);
     lastTime = now;
 
-    const { world, bridgeSystem, progressionSystem, tutorialSystem, aspectSpellSystem, multiplayerAdapter, lockstep } = activeSession;
+    const { world, bridgeSystem, progressionSystem, tutorialSystem, aspectSpellSystem, multiplayerAdapter, lockstep, telemetry } = activeSession;
+    const tickStart = performance.now();
     world.tick(dt);
+    const tickMs = performance.now() - tickStart;
+    if (telemetry) {
+      telemetry.recordFrame(world, frameDeltaMs, tickMs);
+    }
     renderer.renderSky(world.elapsedTime);
     renderer.renderWorld(world, uiState);
     renderer.renderBridgeQueuePreview(bridgeSystem);

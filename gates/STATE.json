@@ -2,7 +2,7 @@
   "project": "Driftspire",
   "version": "1.0.0",
   "currentGate": "G14",
-  "gateStatus": "in_progress",
+  "gateStatus": "completed",
   "completedGates": [
     "G0",
     "G1",
@@ -17,7 +17,8 @@
     "G10",
     "G11",
     "G12",
-    "G13"
+    "G13",
+    "G14"
   ],
   "steer": {
     "gridTopology": "hex-isometric",
@@ -354,7 +355,19 @@
       ],
       "testFiles": [
         "tests/g0_ecs_and_grid.test.js",
+        "tests/g1_islands_and_vents.test.js",
+        "tests/g2_bridge_mechanics.test.js",
+        "tests/g3_pathfinding.test.js",
+        "tests/g4_economy_and_units.test.js",
+        "tests/g5_factions_and_combat.test.js",
+        "tests/g6_capture_and_progression.test.js",
+        "tests/g7_audio_and_netcode.test.js",
+        "tests/g8_webgl_and_campaign.test.js",
+        "tests/g9_ai_tutorial_snapshot.test.js",
+        "tests/g10_spells_multiplayer_editor.test.js",
         "tests/g11_faction_units_and_aerial.test.js",
+        "tests/g12_weather_hazards.test.js",
+        "tests/g13_campaign_persistence.test.js",
         "tests/g14_matchmaking_and_telemetry.test.js"
       ],
       "requiredFiles": [

@@ -22,7 +22,7 @@ export const DEFAULT_STEER_CONFIG = {
 
 export const GATE_META = {
   "currentGate": "G14",
-  "gateStatus": "in_progress",
+  "gateStatus": "completed",
   "completedGates": [
     "G0",
     "G1",
@@ -37,7 +37,8 @@ export const GATE_META = {
     "G10",
     "G11",
     "G12",
-    "G13"
+    "G13",
+    "G14"
   ],
   "gateName": "WebRTC Signaling & Matchmaking Lobby, Spectator Replay Theater & Performance Telemetry"
 };

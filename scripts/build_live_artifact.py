@@ -16,7 +16,7 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Driftspire — Live Gate G11 Approval &amp; Steer Render</title>
+  <title>Driftspire — Live Production Build (Gates G0–G14)</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
 </head>
 <body class="bg-transparent text-[var(--foreground)] antialiased p-2 select-none">
@@ -24,11 +24,11 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
     <!-- Top Header: Gate Approval Status + Room Sync + Checkpoints + Campaign Scenario + Steer Controls -->
     <div class="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-[var(--border)]">
       <div class="flex flex-wrap items-center gap-1.5">
-        <span id="gate-status-pill" class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-amber-500/20 text-amber-400 border border-amber-500/40">
-          ⏸ AWAITING GATE G11 APPROVAL
+        <span id="gate-status-pill" class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+          ✓ DRIFTSPIRE G0–G14 READY
         </span>
-        <button id="btn-approve-gate" class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 hover:bg-emerald-500/30 cursor-pointer" title="Mark Gate G11 Approved">
-          ✓ Approve Gate
+        <button id="btn-approve-gate" class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 hover:bg-emerald-500/30 cursor-pointer" title="Mark Gate G14 Approved">
+          ✓ Approve Release
         </button>
         <button id="btn-steer-rebuild" class="px-2 py-0.5 rounded text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/50 hover:bg-sky-500/30 cursor-pointer" title="Apply Steer &amp; Rebuild Active Scenario">
           ↻ Steer &amp; Rebuild
@@ -43,7 +43,10 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
           ⏪ Restore Checkpoint
         </button>
         <span class="text-xs text-[var(--muted-foreground)] hidden sm:inline" id="gate-focus-desc">
-          Gates G0–G11 Live (Gate Set II Open)
+          Gates G0–G14 Live (Full Production Suite)
+        </span>
+        <span class="text-xs font-mono px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] text-emerald-400" id="pulse-telemetry-pill">
+          📊 60 FPS
         </span>
       </div>
 
@@ -61,7 +64,10 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
         </select>
 
         <select id="gate-Preset-select" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded px-2 py-1 text-xs" title="Inspect Gate">
-          <option value="ALL">G0–G11: Full Build</option>
+          <option value="ALL">G0–G14: Full Production Build</option>
+          <option value="G14">G14: Signaling Lobby, Chronicle Theater &amp; Pulse Telemetry</option>
+          <option value="G13">G13: Squall Atlas Campaign Map, Knowledge Tree &amp; Relics</option>
+          <option value="G12">G12: Sky Funnels, Rim Erosion &amp; Aether Surges</option>
           <option value="G11">G11: Aerial Siege Units, Outpost Relays &amp; 4-Aspect Roster</option>
           <option value="G10">G10: Aspect Spells, Room Sync &amp; Map Sculptor</option>
           <option value="G9">G9: AI Siege, Tutorial &amp; Snapshots</option>
@@ -186,6 +192,9 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
         <button id="btn-demo-aerial" style="background: rgba(16,185,129,0.88); color: #fff; border: 1px solid rgba(52,211,153,0.5); border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: 600; cursor: pointer;">
           🦅 Launch Aerial &amp; Outpost
         </button>
+        <button id="btn-demo-weather" style="background: rgba(2,132,199,0.88); color: #fff; border: 1px solid rgba(56,189,248,0.5); border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: 600; cursor: pointer;">
+          🌪️ Trigger Squall Front
+        </button>
         <button id="btn-demo-ai-step" style="background: rgba(180,83,9,0.88); color: #fff; border: 1px solid rgba(251,191,36,0.5); border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: 600; cursor: pointer;">
           🤖 Step AI Siege Planner
         </button>
@@ -215,7 +224,10 @@ HTML_TEMPLATE_TAIL = """
 if (typeof window !== "undefined" && window.driftspireSession) {
   const descEl = document.getElementById("gate-focus-desc");
   const gateDescriptions = {
-    ALL: "Gates G0–G11 Live (Gate Set II Open)",
+    ALL: "Gates G0–G14 Live (Full Driftspire Production Suite)",
+    G14: "G14: Squall Signaling Lobby, Chronicle Theater Replay & Pulse Telemetry",
+    G13: "G13: Squall Atlas Campaign World Map, Knowledge Tree & Cross-Mission Relics",
+    G12: "G12: Dynamic Squall Weather Hazards (Sky Funnels, Squall Bolts, Rim Erosion & Aether Surges)",
     G11: "G11: Aerial Siege Units (Basalt Barge / Kestrel Wing), Outpost Relays & 4-Aspect Roster",
     G10: "G10: Elemental Aspect Active Spells, Room Sync & Custom Map Sculptor",
     G9: "G9: AI Bridge & Siege Planner, 5-Step Tutorial & State Snapshots",
@@ -276,6 +288,30 @@ if (typeof window !== "undefined" && window.driftspireSession) {
       banner.classList.remove("hidden");
     }
   });
+
+  document.getElementById("btn-demo-weather")?.addEventListener("click", () => {
+    const s = window.driftspireSession;
+    const res = s.lockstep.issueCommand("TRIGGER_WEATHER", {
+      kind: "sky_funnel",
+      q: -2,
+      r: 1,
+      options: { targetQ: 3, targetR: -2, duration: 10.0 },
+    }, "player");
+    const banner = document.getElementById("event-banner");
+    if (banner && res.result.ok) {
+      banner.textContent = "🌪️ Squall Front Triggered! Roaming Sky Funnel sweeping across the central chasm!";
+      banner.classList.remove("hidden");
+    }
+  });
+
+  setInterval(() => {
+    const s = window.driftspireSession;
+    const el = document.getElementById("pulse-telemetry-pill");
+    if (s && s.telemetry && el) {
+      const r = s.telemetry.getReport();
+      el.textContent = `📊 ${r.fps} FPS • ${r.entities} ents`;
+    }
+  }, 500);
 
   document.getElementById("btn-demo-ai-step")?.addEventListener("click", () => {
     const s = window.driftspireSession;
