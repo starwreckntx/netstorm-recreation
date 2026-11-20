@@ -530,6 +530,8 @@ function mountBrowserUI(session) {
     }
     const audioCheck = document.getElementById('steer-audio');
     if (audioCheck) audioCheck.checked = steerConfig.audioEnabled !== false;
+    const bridgeStressCheck = document.getElementById('steer-audio-bridge-stress');
+    if (bridgeStressCheck) bridgeStressCheck.checked = steerConfig.audioBridgeStress !== false;
     const sfxVolInput = document.getElementById('steer-sfx-volume');
     const sfxVolLbl = document.getElementById('lbl-sfx-volume');
     const curSfxVol = steerConfig.sfxVolume !== undefined ? Number(steerConfig.sfxVolume) : 0.75;
@@ -620,6 +622,13 @@ function mountBrowserUI(session) {
       activeSession.audioSystem.unlock(activeSession.assetManager);
     }
     syncSteerHud();
+  });
+
+  document.getElementById('steer-audio-bridge-stress')?.addEventListener('change', (e) => {
+    const enabled = Boolean(e.target.checked);
+    updateSteerConfig({ audioBridgeStress: enabled });
+    syncSteerHud();
+    showBanner(`🌉 Bridge Stress & Collapse Audio: ${enabled ? 'ENABLED' : 'DISABLED'}`);
   });
 
   document.getElementById('btn-save-checkpoint')?.addEventListener('click', () => {

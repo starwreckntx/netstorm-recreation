@@ -13,6 +13,7 @@ export const DEFAULT_STEER_CONFIG = {
   "cameraZoomDefault": 1.0,
   "audioEnabled": true,
   "sfxVolume": 0.75,
+  "audioBridgeStress": true,
   "webglShadersEnabled": true,
   "stormIntensity": 1.0,
   "activeScenario": "mission_1_stone_haven",

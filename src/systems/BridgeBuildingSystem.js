@@ -334,6 +334,8 @@ export class BridgeBuildingSystem {
     }
 
     const bridgeEntityId = rec.bridgeTileId;
+    const bridgeComp = world.getComponent(bridgeEntityId, 'BridgeTile');
+    const alreadyCollapsedEmitted = Boolean(bridgeComp && bridgeComp.collapseEmitted);
     // If a structure was built on this bridge tile, destroy it too
     if (rec.structureId && world.hasEntity(rec.structureId)) {
       world.destroyEntity(rec.structureId);
@@ -347,6 +349,15 @@ export class BridgeBuildingSystem {
     }
 
     this.recomputeConnectivity(world);
+    if (!alreadyCollapsedEmitted) {
+      world.emit('bridge:collapse', {
+        entityId: bridgeEntityId,
+        q,
+        r,
+        reason,
+        layers: ['snap', 'debris', 'impact'],
+      });
+    }
     world.emit('bridge:changed', {
       type: 'destroyed',
       q,
@@ -504,7 +515,7 @@ export class BridgeBuildingSystem {
         }
       }
 
-      // 2. Unconnected bridge decay (Design §2.1: "Unconnected bridges would eventually crumble")
+      // 2. Unconnected bridge decay & Horizon G9 progressive stress/collapse events
       // Bridge chains anchored by an Outpost Relay count as stabilized and do not decay.
       const isFullyConnected =
         (bridge.connectedIslandIds && bridge.connectedIslandIds.length >= 2) ||
@@ -512,14 +523,60 @@ export class BridgeBuildingSystem {
       if (!bridge.anchoredToIsland) {
         bridge.state = 'crumbling';
         bridge.decayTimer = 0;
+        if (!bridge.collapseEmitted) {
+          bridge.collapseEmitted = true;
+          world.emit('bridge:collapse', {
+            entityId: id,
+            q: pos.q,
+            r: pos.r,
+            reason: 'unanchored',
+            layers: ['snap', 'debris', 'impact'],
+          });
+        }
       } else if (!isFullyConnected) {
         bridge.decayTimer += dt;
+        const decayRatio = Math.max(0, Math.min(1, bridge.decayTimer / Math.max(0.1, bridge.decayDuration)));
+        const stabilityPct = Math.round((1 - decayRatio) * 100);
+        const prevLevel = bridge.lastStressLevel || 'none';
+        let nextLevel = prevLevel;
+
+        if (decayRatio >= 0.85 && prevLevel !== 'heavy') {
+          nextLevel = 'heavy';
+        } else if (decayRatio >= 0.60 && prevLevel !== 'medium' && prevLevel !== 'heavy') {
+          nextLevel = 'medium';
+        } else if (decayRatio >= 0.30 && prevLevel === 'none') {
+          nextLevel = 'light';
+        }
+
+        if (nextLevel !== prevLevel) {
+          bridge.lastStressLevel = nextLevel;
+          world.emit('bridge:stress', {
+            entityId: id,
+            q: pos.q,
+            r: pos.r,
+            stressLevel: nextLevel,
+            stabilityPct,
+            decayRatio: Number(decayRatio.toFixed(3)),
+          });
+        }
+
         if (bridge.decayTimer >= bridge.decayDuration) {
           bridge.state = 'crumbling';
           bridge.decayTimer = 0;
+          if (!bridge.collapseEmitted) {
+            bridge.collapseEmitted = true;
+            world.emit('bridge:collapse', {
+              entityId: id,
+              q: pos.q,
+              r: pos.r,
+              reason: 'decay',
+              layers: ['snap', 'debris', 'impact'],
+            });
+          }
         }
       } else {
         bridge.decayTimer = 0;
+        bridge.lastStressLevel = 'none';
       }
     }
 

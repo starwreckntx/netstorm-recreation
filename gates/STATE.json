@@ -33,6 +33,7 @@
     "cameraZoomDefault": 1.0,
     "audioEnabled": true,
     "sfxVolume": 0.75,
+    "audioBridgeStress": true,
     "webglShadersEnabled": true,
     "stormIntensity": 1.0,
     "activeScenario": "mission_1_stone_haven",
@@ -415,7 +416,13 @@
       ],
       "requiredFiles": [
         "src/systems/BridgeBuildingSystem.js",
-        "src/audio/WebAudioSystem.js"
+        "src/audio/WebAudioSystem.js",
+        "assets/audio/bridge_crack_light.ogg",
+        "assets/audio/bridge_crack_medium.ogg",
+        "assets/audio/bridge_crack_heavy.ogg",
+        "assets/audio/bridge_collapse_snap.ogg",
+        "assets/audio/bridge_collapse_debris.ogg",
+        "assets/audio/bridge_collapse_impact.ogg"
       ]
     },
     "H10": {

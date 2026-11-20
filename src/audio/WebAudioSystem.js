@@ -19,6 +19,13 @@ export const SOUND_SAMPLE_MAP = {
   tech_unlock: { assetId: 'sfx:tech_unlock', gain: 0.78, rateJitter: 0.0 },
   spell_cast: { assetId: 'sfx:spell_cast', gain: 0.84, rateJitter: 0.04 },
   aerial_launch: { assetId: 'sfx:aerial_launch', gain: 0.74, rateJitter: 0.04 },
+  // Horizon G9 — Progressive bridge stress & multi-layer collapse
+  bridge_crack_light: { assetId: 'sfx:bridge_crack_light', gain: 0.50, rateJitter: 0.08 },
+  bridge_crack_medium: { assetId: 'sfx:bridge_crack_medium', gain: 0.68, rateJitter: 0.06 },
+  bridge_crack_heavy: { assetId: 'sfx:bridge_crack_heavy', gain: 0.85, rateJitter: 0.05 },
+  bridge_collapse_snap: { assetId: 'sfx:bridge_collapse_snap', gain: 0.88, rateJitter: 0.04 },
+  bridge_collapse_debris: { assetId: 'sfx:bridge_collapse_debris', gain: 0.76, rateJitter: 0.05, delaySec: 0.06 },
+  bridge_collapse_impact: { assetId: 'sfx:bridge_collapse_impact', gain: 0.90, rateJitter: 0.03, delaySec: 0.14 },
 };
 
 // Backwards-compatible alias for existing introspection/tests
@@ -50,6 +57,22 @@ export class WebAudioSystem {
       } else if (payload.type === 'destroyed') {
         this.playCue('bridge_crumble', { reason: payload.reason, q: payload.q, r: payload.r });
       }
+    });
+
+    world.on('bridge:stress', (payload) => {
+      if (steerConfig.audioBridgeStress === false) return;
+      const level = payload.stressLevel || 'light';
+      const cueName = SOUND_SAMPLE_MAP[`bridge_crack_${level}`]
+        ? `bridge_crack_${level}`
+        : 'bridge_crack_light';
+      this.playCue(cueName, payload);
+    });
+
+    world.on('bridge:collapse', (payload) => {
+      if (steerConfig.audioBridgeStress === false) return;
+      this.playCue('bridge_collapse_snap', { ...payload, layer: 'snap' });
+      this.playCue('bridge_collapse_debris', { ...payload, layer: 'debris' });
+      this.playCue('bridge_collapse_impact', { ...payload, layer: 'impact' });
     });
 
     world.on('crystal:deposited', (payload) => {
@@ -248,7 +271,8 @@ export class WebAudioSystem {
       src.onended = () => {
         this.activeSoundCount = Math.max(0, this.activeSoundCount - 1);
       };
-      src.start(0);
+      const startAt = (ctx.currentTime || 0) + (spec.delaySec || 0);
+      src.start(startAt);
     } catch (_e) {
       this.activeSoundCount = Math.max(0, this.activeSoundCount - 1);
     }

@@ -31,6 +31,13 @@ export const ASSET_MANIFEST = {
   'sfx:tech_unlock': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/tech_unlock.ogg' },
   'sfx:spell_cast': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/spell_cast.ogg' },
   'sfx:aerial_launch': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/aerial_launch.ogg' },
+  // Horizon G9 — Bridge Stress & Collapse layered OGG samples
+  'sfx:bridge_crack_light': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/bridge_crack_light.ogg' },
+  'sfx:bridge_crack_medium': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/bridge_crack_medium.ogg' },
+  'sfx:bridge_crack_heavy': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/bridge_crack_heavy.ogg' },
+  'sfx:bridge_collapse_snap': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/bridge_collapse_snap.ogg' },
+  'sfx:bridge_collapse_debris': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/bridge_collapse_debris.ogg' },
+  'sfx:bridge_collapse_impact': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/bridge_collapse_impact.ogg' },
 };
 
 export class AssetManager {

@@ -252,6 +252,86 @@ def build_all():
         ),
     )
 
+    # --- Horizon G9: Bridge Stress & Collapse Layered Samples ---
+    # 14. bridge_crack_light: subtle hairline masonry creak
+    write_ogg(
+        "bridge_crack_light",
+        synth_samples(
+            0.18,
+            lambda t, d, r: (
+                0.55 * math.sin(2 * math.pi * (520 - 160 * t) * t) * env_ad(t, 0.09, 0.002, 2.8)
+                + 0.35 * (r.uniform(-1, 1)) * env_ad(t, 0.06, 0.001, 3.2)
+            ),
+            seed=24,
+        ),
+    )
+
+    # 15. bridge_crack_medium: sharper fracture groan + pebble rattle
+    write_ogg(
+        "bridge_crack_medium",
+        synth_samples(
+            0.30,
+            lambda t, d, r: (
+                0.65 * math.sin(2 * math.pi * (290 * math.exp(-t * 4.0) + 110) * t) * env_ad(t, 0.22, 0.003, 2.0)
+                + 0.45 * (r.uniform(-1, 1)) * env_ad(t, d, 0.004, 2.2) * (0.4 + 0.6 * abs(math.sin(2 * math.pi * 18 * t)))
+            ),
+            seed=25,
+        ),
+    )
+
+    # 16. bridge_crack_heavy: deep structural split + straining grind
+    write_ogg(
+        "bridge_crack_heavy",
+        synth_samples(
+            0.42,
+            lambda t, d, r: (
+                0.75 * math.sin(2 * math.pi * (165 * math.exp(-t * 2.5) + 52) * t) * env_ad(t, d, 0.005, 1.5)
+                + 0.55 * (r.uniform(-1, 1)) * env_ad(t, d, 0.004, 1.7) * (0.5 + 0.5 * math.sin(2 * math.pi * 30 * t))
+                + 0.30 * math.sin(2 * math.pi * 380 * t) * env_ad(t, 0.14, 0.002, 2.6)
+            ),
+            seed=26,
+        ),
+    )
+
+    # 17. bridge_collapse_snap: sharp final structural break
+    write_ogg(
+        "bridge_collapse_snap",
+        synth_samples(
+            0.24,
+            lambda t, d, r: (
+                0.85 * (r.uniform(-1, 1)) * env_ad(t, 0.07, 0.001, 2.5)
+                + 0.70 * math.sin(2 * math.pi * (620 * math.exp(-t * 16) + 95) * t) * env_ad(t, 0.18, 0.001, 2.4)
+            ),
+            seed=27,
+        ),
+    )
+
+    # 18. bridge_collapse_debris: cascading masonry & stone gravel tumble
+    write_ogg(
+        "bridge_collapse_debris",
+        synth_samples(
+            0.55,
+            lambda t, d, r: (
+                0.65 * (r.uniform(-1, 1)) * env_ad(t, d, 0.015, 1.4) * (0.45 + 0.55 * abs(math.sin(2 * math.pi * 14 * t)))
+                + 0.35 * math.sin(2 * math.pi * (240 * math.exp(-t * 3.0) + 75) * t) * env_ad(t, d * 0.8, 0.01, 1.8)
+            ),
+            seed=28,
+        ),
+    )
+
+    # 19. bridge_collapse_impact: deep low-end impact & Squall resonance
+    write_ogg(
+        "bridge_collapse_impact",
+        synth_samples(
+            0.60,
+            lambda t, d, r: (
+                0.90 * math.sin(2 * math.pi * (92 * math.exp(-t * 5.0) + 32) * t) * env_ad(t, d, 0.004, 1.4)
+                + 0.40 * (r.uniform(-1, 1)) * env_ad(t, 0.32, 0.003, 2.0)
+            ),
+            seed=29,
+        ),
+    )
+
 
 if __name__ == "__main__":
     build_all()
