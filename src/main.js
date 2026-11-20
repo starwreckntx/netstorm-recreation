@@ -290,6 +290,8 @@ function mountBrowserUI(session) {
     activeSession.webglPipeline._initContext(fxCanvas);
   }
 
+  activeSession.assetManager.preloadImageSprites();
+
   const renderer = new IsometricRenderer(activeSession.grid, {
     skyCanvas,
     worldCanvas,
@@ -297,6 +299,7 @@ function mountBrowserUI(session) {
     minimapCanvas,
     bridgePreviewCanvas,
     webglPipeline: activeSession.webglPipeline,
+    assetManager: activeSession.assetManager,
   });
 
   const uiState = {
@@ -380,8 +383,10 @@ function mountBrowserUI(session) {
     updateSteerConfig({ activeScenario: scenarioId });
     activeSession = createDriftspireSession({ scenarioId, fxCanvas, roomCode: prevRoom });
     window.driftspireSession = activeSession;
+    activeSession.assetManager.preloadImageSprites();
     renderer.grid = activeSession.grid;
     renderer.webglPipeline = activeSession.webglPipeline;
+    renderer.assetManager = activeSession.assetManager;
     uiState.bridgeSystem = activeSession.bridgeSystem;
     handleResize();
     bindSessionEvents(activeSession);

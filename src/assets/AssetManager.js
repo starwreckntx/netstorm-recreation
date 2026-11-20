@@ -51,6 +51,20 @@ export const ASSET_MANIFEST = {
   'sfx:loop_generator': { category: 'audio', format: 'ogg', essential: true, loop: true, url: 'assets/audio/loop_generator.ogg' },
   'sfx:loop_barge': { category: 'audio', format: 'ogg', essential: true, loop: true, url: 'assets/audio/loop_barge.ogg' },
   'sfx:loop_hauler': { category: 'audio', format: 'ogg', essential: true, loop: true, url: 'assets/audio/loop_hauler.ogg' },
+  // Driftspire Backdrop, Basalt Hex Tile Set, Cyan-Seamed Bridges & Structures
+  'sprite:squall_backdrop': { category: 'sprite', essential: true, url: 'assets/sprites/squall_backdrop.jpg' },
+  'sprite:tile_basalt_clean': { category: 'sprite', essential: true, url: 'assets/sprites/extracted/tile_basalt_clean.png' },
+  'sprite:tile_basalt_cracked': { category: 'sprite', essential: true, url: 'assets/sprites/extracted/tile_basalt_cracked.png' },
+  'sprite:tile_basalt_haven': { category: 'sprite', essential: true, url: 'assets/sprites/extracted/tile_basalt_haven.png' },
+  'sprite:tile_basalt_crater': { category: 'sprite', essential: true, url: 'assets/sprites/extracted/tile_basalt_crater.png' },
+  'sprite:tile_basalt_eroded': { category: 'sprite', essential: true, url: 'assets/sprites/extracted/tile_basalt_eroded.png' },
+  'sprite:bridge_solid': { category: 'sprite', essential: true, url: 'assets/sprites/extracted/bridge_solid.png' },
+  'sprite:bridge_stabilizing': { category: 'sprite', essential: true, url: 'assets/sprites/extracted/bridge_stabilizing.png' },
+  'sprite:bridge_cracked': { category: 'sprite', essential: true, url: 'assets/sprites/extracted/bridge_cracked.png' },
+  'sprite:struct_tower': { category: 'sprite', essential: true, url: 'assets/sprites/extracted/struct_tower.png' },
+  'sprite:struct_outpost': { category: 'sprite', essential: true, url: 'assets/sprites/extracted/struct_outpost.png' },
+  'sprite:struct_workshop': { category: 'sprite', essential: true, url: 'assets/sprites/extracted/struct_workshop.png' },
+  'sprite:struct_generator': { category: 'sprite', essential: true, url: 'assets/sprites/extracted/struct_generator.png' },
 };
 
 export class AssetManager {
@@ -60,6 +74,7 @@ export class AssetManager {
     this.atlasRegions = new Map();
     this.audioBuffers = new Map();
     this.audioLoadPromises = new Map();
+    this.imageSprites = new Map();
     this.loadStats = {
       preloaded: 0,
       lazyLoaded: 0,
@@ -67,7 +82,68 @@ export class AssetManager {
       audioDecoded: 0,
       audioCacheHits: 0,
       audioFailed: 0,
+      spritesLoaded: 0,
+      spritesFailed: 0,
     };
+  }
+
+  _resolveAssetUrl(url) {
+    if (!url) return url;
+    if (
+      typeof window !== 'undefined' &&
+      window.location &&
+      typeof window.location.pathname === 'string' &&
+      window.location.pathname.includes('/docs/') &&
+      !url.startsWith('../') &&
+      !url.startsWith('/') &&
+      !url.startsWith('http')
+    ) {
+      return `../${url}`;
+    }
+    return url;
+  }
+
+  /**
+   * Loads an image sprite via browser Image() and caches it by assetId.
+   * Safe no-op in headless JSC environments.
+   */
+  loadImageSprite(assetId) {
+    const spec = this.manifest[assetId];
+    if (!spec || spec.category !== 'sprite') return null;
+    if (this.imageSprites.has(assetId)) {
+      return this.imageSprites.get(assetId);
+    }
+    if (typeof Image === 'undefined') {
+      return null;
+    }
+    const img = new Image();
+    img._loaded = false;
+    img.onload = () => {
+      img._loaded = true;
+      this.loadStats.spritesLoaded += 1;
+    };
+    img.onerror = () => {
+      img._loaded = false;
+      this.loadStats.spritesFailed += 1;
+    };
+    img.src = this._resolveAssetUrl(spec.url);
+    this.imageSprites.set(assetId, img);
+    return img;
+  }
+
+  preloadImageSprites() {
+    const ids = Object.entries(this.manifest)
+      .filter(([, spec]) => spec.category === 'sprite' && spec.essential)
+      .map(([id]) => id);
+    return ids.map((id) => this.loadImageSprite(id));
+  }
+
+  getLoadedImage(assetId) {
+    const img = this.imageSprites.get(assetId);
+    if (img && img._loaded && img.naturalWidth > 0) {
+      return img;
+    }
+    return null;
   }
 
   /**
@@ -122,7 +198,7 @@ export class AssetManager {
 
     const promise = (async () => {
       try {
-        const resp = await fetch(entry.url);
+        const resp = await fetch(this._resolveAssetUrl(entry.url));
         if (!resp || !resp.ok) {
           throw new Error(`HTTP ${resp ? resp.status : 'error'} loading ${entry.url}`);
         }
@@ -164,6 +240,13 @@ export class AssetManager {
       if (!this.cache.has(id)) {
         if (spec.category === 'audio') {
           this.cache.set(id, this._createAudioEntry(id, spec));
+        } else if (spec.category === 'sprite') {
+          this.cache.set(id, {
+            id,
+            category: 'sprite',
+            url: spec.url,
+            loadedAt: Date.now(),
+          });
         } else {
           const assetRecord = this._createAtlasEntry(id, spec, offsetX);
           offsetX += spec.width;

@@ -20,6 +20,7 @@ export class IsometricRenderer {
     this.minimapCanvas = options.minimapCanvas || null;
     this.bridgePreviewCanvas = options.bridgePreviewCanvas || null;
     this.webglPipeline = options.webglPipeline || null;
+    this.assetManager = options.assetManager || null;
 
     this.skyCtx = this.skyCanvas ? this.skyCanvas.getContext('2d') : null;
     this.worldCtx = this.worldCanvas ? this.worldCanvas.getContext('2d') : null;
@@ -71,19 +72,45 @@ export class IsometricRenderer {
 
     const grad = ctx.createLinearGradient(0, 0, 0, h);
     grad.addColorStop(0, '#070b19');
-    grad.addColorStop(0.55, '#0f172a');
+    grad.addColorStop(0.55, '#0c1220');
     grad.addColorStop(1, '#1e1b4b');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
-    // Drifting Squall cloud strata
+    // Parallax Storm Sky Backdrop sprite (scale + slow atmospheric drift + camera parallax)
+    const backdrop = this.assetManager ? this.assetManager.getLoadedImage('sprite:squall_backdrop') : null;
+    if (backdrop) {
+      ctx.save();
+      const coverScale = Math.max(w / backdrop.naturalWidth, h / backdrop.naturalHeight) * 1.14;
+      const drawW = Math.round(backdrop.naturalWidth * coverScale);
+      const drawH = Math.round(backdrop.naturalHeight * coverScale);
+      const driftX = Math.sin(elapsedTime * 0.045) * 18;
+      const driftY = Math.cos(elapsedTime * 0.03) * 8;
+      const camParX = ((this.camera.x - w * 0.5) * 0.04);
+      const camParY = ((this.camera.y - h * 0.5) * 0.03);
+      const drawX = Math.round((w - drawW) * 0.5 + driftX + Math.max(-36, Math.min(36, camParX)));
+      const drawY = Math.round((h - drawH) * 0.5 + driftY + Math.max(-24, Math.min(24, camParY)));
+      ctx.globalAlpha = 0.72;
+      ctx.drawImage(backdrop, drawX, drawY, drawW, drawH);
+
+      // Subtle dark-navy vignette so foreground islands & cyan bridges pop cleanly
+      const vig = ctx.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.25, w * 0.5, h * 0.5, Math.max(w, h) * 0.75);
+      vig.addColorStop(0, 'rgba(12, 18, 32, 0.18)');
+      vig.addColorStop(1, 'rgba(7, 11, 25, 0.62)');
+      ctx.globalAlpha = 1.0;
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, w, h);
+      ctx.restore();
+    }
+
+    // Drifting Squall cloud strata & cyan horizon glow (#00e5ff)
     for (const c of this.clouds) {
       const cx = Math.round(((c.x + elapsedTime * c.speed) % 1.2 - 0.1) * w);
       const cy = Math.round(c.y * h);
       const rad = ctx.createRadialGradient(cx, cy, 10, cx, cy, c.r);
-      rad.addColorStop(0, 'rgba(56, 189, 248, 0.09)');
+      rad.addColorStop(0, 'rgba(0, 229, 255, 0.09)');
       rad.addColorStop(0.6, 'rgba(99, 102, 241, 0.04)');
-      rad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+      rad.addColorStop(1, 'rgba(12, 18, 32, 0)');
       ctx.fillStyle = rad;
       ctx.beginPath();
       ctx.arc(cx, cy, c.r, 0, Math.PI * 2);
@@ -401,17 +428,96 @@ export class IsometricRenderer {
     }
   }
 
+  _getPolygonBounds(poly) {
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const pt of poly) {
+      if (pt.x < minX) minX = pt.x;
+      if (pt.x > maxX) maxX = pt.x;
+      if (pt.y < minY) minY = pt.y;
+      if (pt.y > maxY) maxY = pt.y;
+    }
+    return { minX, minY, width: Math.max(1, maxX - minX), height: Math.max(1, maxY - minY) };
+  }
+
+  _drawClippedSpriteInPolygon(ctx, poly, img, tintStyle = null, strokeStyle = null, lineWidth = 1) {
+    if (!poly || poly.length < 3 || !img) return false;
+    const bounds = this._getPolygonBounds(poly);
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(poly[0].x, poly[0].y);
+    for (let i = 1; i < poly.length; i += 1) {
+      ctx.lineTo(poly[i].x, poly[i].y);
+    }
+    ctx.closePath();
+    ctx.clip();
+
+    // Slightly overscan sprite inside the hex/diamond clip so basalt texture fills cleanly edge-to-edge
+    const padX = bounds.width * 0.08;
+    const padY = bounds.height * 0.08;
+    ctx.drawImage(
+      img,
+      bounds.minX - padX,
+      bounds.minY - padY,
+      bounds.width + padX * 2,
+      bounds.height + padY * 2
+    );
+
+    if (tintStyle) {
+      ctx.fillStyle = tintStyle;
+      ctx.fillRect(bounds.minX, bounds.minY, bounds.width, bounds.height);
+    }
+    ctx.restore();
+
+    if (strokeStyle) {
+      this._drawPolygon(ctx, poly, null, strokeStyle, lineWidth);
+    }
+    return true;
+  }
+
   _renderIslandTile(ctx, item) {
     const { q, r, elevation, tile } = item;
     const poly = this.grid.getTilePolygon(q, r, elevation, this.camera);
     const cliffPx = (tile.cliffDepth || 2) * 11;
-    this._drawCliffExtrusion(ctx, poly, cliffPx, '#1e293b', '#0f172a');
+    this._drawCliffExtrusion(ctx, poly, cliffPx, '#182234', '#0c1220');
 
-    let fill = '#1e3a2f';
+    // Select Basalt Hex Tile texture variant (haven / rim / stone / vent_pad / eroded)
+    let spriteId = 'sprite:tile_basalt_clean';
+    let tint = tile.owner === 'enemy'
+      ? 'rgba(126, 34, 206, 0.22)'
+      : (tile.owner === 'player' ? 'rgba(0, 229, 255, 0.08)' : 'rgba(12, 18, 32, 0.14)');
     let stroke = 'rgba(148, 163, 184, 0.28)';
+
+    if (tile.eroded) {
+      spriteId = 'sprite:tile_basalt_eroded';
+      tint = 'rgba(245, 158, 11, 0.28)';
+      stroke = 'rgba(245, 158, 11, 0.85)';
+    } else if (tile.terrainType === 'haven') {
+      spriteId = 'sprite:tile_basalt_haven';
+      tint = tile.owner === 'enemy' ? 'rgba(168, 85, 247, 0.26)' : 'rgba(0, 229, 255, 0.16)';
+      stroke = tile.owner === 'enemy' ? 'rgba(192, 132, 252, 0.55)' : 'rgba(0, 229, 255, 0.50)';
+    } else if (tile.terrainType === 'vent_pad') {
+      spriteId = 'sprite:tile_basalt_crater';
+      tint = 'rgba(0, 229, 255, 0.18)';
+      stroke = 'rgba(0, 229, 255, 0.45)';
+    } else if (tile.terrainType === 'rim' || tile.terrainType === 'stone') {
+      spriteId = 'sprite:tile_basalt_cracked';
+    } else if (((q * 7 + r * 13) & 3) === 0) {
+      spriteId = 'sprite:tile_basalt_cracked';
+    }
+
+    const tileImg = this.assetManager ? this.assetManager.getLoadedImage(spriteId) : null;
+    if (tileImg) {
+      this._drawClippedSpriteInPolygon(ctx, poly, tileImg, tint, stroke, tile.eroded ? 2 : 1);
+      return;
+    }
+
+    // Canvas 2D fallback when textures are still loading or in headless mode
+    let fill = '#1e3a2f';
     if (tile.terrainType === 'haven') {
       fill = tile.owner === 'enemy' ? '#3b1d4a' : '#2d4a3e';
-      stroke = 'rgba(250, 204, 21, 0.45)';
     } else if (tile.terrainType === 'rim') {
       fill = tile.owner === 'enemy' ? '#2e223d' : '#263c36';
     } else if (tile.terrainType === 'stone') {
@@ -419,46 +525,55 @@ export class IsometricRenderer {
     } else if (tile.terrainType === 'vent_pad') {
       fill = '#164e63';
     }
-
     if (tile.eroded) {
       fill = '#451a03';
-      stroke = 'rgba(245, 158, 11, 0.85)';
     }
-
     this._drawPolygon(ctx, poly, fill, stroke, tile.eroded ? 2 : 1);
   }
 
   _renderBridgeTile(ctx, item) {
     const { q, r, elevation, bridge } = item;
     const poly = this.grid.getTilePolygon(q, r, elevation, this.camera, 0.88);
-    this._drawCliffExtrusion(ctx, poly, 8, '#334155', '#1e293b');
+    this._drawCliffExtrusion(ctx, poly, 8, '#1e293b', '#0c1220');
 
-    let fill = '#64748b';
-    let stroke = '#94a3b8';
+    let spriteId = 'sprite:bridge_solid';
+    let tint = bridge.owner === 'enemy' ? 'rgba(168, 85, 247, 0.24)' : 'rgba(0, 229, 255, 0.12)';
+    let stroke = bridge.owner === 'enemy' ? '#c084fc' : '#00e5ff';
+
     if (bridge.state === 'cracked') {
-      fill = '#78350f';
+      spriteId = 'sprite:bridge_cracked';
+      tint = 'rgba(245, 158, 11, 0.26)';
       stroke = '#f59e0b';
     } else if (bridge.state === 'stabilizing') {
-      fill = '#475569';
+      spriteId = 'sprite:bridge_stabilizing';
+      tint = 'rgba(0, 229, 255, 0.20)';
       stroke = '#38bdf8';
-    } else if (bridge.state === 'solid') {
-      fill = bridge.owner === 'enemy' ? '#4c1d95' : '#334155';
-      stroke = bridge.owner === 'enemy' ? '#c084fc' : '#bae6fd';
     } else if (bridge.state === 'crumbling') {
-      fill = '#7f1d1d';
+      spriteId = 'sprite:bridge_cracked';
+      tint = 'rgba(239, 68, 68, 0.36)';
       stroke = '#f87171';
     }
 
-    this._drawPolygon(ctx, poly, fill, stroke, 1.5);
+    const bridgeImg = this.assetManager ? this.assetManager.getLoadedImage(spriteId) : null;
+    if (bridgeImg) {
+      this._drawClippedSpriteInPolygon(ctx, poly, bridgeImg, tint, stroke, 1.5);
+    } else {
+      let fill = '#64748b';
+      if (bridge.state === 'cracked') fill = '#78350f';
+      else if (bridge.state === 'stabilizing') fill = '#475569';
+      else if (bridge.state === 'solid') fill = bridge.owner === 'enemy' ? '#4c1d95' : '#334155';
+      else if (bridge.state === 'crumbling') fill = '#7f1d1d';
+      this._drawPolygon(ctx, poly, fill, stroke, 1.5);
+    }
 
-    // Draw fracture lines if cracked or stabilizing
+    // Draw stabilization progress bar if cracked or stabilizing
     const center = this.grid.gridToScreen(q, r, elevation, this.camera);
     if (bridge.state === 'cracked' || bridge.state === 'stabilizing') {
       const pct = Math.min(1, bridge.stabilityTimer / Math.max(0.1, bridge.stabilizeDuration));
       const bw = Math.round(24 * this.camera.zoom);
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+      ctx.fillStyle = 'rgba(12, 18, 32, 0.85)';
       ctx.fillRect(center.x - Math.round(bw / 2), center.y - 4, bw, 4);
-      ctx.fillStyle = bridge.state === 'cracked' ? '#f59e0b' : '#38bdf8';
+      ctx.fillStyle = bridge.state === 'cracked' ? '#f59e0b' : '#00e5ff';
       ctx.fillRect(center.x - Math.round(bw / 2), center.y - 4, Math.round(bw * pct), 4);
     }
   }
@@ -527,7 +642,71 @@ export class IsometricRenderer {
       ctx.stroke();
     }
 
-    // Base pedestal
+    // High-detail cyan-lit Structure sprite overlay (tower, outpost/barricade, workshop, generator/altar)
+    const structSpriteMap = {
+      tower: 'sprite:struct_tower',
+      outpost: 'sprite:struct_outpost',
+      barricade: 'sprite:struct_outpost',
+      workshop: 'sprite:struct_workshop',
+      generator: 'sprite:struct_generator',
+      altar: 'sprite:struct_generator',
+    };
+    const structSpriteId = structSpriteMap[structure.structureType] || 'sprite:struct_tower';
+    const structImg = this.assetManager ? this.assetManager.getLoadedImage(structSpriteId) : null;
+
+    if (structImg) {
+      const targetH = Math.round((structure.structureType === 'altar' || structure.structureType === 'generator' ? 54 : 46) * z);
+      const aspect = structImg.naturalWidth / Math.max(1, structImg.naturalHeight);
+      const targetW = Math.round(targetH * aspect);
+
+      // Subtle faction emissive ground halo under the structure
+      const haloGrad = ctx.createRadialGradient(center.x, center.y, 2, center.x, center.y, Math.round(22 * z));
+      haloGrad.addColorStop(0, structure.owner === 'enemy' ? 'rgba(244, 63, 94, 0.35)' : 'rgba(0, 229, 255, 0.32)');
+      haloGrad.addColorStop(1, 'rgba(12, 18, 32, 0)');
+      ctx.fillStyle = haloGrad;
+      ctx.beginPath();
+      ctx.ellipse(center.x, center.y + Math.round(2 * z), Math.round(22 * z), Math.round(11 * z), 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.drawImage(
+        structImg,
+        Math.round(center.x - targetW * 0.5),
+        Math.round(center.y - targetH + 10 * z),
+        targetW,
+        targetH
+      );
+
+      // Faction emissive crest pip
+      ctx.fillStyle = faction.primaryColor;
+      ctx.beginPath();
+      ctx.arc(center.x, Math.round(center.y - targetH + 14 * z), Math.round(3.5 * z), 0, Math.PI * 2);
+      ctx.fill();
+
+      const attack = world.getComponent(id, 'Attack');
+      if (consumer && !consumer.powered) {
+        ctx.fillStyle = '#f87171';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('⚡OFF', center.x, center.y - Math.round(targetH - 4 * z));
+      } else if (attack && attack.frozenTimer > 0) {
+        ctx.fillStyle = '#93c5fd';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('❄️ICE', center.x, center.y - Math.round(targetH - 4 * z));
+      }
+      if (structure.structureType === 'altar' && altar && altar.ritualActive) {
+        ctx.strokeStyle = '#00e5ff';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(center.x, 0);
+        ctx.lineTo(center.x, center.y - 10);
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
+
+    // Fallback Canvas 2D vector base pedestal
     ctx.fillStyle = structure.owner === 'enemy' ? '#311042' : '#1e293b';
     ctx.strokeStyle = faction.primaryColor;
     ctx.lineWidth = 2;
