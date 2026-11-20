@@ -254,6 +254,21 @@ export class LockstepCommandManager {
       );
     }
 
+    if (type === 'TRIGGER_WEATHER') {
+      const weatherSys = this.world.getResource('weatherSystem');
+      if (!weatherSys) return { ok: false, reason: 'No WeatherHazardSystem registered' };
+      if (payload.kind) {
+        return weatherSys.spawnHazard(
+          this.world,
+          payload.kind,
+          payload.q ?? 0,
+          payload.r ?? 0,
+          payload.options || {}
+        );
+      }
+      return weatherSys.triggerSquallFront(this.world);
+    }
+
     return { ok: false, reason: `Unknown command type: ${type}` };
   }
 

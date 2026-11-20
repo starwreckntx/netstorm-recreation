@@ -74,6 +74,7 @@ export class StateSnapshotManager {
     const combatSys = world.getResource('combatSystem');
     const progSys = world.getResource('progressionSystem');
     const aspectSpellSys = world.getResource('aspectSpellSystem');
+    const weatherSys = world.getResource('weatherSystem');
 
     const tileIndex = world.getResource('tileIndex');
     const islands = world.getResource('islands');
@@ -134,6 +135,7 @@ export class StateSnapshotManager {
             }
           : null,
         aspectSpellSystem: aspectSpellSys ? aspectSpellSys.serialize() : null,
+        weatherSystem: weatherSys ? weatherSys.serialize() : null,
       },
     };
 
@@ -279,6 +281,11 @@ export class StateSnapshotManager {
     const aspectSpellSys = world.getResource('aspectSpellSystem');
     if (aspectSpellSys && sys.aspectSpellSystem) {
       aspectSpellSys.deserialize(sys.aspectSpellSystem);
+    }
+
+    const weatherSys = world.getResource('weatherSystem');
+    if (weatherSys && sys.weatherSystem) {
+      weatherSys.deserialize(sys.weatherSystem);
     }
 
     const energySys = world.getResource('energySystem');

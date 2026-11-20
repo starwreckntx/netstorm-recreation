@@ -51,6 +51,10 @@ import {
   resolveSpellId,
   castAspectSpell,
 } from './systems/AspectSpellSystem.js';
+import {
+  WeatherHazardSystem,
+  WEATHER_HAZARD_CATALOG,
+} from './systems/WeatherHazardSystem.js';
 import { MapEditorSystem, EDITOR_BRUSH_MODES } from './world/MapEditorSystem.js';
 import { WebAudioSystem } from './audio/WebAudioSystem.js';
 import { AssetManager, LockstepCommandManager } from './assets/AssetManager.js';
@@ -78,6 +82,7 @@ export function createDriftspireSession(options = {}) {
   const energySystem = new EnergyManagementSystem(grid);
   const aerialSystem = new AerialSiegeSystem(grid);
   const combatSystem = new CombatSystem(grid);
+  const weatherSystem = new WeatherHazardSystem(grid, { seed: options.weatherSeed ?? 7331 });
   const aspectSpellSystem = new AspectSpellSystem(grid);
   const wardenBindingSystem = new WardenBindingSystem(grid, pathfinder);
   const progressionSystem = new ProgressionSystem(grid, {
@@ -114,6 +119,7 @@ export function createDriftspireSession(options = {}) {
   world.addSystem(energySystem, 30);
   world.addSystem(aerialSystem, 32);
   world.addSystem(combatSystem, 35);
+  world.addSystem(weatherSystem, 36);
   world.addSystem(aspectSpellSystem, 38);
   world.addSystem(wardenBindingSystem, 40);
   world.addSystem(progressionSystem, 45);
@@ -188,6 +194,8 @@ export function createDriftspireSession(options = {}) {
     spawnAerialUnit: (owner, faction, unitType, opts) =>
       spawnAerialUnit(world, grid, owner, faction, unitType, opts),
     combatSystem,
+    weatherSystem,
+    spawnWeatherHazard: (kind, q, r, opts) => weatherSystem.spawnHazard(world, kind, q, r, opts),
     aspectSpellSystem,
     castAspectSpell: (owner, spellId, targetQ, targetR, opts) =>
       aspectSpellSystem.castAspectSpell(world, owner, spellId, targetQ, targetR, opts),

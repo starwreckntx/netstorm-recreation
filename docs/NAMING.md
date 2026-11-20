@@ -27,5 +27,19 @@ None of the elemental factions is universal.
 | `rain` | Keepers of Rain | Hailcaster (slow, freeze) | Glacier Wall | Sleet Drake | `rain_whiteout` |
 | `thunder` | Lords of Thunder | Arc Pylon (chain) | Static Pylon | Ion Kite | `thunder_lash` |
 
+## Weather hazards, campaign progression & multiplayer systems
+| Concept | Name |
+|---|---|
+| Roaming sky whirlwind hazard | **Sky Funnel** (`sky_funnel`) |
+| Localized storm lightning strike | **Squall Bolt** (`squall_bolt`) |
+| Temporary island-edge weathering | **Rim Erosion** (`rim_erosion`) |
+| Storm-driven Aether Vent boost | **Aether Surge** (`aether_surge`) |
+| Persistent campaign world map | **Squall Atlas** (`CampaignWorldMap`) |
+| Cross-mission relics | **Basalt Heartstone**, **Kestrel Compass**, **Frostlens Prism**, **Fulcrum Coil** |
+| Warden rank tiers | **Initiate**, **Bridgewright**, **Squallkeeper**, **Arch-Warden** |
+| Matchmaking & WebRTC signaling lobby | **Squall Signaling Lobby** (`MatchmakingLobbySystem`) |
+| Spectator replay viewer | **Chronicle Theater** |
+| Real-time FPS / ECS tick profiler | **Pulse Telemetry** |
+
 ## Adding new content
 Invent the name. Add it to this file in the same change. If `lint-names` flags a word you believe is generic, raise it with the user rather than editing the banned list yourself.

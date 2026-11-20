@@ -21,7 +21,7 @@ export const DEFAULT_STEER_CONFIG = {
 };
 
 export const GATE_META = {
-  "currentGate": "G12",
+  "currentGate": "G13",
   "gateStatus": "in_progress",
   "completedGates": [
     "G0",
@@ -35,9 +35,10 @@ export const GATE_META = {
     "G8",
     "G9",
     "G10",
-    "G11"
+    "G11",
+    "G12"
   ],
-  "gateName": "Dynamic Squall Weather Hazards, Island Edge Erosion & Sky Whirlwinds"
+  "gateName": "Persistent Campaign World Map, Knowledge Tree & Cross-Mission Relics"
 };
 
 export const steerConfig = {

@@ -347,6 +347,48 @@ export class IsometricRenderer {
       }
     }
 
+    // 3b. Render Dynamic Squall Weather Hazards (Sky Funnels, Squall Bolts, Aether Surges)
+    const weatherSys = world.getResource('weatherSystem');
+    if (weatherSys && typeof weatherSys.getActiveHazards === 'function') {
+      const z = this.camera.zoom;
+      for (const haz of weatherSys.getActiveHazards()) {
+        const scr = this.grid.gridToScreen(haz.visualQ ?? haz.q, haz.visualR ?? haz.r, 1.35, this.camera);
+        ctx.save();
+        if (haz.kind === 'sky_funnel') {
+          const pulse = 1 + 0.12 * Math.sin(world.elapsedTime * 8);
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+          ctx.lineWidth = 2.5;
+          for (let ring = 0; ring < 3; ring += 1) {
+            const rx = Math.round((12 + ring * 7) * z * pulse);
+            const ry = Math.round((6 + ring * 3.5) * z * pulse);
+            ctx.beginPath();
+            ctx.ellipse(scr.x, scr.y - ring * 9 * z, rx, ry, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.fillStyle = '#bae6fd';
+          ctx.font = 'bold 10px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('🌪️ FUNNEL', scr.x, scr.y - Math.round(32 * z));
+        } else if (haz.kind === 'squall_bolt') {
+          ctx.strokeStyle = '#e9d5ff';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(scr.x + 8, scr.y - 68 * z);
+          ctx.lineTo(scr.x - 6, scr.y - 34 * z);
+          ctx.lineTo(scr.x + 4, scr.y - 18 * z);
+          ctx.lineTo(scr.x, scr.y);
+          ctx.stroke();
+        } else if (haz.kind === 'aether_surge') {
+          ctx.strokeStyle = 'rgba(52, 211, 153, 0.8)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(scr.x, scr.y, Math.round(24 * z), Math.round(12 * z), 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
     // 4. Render WebGL2 / GPU Storm Shader & Elemental Particle Layer (Design §3.2, §7.2)
     const webgl = this.webglPipeline || world.getResource('webglPipeline');
     if (webgl) {
@@ -378,7 +420,12 @@ export class IsometricRenderer {
       fill = '#164e63';
     }
 
-    this._drawPolygon(ctx, poly, fill, stroke, 1);
+    if (tile.eroded) {
+      fill = '#451a03';
+      stroke = 'rgba(245, 158, 11, 0.85)';
+    }
+
+    this._drawPolygon(ctx, poly, fill, stroke, tile.eroded ? 2 : 1);
   }
 
   _renderBridgeTile(ctx, item) {
