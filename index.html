@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NetStorm: Islands at War — Browser Recreation (Nimbus Engine)</title>
+  <title>Driftspire</title>
   <style>
     :root {
       --bg-deep: #0b1021;
       --panel-bg: rgba(13, 20, 38, 0.88);
       --panel-border: rgba(110, 168, 254, 0.32);
-      --accent-sun: #f7b955;
+      --accent-stone: #f7b955;
       --accent-wind: #5eead4;
       --accent-rain: #60a5fa;
       --accent-thunder: #c084fc;
@@ -190,7 +190,7 @@
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.06em;
-      color: var(--accent-sun);
+      color: var(--accent-stone);
     }
 
     .tool-grid {
@@ -228,7 +228,7 @@
 
     .tool-cost {
       font-size: 11px;
-      color: var(--accent-sun);
+      color: var(--accent-stone);
       font-weight: 600;
     }
 
@@ -330,7 +330,7 @@
       padding: 8px 18px;
       border-radius: 999px;
       background: rgba(15, 23, 42, 0.92);
-      border: 1px solid var(--accent-sun);
+      border: 1px solid var(--accent-stone);
       color: #fef08a;
       font-size: 13px;
       font-weight: 600;
@@ -353,35 +353,35 @@
     <header id="top-hud">
       <div class="brand-block">
         <div>
-          <div class="brand-title">⚡ NETSTORM: ISLANDS AT WAR</div>
-          <div class="brand-sub" id="hud-subtitle">Nimbus Sky Archipelago • ECS + Dual Isometric + WebGL2 Engine</div>
+          <div class="brand-title">⚡ DRIFTSPIRE</div>
+          <div class="brand-sub" id="hud-subtitle">Squall Sky Archipelago • ECS + Dual Isometric + WebGL2 Engine</div>
         </div>
       </div>
 
       <div class="hud-stats">
         <div class="stat-pill">
-          <span class="stat-label">Storm Crystals</span>
+          <span class="stat-label">Aether Shards</span>
           <span class="stat-value" id="hud-crystals">750</span>
         </div>
         <div class="stat-pill">
-          <span class="stat-label">Fury</span>
-          <span class="stat-value" id="hud-faction">SUN</span>
+          <span class="stat-label">Aspect</span>
+          <span class="stat-value" id="hud-faction">STONE</span>
         </div>
         <div class="stat-pill">
           <span class="stat-label">Power Grid</span>
           <span class="stat-value" id="hud-energy">0 / 0</span>
         </div>
         <div class="stat-pill">
-          <span class="stat-label">Golems</span>
-          <span class="stat-value" id="hud-golems">1</span>
+          <span class="stat-label">Haulers</span>
+          <span class="stat-value" id="hud-haulers">1</span>
         </div>
         <div class="stat-pill">
           <span class="stat-label">Aerial</span>
           <span class="stat-value" id="hud-aerial">0</span>
         </div>
         <div class="stat-pill">
-          <span class="stat-label">Sacrifices</span>
-          <span class="stat-value" id="hud-sacrifices">0</span>
+          <span class="stat-label">Bindings</span>
+          <span class="stat-value" id="hud-bindings">0</span>
         </div>
       </div>
 
@@ -392,13 +392,13 @@
         <button class="hud-btn" id="room-sync-pill" style="border-color:#38bdf8;color:#7dd3fc;" title="BroadcastChannel &amp; Lockstep Room Sync Status">🌐 Room Sync</button>
         <button class="hud-btn" id="btn-save-checkpoint" style="border-color:#a78bfa;color:#c4b5fd;" title="Save Deterministic World Snapshot Checkpoint">💾 Save Checkpoint</button>
         <button class="hud-btn" id="btn-restore-checkpoint" style="border-color:#f472b6;color:#f9a8d4;" title="Restore Saved World Snapshot Checkpoint">⏪ Restore Checkpoint</button>
-        <button class="hud-btn" id="btn-center-camera" title="Center Camera on High Priest [Space]">Center [Space]</button>
-        <button class="hud-btn" id="btn-capture-priest" title="Dispatch Transport to Capture Stunned Enemy Priest [C]">Capture Priest [C]</button>
+        <button class="hud-btn" id="btn-center-camera" title="Center Camera on Warden [Space]">Center [Space]</button>
+        <button class="hud-btn" id="btn-capture-warden" title="Dispatch Transport to Capture Stunned Enemy Warden [C]">Capture Warden [C]</button>
         <button class="hud-btn active" id="btn-toggle-steer-drawer">🧭 Gate &amp; Steer [<span id="hud-gate-badge">G11</span>]</button>
       </div>
     </header>
 
-    <div id="event-banner" class="hidden">Welcome to Nimbus</div>
+    <div id="event-banner" class="hidden">Welcome to Squall</div>
 
     <!-- Left Dock -->
     <aside id="left-dock">
@@ -408,7 +408,7 @@
           <span id="tutorial-progress-badge">🎓 STEP 1/5</span>
         </div>
         <div id="tutorial-step-title" style="font-size:12px;font-weight:700;color:#fde68a;margin-bottom:3px;">
-          Step 1: Select &amp; Rotate a Tetris Bridge Piece
+          Step 1: Select &amp; Rotate a Tetromino Bridge Piece
         </div>
         <div id="tutorial-step-instruction" style="font-size:11px;color:var(--text-dim);line-height:1.35;margin-bottom:6px;">
           Select the Bridge tool [1] and press [R] (or click Rotate) to orient your polyomino bridge segment.
@@ -439,15 +439,15 @@
             <span class="tool-cost">20 💎</span>
           </button>
           <button class="tool-btn" data-tool="generator">
-            <span>[2] Sun Temple (Energy)</span>
+            <span>[2] Aether Generator</span>
             <span class="tool-cost">100 💎</span>
           </button>
           <button class="tool-btn" data-tool="workshop">
-            <span>[3] Workshop (+Golem)</span>
+            <span>[3] Workshop (+Hauler)</span>
             <span class="tool-cost">150 💎</span>
           </button>
           <button class="tool-btn" data-tool="tower">
-            <span>[4] Fury Attack Tower</span>
+            <span>[4] Aspect Attack Tower</span>
             <span class="tool-cost">140 💎</span>
           </button>
           <button class="tool-btn" data-tool="barricade">
@@ -455,7 +455,7 @@
             <span class="tool-cost">90 💎</span>
           </button>
           <button class="tool-btn" data-tool="altar">
-            <span>[6] Altar of Sacrifice</span>
+            <span>[6] Binding Altar</span>
             <span class="tool-cost">220 💎</span>
           </button>
           <button class="tool-btn" data-tool="outpost">
@@ -463,15 +463,15 @@
             <span class="tool-cost">80 💎</span>
           </button>
           <button class="tool-btn" data-tool="aerial" id="btn-spawn-aerial">
-            <span>🦅 [8] Man O' War</span>
+            <span>🦅 [8] Basalt Barge</span>
             <span class="tool-cost">160 💎</span>
           </button>
-          <button class="tool-btn" data-tool="priest">
-            <span>[P] Move High Priest</span>
+          <button class="tool-btn" data-tool="warden">
+            <span>[P] Move Warden</span>
             <span class="tool-cost">CMD</span>
           </button>
           <button class="tool-btn" data-tool="spell" id="btn-cast-spell">
-            <span>⚡ Cast Fury Spell [F]</span>
+            <span>⚡ Cast Aspect Spell [F]</span>
             <span class="tool-cost">120 💎</span>
           </button>
           <button class="tool-btn" data-tool="sculpt" id="btn-cycle-sculpt">
@@ -487,7 +487,7 @@
           <span id="tech-tier-badge">Tier 1</span>
         </div>
         <div id="tech-list" style="font-size:12px;color:var(--text-dim);line-height:1.45;">
-          Sacrifice captured enemy High Priests at an Altar to unlock higher-tier Fury technologies.
+          Binding captured enemy Wardens at an Altar to unlock higher-tier Aspect technologies.
         </div>
       </div>
     </aside>
@@ -496,7 +496,7 @@
     <aside id="bottom-right-dock">
       <div class="dock-card">
         <div class="card-header">
-          <span>🗺️ Nimbus Radar</span>
+          <span>🗺️ Squall Radar</span>
           <span id="topology-badge">HEX-ISO</span>
         </div>
         <canvas id="minimap-canvas" width="224" height="140"></canvas>
@@ -506,7 +506,7 @@
           <span>🔍 Tile &amp; Entity Inspector</span>
           <span id="cursor-coords">(0, 0)</span>
         </div>
-        <div id="tile-inspector">Hover any floating island tile, storm geyser, or bridge segment.</div>
+        <div id="tile-inspector">Hover any floating island tile, aether vent, or bridge segment.</div>
       </div>
     </aside>
 
@@ -525,23 +525,23 @@
       <div class="steer-field">
         <label for="steer-scenario">Campaign / Skirmish Scenario (Gate G8)</label>
         <select id="steer-scenario">
-          <option value="mission_1_sun_sanctuary">Mission 1: Sun Sanctuary Awakening (4 Isles)</option>
+          <option value="mission_1_stone_haven">Mission 1: Stone Haven Awakening (4 Isles)</option>
           <option value="mission_2_tempest_crossing">Mission 2: Tempest Crossing (5 Isles)</option>
-          <option value="mission_3_four_furies">Mission 3: Duel of the Four Furies (6 Isles)</option>
+          <option value="mission_3_four_aspects">Mission 3: Duel of the Four Aspects (6 Isles)</option>
         </select>
       </div>
 
       <div class="steer-field">
-        <label for="steer-ai-difficulty">AI Siege Planner Difficulty (Blueprint §6.4)</label>
+        <label for="steer-ai-difficulty">AI Siege Planner Difficulty (Design §6.4)</label>
         <select id="steer-ai-difficulty">
           <option value="relaxed">Relaxed (Novice Sky)</option>
-          <option value="standard" selected>Standard (Nimbus Tactician)</option>
+          <option value="standard" selected>Standard (Squall Tactician)</option>
           <option value="aggressive">Aggressive (Tempest Warlord)</option>
         </select>
       </div>
 
       <div class="steer-field">
-        <label for="steer-topology">Grid Topology (Blueprint §4.1–4.3)</label>
+        <label for="steer-topology">Grid Topology (Design §4.1–4.3)</label>
         <select id="steer-topology">
           <option value="hex-isometric">hex-isometric (6-way axial hex)</option>
           <option value="square-isometric">square-isometric (4/8-way diamond)</option>
@@ -549,9 +549,9 @@
       </div>
 
       <div class="steer-field">
-        <label for="steer-faction">Elemental Fury Faction (Blueprint §2.1)</label>
+        <label for="steer-faction">Elemental Aspect Faction (Design §2.1)</label>
         <select id="steer-faction">
-          <option value="sun">Sun (Universal Power &amp; Solar Artillery)</option>
+          <option value="stone">Stone (Basalt Splash Artillery)</option>
           <option value="wind">Wind (Rapid Aerial Crossbows &amp; Gusts)</option>
           <option value="rain">Rain (Frost Shields &amp; Hail Cannons)</option>
           <option value="thunder">Thunder (Chain Lightning Spires)</option>
@@ -571,14 +571,14 @@
       <div class="steer-field">
         <label>
           <input type="checkbox" id="steer-webgl" checked />
-          Enable WebGL2 Storm Shaders &amp; GPU Particles (Blueprint §3.2)
+          Enable WebGL2 Storm Shaders &amp; GPU Particles (Design §3.2)
         </label>
       </div>
 
       <div class="steer-field">
         <label>
           <input type="checkbox" id="steer-audio" checked />
-          Enable Web Audio Soundscape (Blueprint §9)
+          Enable Web Audio Soundscape (Design §9)
         </label>
       </div>
 
@@ -588,7 +588,7 @@
       </div>
 
       <div class="steer-field">
-        <label>Deterministic Lockstep Command Tail (Blueprint §8/§9):</label>
+        <label>Deterministic Lockstep Command Tail (Design §8/§9):</label>
         <div class="cli-box" id="lockstep-log-preview" style="max-height:96px;overflow-y:auto;">[Tick 0] World initialized</div>
       </div>
     </aside>

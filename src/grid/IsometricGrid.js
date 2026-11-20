@@ -1,4 +1,4 @@
-// Dual-Topology Isometric Grid Math — Blueprint §3.1, §4.1, §4.2, §4.3, §7.1
+// Dual-Topology Isometric Grid Math — Design §3.1, §4.1, §4.2, §4.3, §7.1
 // Supports both "hex-isometric" (6-way axial hex coordinates q,r) and
 // "square-isometric" (4/8-way diamond coordinates q,r) with runtime Steer switching.
 
@@ -65,7 +65,7 @@ export class IsometricGrid {
 
   /**
    * Projects logical grid coordinates (q, r, elevation) to 2D isometric screen coordinates.
-   * Snaps screen coordinates to integers via Math.round per Blueprint §3.1 & §7.1.
+   * Snaps screen coordinates to integers via Math.round per Design §3.1 & §7.1.
    */
   gridToScreen(q, r, elevation = 0, camera = null) {
     const tw = this.tileWidth;
@@ -82,7 +82,7 @@ export class IsometricGrid {
       worldX = (q + r * 0.5) * (tw * 0.75);
       worldY = r * (th * 0.75) - elevOffset;
     } else {
-      // Standard 2:1 diamond square-isometric projection (Blueprint §4.1)
+      // Standard 2:1 diamond square-isometric projection (Design §4.1)
       worldX = (q - r) * (tw * 0.5);
       worldY = (q + r) * (th * 0.5) - elevOffset;
     }
@@ -173,7 +173,7 @@ export class IsometricGrid {
   }
 
   /**
-   * Computes grid distance between two tiles (Blueprint §6.2).
+   * Computes grid distance between two tiles (Design §6.2).
    * In hex-isometric mode, uses axial cube distance; in square-isometric, uses Manhattan (or Chebyshev if diagonal).
    */
   distance(q1, r1, q2, r2, includeDiagonals = false) {
@@ -255,7 +255,7 @@ export class IsometricGrid {
   }
 
   /**
-   * Painter's algorithm Z-order comparator for back-to-front isometric rendering (Blueprint §4.1).
+   * Painter's algorithm Z-order comparator for back-to-front isometric rendering (Design §4.1).
    */
   compareDepth(itemA, itemB) {
     const depthA = this.topology === 'hex-isometric'

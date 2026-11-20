@@ -1,7 +1,7 @@
-// Stationary & Aerial Combat + Elemental Defense System — Blueprint §1, §2.1, §5
-// Processes autonomous attacks from powered offensive structures (Sun Cannon splash artillery,
-// Wind Crossbow multi-bolt repeater, Rain Ice Tower cryo-beam & tower freeze,
-// Thunder Spire 3-jump chain lightning), aerial siege bombardment, defensive shields, and Priest stunning.
+// Stationary & Aerial Combat + Elemental Defense System — Design §1, §2.1, §5
+// Processes autonomous attacks from powered offensive structures (Stone Mortar splash artillery,
+// Gale Repeater multi-bolt repeater, Hailcaster cryo-beam & tower freeze,
+// Arc Pylon 3-jump chain lightning), aerial siege bombardment, defensive shields, and Warden stunning.
 
 import { tileKey } from '../grid/IsometricGrid.js';
 
@@ -26,9 +26,9 @@ export class CombatSystem {
   }
 
   /**
-   * Applies damage to a target entity, honoring Defense shields/armor and the NetStorm
-   * High Priest rule: reducing a High Priest to 0 HP stuns/incapacitates them for capture
-   * rather than destroying the entity outright (Blueprint §2.1).
+   * Applies damage to a target entity, honoring Defense shields/armor and the Driftspire
+   * Warden rule: reducing a Warden to 0 HP stuns/incapacitates them for capture
+   * rather than destroying the entity outright (Design §2.1).
    */
   applyDamage(world, targetId, rawDamage, attackerInfo = {}) {
     if (!world.hasEntity(targetId)) return { hit: false };
@@ -47,27 +47,27 @@ export class CombatSystem {
 
     health.hp = Math.max(0, health.hp - dmg);
 
-    const priest = world.getComponent(targetId, 'Priest');
-    if (priest && health.hp <= 0) {
-      // High Priest enters incapacitated/stunned state for Transport capture (Blueprint §2.1)
+    const warden = world.getComponent(targetId, 'Warden');
+    if (warden && health.hp <= 0) {
+      // Warden enters incapacitated/stunned state for Transport capture (Design §2.1)
       health.hp = 1;
-      if (priest.state !== 'stunned' && priest.state !== 'carried' && priest.state !== 'sacrificed') {
-        priest.state = 'stunned';
-        priest.stunTimer = priest.stunDuration || 18.0;
+      if (warden.state !== 'stunned' && warden.state !== 'carried' && warden.state !== 'bound') {
+        warden.state = 'stunned';
+        warden.stunTimer = warden.stunDuration || 18.0;
         const mov = world.getComponent(targetId, 'Movement');
         if (mov) {
           mov.path = [];
           mov.pathIndex = 0;
         }
-        world.emit('priest:stunned', {
-          priestId: targetId,
-          owner: priest.owner,
+        world.emit('warden:stunned', {
+          wardenId: targetId,
+          owner: warden.owner,
           attackerOwner: attackerInfo.owner || null,
           q: pos ? pos.q : 0,
           r: pos ? pos.r : 0,
         });
       }
-      return { hit: true, stunnedPriest: true, destroyed: false };
+      return { hit: true, stunnedWarden: true, destroyed: false };
     }
 
     if (health.hp <= 0) {
@@ -80,7 +80,7 @@ export class CombatSystem {
         const bridgeSys = world.getResource('bridgeSystem');
         if (bridgeSys) {
           bridgeSys.destroyBridgeTile(world, pos.q, pos.r, 'combat');
-          return { hit: true, stunnedPriest: false, destroyed: true };
+          return { hit: true, stunnedWarden: false, destroyed: true };
         }
       }
       if (tileIndex && pos) {
@@ -102,10 +102,10 @@ export class CombatSystem {
         targetId,
         attackerOwner: attackerInfo.owner || null,
       });
-      return { hit: true, stunnedPriest: false, destroyed: true };
+      return { hit: true, stunnedWarden: false, destroyed: true };
     }
 
-    return { hit: true, stunnedPriest: false, destroyed: false };
+    return { hit: true, stunnedWarden: false, destroyed: false };
   }
 
   _getEntityOwner(world, entityId) {
@@ -113,7 +113,7 @@ export class CombatSystem {
     if (st) return st.owner;
     const au = world.getComponent(entityId, 'AerialUnit');
     if (au) return au.owner;
-    const pr = world.getComponent(entityId, 'Priest');
+    const pr = world.getComponent(entityId, 'Warden');
     if (pr) return pr.owner;
     const rg = world.getComponent(entityId, 'ResourceGatherer');
     if (rg) return rg.owner;
@@ -127,7 +127,7 @@ export class CombatSystem {
   /**
    * Selects the highest-priority enemy target in range [minRange, range].
    * Priority:
-   *   1. Active (non-stunned) enemy High Priest
+   *   1. Active (non-stunned) enemy Warden
    *   2. Enemy Aerial Siege Units (`AerialUnit`) & offensive towers (`Attack`)
    *   3. Enemy mobile units (`ResourceGatherer`) & support structures (`Structure`)
    *   4. Enemy bridges (`BridgeTile`, when `attack.canTargetBridges` is true)
@@ -146,9 +146,9 @@ export class CombatSystem {
       const tOwner = this._getEntityOwner(world, tid);
       if (!tOwner || tOwner === attack.owner || tOwner === 'neutral') continue;
 
-      // Do not target already stunned/carried/sacrificed Priests (awaiting capture!)
-      const priest = world.getComponent(tid, 'Priest');
-      if (priest && (priest.state === 'stunned' || priest.state === 'carried' || priest.state === 'sacrificed')) {
+      // Do not target already stunned/carried/bound Wardens (awaiting capture!)
+      const warden = world.getComponent(tid, 'Warden');
+      if (warden && (warden.state === 'stunned' || warden.state === 'carried' || warden.state === 'bound')) {
         continue;
       }
 
@@ -166,7 +166,7 @@ export class CombatSystem {
       if (dist < minRange || dist > attack.range) continue;
 
       let priority = 10;
-      if (priest) {
+      if (warden) {
         priority = 100;
       } else if (isAerialTarget) {
         priority = attack.faction === 'wind' ? 85 : 68;
@@ -279,7 +279,7 @@ export class CombatSystem {
       const attack = world.getComponent(aid, 'Attack');
       const consumer = world.getComponent(aid, 'EnergyConsumer');
 
-      // Unpowered stationary offensive structures cannot fire (Blueprint §2.1)
+      // Unpowered stationary offensive structures cannot fire (Design §2.1)
       if (consumer && !consumer.powered) {
         continue;
       }
@@ -329,7 +329,7 @@ export class CombatSystem {
       const chainHitIds = [];
       let repeaterTargetId = null;
 
-      // A. Sun Cannon / Solar Artillery Splash Damage (splashRadius > 0)
+      // A. Stone Mortar / Basalt Artillery Splash Damage (splashRadius > 0)
       if (attack.splashRadius && attack.splashRadius > 0) {
         const splashDamage = Math.max(
           1,
@@ -340,8 +340,8 @@ export class CombatSystem {
           if (sid === targetId || sid === aid || !world.hasEntity(sid)) continue;
           const sOwner = this._getEntityOwner(world, sid);
           if (!sOwner || sOwner === attack.owner || sOwner === 'neutral') continue;
-          const sPriest = world.getComponent(sid, 'Priest');
-          if (sPriest && (sPriest.state === 'stunned' || sPriest.state === 'carried' || sPriest.state === 'sacrificed')) {
+          const sWarden = world.getComponent(sid, 'Warden');
+          if (sWarden && (sWarden.state === 'stunned' || sWarden.state === 'carried' || sWarden.state === 'bound')) {
             continue;
           }
           if (world.hasComponent(sid, 'BridgeTile') && !attack.canTargetBridges) continue;
@@ -367,7 +367,7 @@ export class CombatSystem {
         });
       }
 
-      // B. Wind Crossbow Multi-Bolt Repeater (burstCount > 1)
+      // B. Gale Repeater Multi-Bolt Repeater (burstCount > 1)
       if (attack.burstCount && attack.burstCount > 1) {
         const excludeSet = new Set([targetId]);
         const secondTargetId = this.findTargetInRange(world, aid, pos, attack, excludeSet);
@@ -395,8 +395,8 @@ export class CombatSystem {
             progress: -0.15,
             speed: 6.0,
           });
-        } else if (world.hasEntity(targetId) && !world.hasComponent(targetId, 'Priest')) {
-          // Follow-up repeater bolt on primary non-Priest target
+        } else if (world.hasEntity(targetId) && !world.hasComponent(targetId, 'Warden')) {
+          // Follow-up repeater bolt on primary non-Warden target
           const followUpDmg = Math.max(1, Math.round(primaryDamage * 0.5));
           this.applyDamage(world, targetId, followUpDmg, {
             attackerId: aid,
@@ -417,7 +417,7 @@ export class CombatSystem {
         }
       }
 
-      // C. Rain Ice Tower Cryo-Beam Slow & Enemy Tower Freeze
+      // C. Hailcaster Cryo-Beam Slow & Enemy Tower Freeze
       const cryoRes = this._applyCryoEffects(world, targetId, attack);
       if (cryoRes.slowed || cryoRes.frozenTower || attack.faction === 'rain') {
         this.activeEffects.push({
@@ -432,7 +432,7 @@ export class CombatSystem {
         });
       }
 
-      // D. Thunder Spire Multi-Target Chain Lightning (jumps up to attack.chainTargets nearby enemy targets)
+      // D. Arc Pylon Multi-Target Chain Lightning (jumps up to attack.chainTargets nearby enemy targets)
       if (attack.chainTargets && attack.chainTargets > 1) {
         const hitSet = new Set([targetId, aid]);
         let arcOrigin = { q: targetCoords.q, r: targetCoords.r };
@@ -449,8 +449,8 @@ export class CombatSystem {
             if (hitSet.has(cid) || !world.hasEntity(cid)) continue;
             const cOwner = this._getEntityOwner(world, cid);
             if (!cOwner || cOwner === attack.owner || cOwner === 'neutral') continue;
-            const cPriest = world.getComponent(cid, 'Priest');
-            if (cPriest && (cPriest.state === 'stunned' || cPriest.state === 'carried' || cPriest.state === 'sacrificed')) {
+            const cWarden = world.getComponent(cid, 'Warden');
+            if (cWarden && (cWarden.state === 'stunned' || cWarden.state === 'carried' || cWarden.state === 'bound')) {
               continue;
             }
             if (world.hasComponent(cid, 'BridgeTile') && !attack.canTargetBridges) continue;

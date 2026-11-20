@@ -1,4 +1,4 @@
-// Entity-Component System (ECS) Kernel — Blueprint §5
+// Entity-Component System (ECS) Kernel — Design §5
 // Entities are lightweight numeric IDs; Components are pure data containers;
 // Systems encapsulate behavior over queried component tuples.
 
@@ -114,7 +114,7 @@ export class World {
         : all.filter((id) => !withoutTypes.some((w) => this.hasComponent(id, w)));
     }
 
-    // Pick the smallest component store to iterate first for performance (Blueprint §5)
+    // Pick the smallest component store to iterate first for performance (Design §5)
     let smallestStore = null;
     for (const type of requiredTypes) {
       const store = this.components.get(type);

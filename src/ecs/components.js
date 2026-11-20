@@ -1,19 +1,24 @@
-// ECS Component Factories & Faction Definitions — Blueprint §2.1, §5
+// ECS Component Factories & Faction Definitions — Design §2.1, §5
 // Pure data containers attached to numeric Entity IDs in World.
 
+// Neutral Aether energy is the only universal power type. Generators produce
+// Aether by default and can power any faction's structures; a generator
+// explicitly attuned to an element powers only that element, at 1.15x.
+export const UNIVERSAL_ENERGY_TYPE = 'aether';
+
 export const FACTIONS = {
-  sun: {
-    id: 'sun',
-    name: 'Order of the Sun',
-    energyType: 'sun',
-    universalPower: true, // Blueprint §2.1: Sun energy serves as a universal power source
+  stone: {
+    id: 'stone',
+    name: 'Order of Stone',
+    energyType: 'stone',
+    universalPower: false,
     primaryColor: '#f7b955',
     secondaryColor: '#fde047',
-    towerName: 'Sun Cannon',
-    defenseName: 'Sun Disc Shield',
-    aerialUnitType: 'man_o_war',
-    aerialUnitName: "Man O' War",
-    projectileType: 'solar_plasma',
+    towerName: 'Stone Mortar',
+    defenseName: 'Basalt Ward',
+    aerialUnitType: 'basalt_barge',
+    aerialUnitName: "Basalt Barge",
+    projectileType: 'basalt_shot',
     baseDamage: 34,
     baseRange: 4,
     fireCooldown: 1.25,
@@ -32,10 +37,10 @@ export const FACTIONS = {
     universalPower: false,
     primaryColor: '#5eead4',
     secondaryColor: '#99f6e4',
-    towerName: 'Wind Crossbow',
+    towerName: 'Gale Repeater',
     defenseName: 'Whirlwind Barrier',
-    aerialUnitType: 'gargoyle',
-    aerialUnitName: 'Gargoyle',
+    aerialUnitType: 'kestrel_wing',
+    aerialUnitName: 'Kestrel Wing',
     projectileType: 'wind_bolt',
     baseDamage: 20,
     baseRange: 5,
@@ -55,10 +60,10 @@ export const FACTIONS = {
     universalPower: false,
     primaryColor: '#60a5fa',
     secondaryColor: '#bae6fd',
-    towerName: 'Rain Ice Tower',
+    towerName: 'Hailcaster',
     defenseName: 'Glacier Wall',
-    aerialUnitType: 'frost_wyrm',
-    aerialUnitName: 'Frost Wyrm',
+    aerialUnitType: 'sleet_drake',
+    aerialUnitName: 'Sleet Drake',
     projectileType: 'frost_shard',
     baseDamage: 24,
     baseRange: 4,
@@ -78,10 +83,10 @@ export const FACTIONS = {
     universalPower: false,
     primaryColor: '#c084fc',
     secondaryColor: '#e9d5ff',
-    towerName: 'Thunder Spire',
+    towerName: 'Arc Pylon',
     defenseName: 'Static Pylon',
-    aerialUnitType: 'storm_zephyr',
-    aerialUnitName: 'Storm Zephyr',
+    aerialUnitType: 'ion_kite',
+    aerialUnitName: 'Ion Kite',
     projectileType: 'chain_lightning',
     baseDamage: 42,
     baseRange: 4,
@@ -99,15 +104,15 @@ export const FACTIONS = {
 export const STRUCTURE_CATALOG = {
   generator: {
     type: 'generator',
-    name: 'Sun Generator Temple',
+    name: 'Aether Generator',
     cost: 100,
     maxHp: 220,
-    canBuildOnBridge: true, // Blueprint §2.1: power generators and turrets can be built on bridges
+    canBuildOnBridge: true, // Design §2.1: power generators and turrets can be built on bridges
     requiresEnergy: false,
   },
   workshop: {
     type: 'workshop',
-    name: 'Golem Workshop',
+    name: 'Hauler Workshop',
     cost: 150,
     maxHp: 260,
     canBuildOnBridge: false,
@@ -115,10 +120,10 @@ export const STRUCTURE_CATALOG = {
   },
   tower: {
     type: 'tower',
-    name: 'Fury Offensive Tower',
+    name: 'Aspect Offensive Tower',
     cost: 140,
     maxHp: 200,
-    canBuildOnBridge: true, // Blueprint §2.1: turrets can be built on bridges
+    canBuildOnBridge: true, // Design §2.1: turrets can be built on bridges
     requiresEnergy: true,
   },
   barricade: {
@@ -131,7 +136,7 @@ export const STRUCTURE_CATALOG = {
   },
   altar: {
     type: 'altar',
-    name: 'Altar of Sacrifice',
+    name: 'Binding Altar',
     cost: 220,
     maxHp: 450,
     canBuildOnBridge: false,
@@ -161,17 +166,17 @@ export function createPositionComponent(q, r, elevation = 1, extra = {}) {
 export function createIslandTileComponent(options = {}) {
   return {
     islandId: options.islandId ?? 1,
-    islandName: options.islandName || 'Nimbus Isle',
+    islandName: options.islandName || 'Squall Isle',
     owner: options.owner || 'neutral',
-    faction: options.faction || 'sun',
-    terrainType: options.terrainType || 'grass', // 'grass' | 'sanctuary' | 'stone' | 'rim' | 'geyser_pad'
+    faction: options.faction || 'stone',
+    terrainType: options.terrainType || 'grass', // 'grass' | 'haven' | 'stone' | 'rim' | 'vent_pad'
     isRim: Boolean(options.isRim),
     cliffDepth: options.cliffDepth ?? 2,
     buildable: options.buildable !== undefined ? Boolean(options.buildable) : true,
   };
 }
 
-export function createStormGeyserComponent(options = {}) {
+export function createAetherVentComponent(options = {}) {
   const maxCrystals = options.maxCrystals ?? 1200;
   return {
     crystals: options.crystals ?? maxCrystals,
@@ -207,33 +212,33 @@ export function createHealthComponent(maxHp = 100, options = {}) {
     shield: options.shield ?? 0,
     maxShield: options.maxShield ?? 0,
     armor: options.armor ?? 0,
-    essentialPriest: Boolean(options.essentialPriest),
+    essentialWarden: Boolean(options.essentialWarden),
   };
 }
 
-export function createPriestComponent(options = {}) {
+export function createWardenComponent(options = {}) {
   return {
     owner: options.owner || 'player',
-    faction: options.faction || 'sun',
-    name: options.name || 'High Priest',
-    state: options.state || 'idle', // 'idle' | 'moving' | 'harvesting' | 'stunned' | 'carried' | 'sacrificed'
+    faction: options.faction || 'stone',
+    name: options.name || 'Warden',
+    state: options.state || 'idle', // 'idle' | 'moving' | 'harvesting' | 'stunned' | 'carried' | 'bound'
     stunTimer: options.stunTimer ?? 0,
     stunDuration: options.stunDuration ?? 18.0,
     carriedByEntityId: options.carriedByEntityId ?? null,
-    sacrificesCompleted: options.sacrificesCompleted ?? 0,
+    bindingsCompleted: options.bindingsCompleted ?? 0,
   };
 }
 
 export function createResourceGathererComponent(options = {}) {
   return {
     owner: options.owner || 'player',
-    unitType: options.unitType || 'golem', // 'golem' | 'transport' | 'priest'
+    unitType: options.unitType || 'hauler', // 'hauler' | 'transport' | 'warden'
     capacity: options.capacity ?? 50,
     carrying: options.carrying ?? 0,
-    state: options.state || 'idle', // 'idle' | 'to_geyser' | 'harvesting' | 'to_dropoff' | 'to_stunned_priest' | 'carrying_priest'
-    targetGeyserId: options.targetGeyserId ?? null,
+    state: options.state || 'idle', // 'idle' | 'to_vent' | 'harvesting' | 'to_dropoff' | 'to_stunned_warden' | 'carrying_warden'
+    targetVentId: options.targetVentId ?? null,
     targetDropoffId: options.targetDropoffId ?? null,
-    targetPriestId: options.targetPriestId ?? null,
+    targetWardenId: options.targetWardenId ?? null,
     harvestDuration: options.harvestDuration ?? 1.2,
     harvestTimer: options.harvestTimer ?? 0,
     totalHarvested: options.totalHarvested ?? 0,
@@ -254,13 +259,13 @@ export function createMovementComponent(options = {}) {
 }
 
 export function createEnergySourceComponent(options = {}) {
-  const energyType = options.energyType || 'sun';
+  const energyType = options.energyType || UNIVERSAL_ENERGY_TYPE;
   return {
     owner: options.owner || 'player',
     energyType,
     radius: options.radius ?? 3,
     output: options.output ?? 6,
-    isUniversal: options.isUniversal !== undefined ? Boolean(options.isUniversal) : energyType === 'sun',
+    isUniversal: options.isUniversal !== undefined ? Boolean(options.isUniversal) : energyType === UNIVERSAL_ENERGY_TYPE,
     poweredConsumers: [],
   };
 }
@@ -268,7 +273,7 @@ export function createEnergySourceComponent(options = {}) {
 export function createEnergyConsumerComponent(options = {}) {
   return {
     owner: options.owner || 'player',
-    requiredType: options.requiredType || 'sun',
+    requiredType: options.requiredType || UNIVERSAL_ENERGY_TYPE,
     powered: options.powered !== undefined ? Boolean(options.powered) : false,
     poweredByEntityId: options.poweredByEntityId ?? null,
     powerEfficiency: options.powerEfficiency ?? 1.0,
@@ -276,7 +281,7 @@ export function createEnergyConsumerComponent(options = {}) {
 }
 
 export function createAttackComponent(options = {}) {
-  const faction = FACTIONS[options.faction || 'sun'] || FACTIONS.sun;
+  const faction = FACTIONS[options.faction || 'stone'] || FACTIONS.stone;
   return {
     owner: options.owner || 'player',
     faction: faction.id,
@@ -285,8 +290,8 @@ export function createAttackComponent(options = {}) {
     damage: options.damage ?? faction.baseDamage,
     cooldown: options.cooldown ?? faction.fireCooldown,
     timer: options.timer ?? 0,
-    canStunPriest: options.canStunPriest !== undefined ? Boolean(options.canStunPriest) : true,
-    splashRadius: options.splashRadius ?? (faction.splashRadius ?? (faction.id === 'sun' ? 1 : 0)),
+    canStunWarden: options.canStunWarden !== undefined ? Boolean(options.canStunWarden) : true,
+    splashRadius: options.splashRadius ?? (faction.splashRadius ?? (faction.id === 'stone' ? 1 : 0)),
     splashDamageFactor: options.splashDamageFactor ?? (faction.splashDamageFactor ?? 0.55),
     burstCount: options.burstCount ?? (faction.burstCount ?? (faction.id === 'wind' ? 2 : 1)),
     antiAirMultiplier: options.antiAirMultiplier ?? (faction.antiAirMultiplier ?? (faction.id === 'wind' ? 1.35 : 1.0)),
@@ -305,13 +310,13 @@ export function createAttackComponent(options = {}) {
 }
 
 export function createDefenseComponent(options = {}) {
-  const factionId = options.faction || 'sun';
-  const defaultShield = factionId === 'rain' ? 90 : (factionId === 'sun' ? 75 : (factionId === 'thunder' ? 65 : 60));
-  const defaultReduction = factionId === 'rain' ? 0.35 : (factionId === 'sun' ? 0.30 : 0.25);
+  const factionId = options.faction || 'stone';
+  const defaultShield = factionId === 'rain' ? 90 : (factionId === 'stone' ? 75 : (factionId === 'thunder' ? 65 : 60));
+  const defaultReduction = factionId === 'rain' ? 0.35 : (factionId === 'stone' ? 0.30 : 0.25);
   return {
     owner: options.owner || 'player',
     faction: factionId,
-    defenseName: (FACTIONS[factionId] || FACTIONS.sun).defenseName,
+    defenseName: (FACTIONS[factionId] || FACTIONS.stone).defenseName,
     shieldRadius: options.shieldRadius ?? (factionId === 'wind' ? 3 : 2),
     shieldAmount: options.shieldAmount ?? defaultShield,
     damageReduction: options.damageReduction ?? defaultReduction,
@@ -321,7 +326,7 @@ export function createDefenseComponent(options = {}) {
 export function createOutpostComponent(options = {}) {
   return {
     owner: options.owner || 'player',
-    faction: options.faction || 'sun',
+    faction: options.faction || 'stone',
     anchorRadius: options.anchorRadius ?? 1,
     territoryRadius: options.territoryRadius ?? 2,
     relayRadius: options.relayRadius ?? 3,
@@ -331,13 +336,13 @@ export function createOutpostComponent(options = {}) {
 }
 
 export function createAerialUnitComponent(options = {}) {
-  const factionId = options.faction || 'sun';
-  const faction = FACTIONS[factionId] || FACTIONS.sun;
+  const factionId = options.faction || 'stone';
+  const faction = FACTIONS[factionId] || FACTIONS.stone;
   return {
     owner: options.owner || 'player',
     faction: faction.id,
-    unitType: options.unitType || faction.aerialUnitType || 'man_o_war',
-    name: options.name || faction.aerialUnitName || "Man O' War",
+    unitType: options.unitType || faction.aerialUnitType || 'basalt_barge',
+    name: options.name || faction.aerialUnitName || "Basalt Barge",
     speed: options.speed ?? (faction.id === 'wind' ? 3.4 : 2.4),
     baseSpeed: options.baseSpeed ?? options.speed ?? (faction.id === 'wind' ? 3.4 : 2.4),
     altitude: options.altitude ?? 2.25,
@@ -354,12 +359,12 @@ export function createAerialUnitComponent(options = {}) {
 export function createAltarComponent(options = {}) {
   return {
     owner: options.owner || 'player',
-    faction: options.faction || 'sun',
+    faction: options.faction || 'stone',
     ritualActive: Boolean(options.ritualActive),
     ritualTimer: options.ritualTimer ?? 0,
     ritualDuration: options.ritualDuration ?? 3.0,
-    captivePriestId: options.captivePriestId ?? null,
-    sacrificesCount: options.sacrificesCount ?? 0,
+    captiveWardenId: options.captiveWardenId ?? null,
+    bindingsCount: options.bindingsCount ?? 0,
   };
 }
 
@@ -367,7 +372,7 @@ export function createStructureComponent(options = {}) {
   const spec = STRUCTURE_CATALOG[options.structureType || 'tower'] || STRUCTURE_CATALOG.tower;
   return {
     owner: options.owner || 'player',
-    faction: options.faction || 'sun',
+    faction: options.faction || 'stone',
     structureType: spec.type,
     name: options.name || spec.name,
     cost: options.cost ?? spec.cost,

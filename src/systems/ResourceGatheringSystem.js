@@ -1,24 +1,24 @@
-// High Priest, Golems/Transports & Storm Crystal Economy — Blueprint §2.1, §5
-// Manages Storm Crystal reserves, High Priest commands, and autonomous Golem/Transport
-// harvesting loops between reachable StormGeysers and Workshops/Altars.
+// Warden, Haulers/Transports & Aether Shard Economy — Design §2.1, §5
+// Manages Aether Shard reserves, Warden commands, and autonomous Hauler/Transport
+// harvesting loops between reachable AetherVents and Workshops/Altars.
 
 import { steerConfig } from '../config/steerConfig.js';
 import {
   createPositionComponent,
   createHealthComponent,
-  createPriestComponent,
+  createWardenComponent,
   createResourceGathererComponent,
   createMovementComponent,
 } from '../ecs/components.js';
 
 export function initEconomy(world, options = {}) {
-  const startCrystals = Number(options.startingCrystals ?? steerConfig.startingStormCrystals ?? 750);
+  const startCrystals = Number(options.startingCrystals ?? steerConfig.startingAetherShards ?? 750);
   const economy = {
     player: {
       crystals: startCrystals,
       totalCollected: 0,
       totalSpent: 0,
-      faction: options.playerFaction || steerConfig.defaultFaction || 'sun',
+      faction: options.playerFaction || steerConfig.defaultFaction || 'stone',
     },
     enemy: {
       crystals: startCrystals,
@@ -31,14 +31,14 @@ export function initEconomy(world, options = {}) {
   return economy;
 }
 
-export function getStormCrystals(world, owner = 'player') {
+export function getAetherShards(world, owner = 'player') {
   const economy = world.getResource('economy') || initEconomy(world);
   return economy[owner] ? Math.floor(economy[owner].crystals) : 0;
 }
 
-export function addStormCrystals(world, owner = 'player', amount = 0) {
+export function addAetherShards(world, owner = 'player', amount = 0) {
   const economy = world.getResource('economy') || initEconomy(world);
-  if (!economy[owner] || amount <= 0) return getStormCrystals(world, owner);
+  if (!economy[owner] || amount <= 0) return getAetherShards(world, owner);
   economy[owner].crystals += amount;
   economy[owner].totalCollected += amount;
   world.emit('crystal:deposited', {
@@ -49,7 +49,7 @@ export function addStormCrystals(world, owner = 'player', amount = 0) {
   return Math.floor(economy[owner].crystals);
 }
 
-export function spendStormCrystals(world, owner = 'player', amount = 0) {
+export function spendAetherShards(world, owner = 'player', amount = 0) {
   const economy = world.getResource('economy') || initEconomy(world);
   if (!economy[owner] || amount < 0) return false;
   if (economy[owner].crystals < amount) {
@@ -65,24 +65,24 @@ export function spendStormCrystals(world, owner = 'player', amount = 0) {
   return true;
 }
 
-export function spawnHighPriest(world, q, r, options = {}) {
+export function spawnWarden(world, q, r, options = {}) {
   const owner = options.owner || 'player';
-  const faction = options.faction || (owner === 'player' ? (steerConfig.defaultFaction || 'sun') : 'thunder');
-  const entityId = world.createEntity(`${owner}_high_priest`);
+  const faction = options.faction || (owner === 'player' ? (steerConfig.defaultFaction || 'stone') : 'thunder');
+  const entityId = world.createEntity(`${owner}_warden`);
 
   world.addComponent(entityId, 'Position', createPositionComponent(q, r, 1.15, { layerOrder: 5 }));
   world.addComponent(
     entityId,
     'Health',
-    createHealthComponent(options.maxHp ?? 240, { essentialPriest: true })
+    createHealthComponent(options.maxHp ?? 240, { essentialWarden: true })
   );
   world.addComponent(
     entityId,
-    'Priest',
-    createPriestComponent({
+    'Warden',
+    createWardenComponent({
       owner,
       faction,
-      name: owner === 'player' ? 'Arch-Priest of Nimbus' : 'Shadow Hierophant',
+      name: owner === 'player' ? 'Arch-Warden of Squall' : 'Shadow Hierophant',
     })
   );
   world.addComponent(
@@ -95,7 +95,7 @@ export function spawnHighPriest(world, q, r, options = {}) {
     'ResourceGatherer',
     createResourceGathererComponent({
       owner,
-      unitType: 'priest',
+      unitType: 'warden',
       capacity: 40,
       harvestDuration: 1.0,
     })
@@ -104,9 +104,9 @@ export function spawnHighPriest(world, q, r, options = {}) {
   return entityId;
 }
 
-export function spawnResourceGolem(world, q, r, options = {}) {
+export function spawnResourceHauler(world, q, r, options = {}) {
   const owner = options.owner || 'player';
-  const entityId = world.createEntity(`${owner}_golem`);
+  const entityId = world.createEntity(`${owner}_hauler`);
 
   world.addComponent(entityId, 'Position', createPositionComponent(q, r, 1.1, { layerOrder: 4 }));
   world.addComponent(entityId, 'Health', createHealthComponent(options.maxHp ?? 150));
@@ -120,7 +120,7 @@ export function spawnResourceGolem(world, q, r, options = {}) {
     'ResourceGatherer',
     createResourceGathererComponent({
       owner,
-      unitType: options.unitType || 'golem',
+      unitType: options.unitType || 'hauler',
       capacity: options.capacity ?? 50,
       harvestDuration: options.harvestDuration ?? 1.0,
     })
@@ -144,44 +144,44 @@ export class ResourceGatheringSystem {
   }
 
   /**
-   * Finds the closest reachable StormGeyser with available crystals for an entity at (startQ, startR).
+   * Finds the closest reachable AetherVent with available crystals for an entity at (startQ, startR).
    */
-  findBestReachableGeyser(world, startQ, startR) {
-    const geyserIds = world.query(['Position', 'StormGeyser']);
-    let bestGeyserId = null;
+  findBestReachableVent(world, startQ, startR) {
+    const ventIds = world.query(['Position', 'AetherVent']);
+    let bestVentId = null;
     let bestPathResult = null;
     let bestScore = Infinity;
 
-    for (const gid of geyserIds) {
-      const geyser = world.getComponent(gid, 'StormGeyser');
-      if (!geyser || geyser.crystals < 5) continue;
+    for (const gid of ventIds) {
+      const vent = world.getComponent(gid, 'AetherVent');
+      if (!vent || vent.crystals < 5) continue;
       const gPos = world.getComponent(gid, 'Position');
 
-      // If already adjacent to this geyser
+      // If already adjacent to this vent
       if (this.grid.distance(startQ, startR, gPos.q, gPos.r) <= 1) {
         return {
-          geyserId: gid,
+          ventId: gid,
           pathResult: { found: true, path: [{ q: startQ, r: startR }], totalCost: 0 },
         };
       }
 
       const pathRes = this.pathfinder.findPathToAdjacent(world, startQ, startR, gPos.q, gPos.r);
       if (pathRes.found) {
-        const loadPenalty = (geyser.activeHarvesters || 0) * 1.5;
+        const loadPenalty = (vent.activeHarvesters || 0) * 1.5;
         const score = pathRes.totalCost + loadPenalty;
         if (score < bestScore) {
           bestScore = score;
-          bestGeyserId = gid;
+          bestVentId = gid;
           bestPathResult = pathRes;
         }
       }
     }
 
-    return bestGeyserId ? { geyserId: bestGeyserId, pathResult: bestPathResult } : null;
+    return bestVentId ? { ventId: bestVentId, pathResult: bestPathResult } : null;
   }
 
   /**
-   * Finds the closest reachable friendly drop-off (Workshop, Altar, or friendly Island Sanctuary).
+   * Finds the closest reachable friendly drop-off (Workshop, Altar, or friendly Island Haven).
    */
   findBestDropoff(world, owner, startQ, startR) {
     const structures = world.query(['Position', 'Structure']);
@@ -238,9 +238,9 @@ export class ResourceGatheringSystem {
   update(world, dt) {
     const gathererIds = world.query(['Position', 'ResourceGatherer', 'Movement']);
 
-    // Reset activeHarvesters counter on geysers each tick
-    for (const gid of world.query(['StormGeyser'])) {
-      const g = world.getComponent(gid, 'StormGeyser');
+    // Reset activeHarvesters counter on vents each tick
+    for (const gid of world.query(['AetherVent'])) {
+      const g = world.getComponent(gid, 'AetherVent');
       g.activeHarvesters = 0;
     }
 
@@ -248,30 +248,30 @@ export class ResourceGatheringSystem {
       const gatherer = world.getComponent(id, 'ResourceGatherer');
       const pos = world.getComponent(id, 'Position');
       const mov = world.getComponent(id, 'Movement');
-      const priest = world.getComponent(id, 'Priest');
+      const warden = world.getComponent(id, 'Warden');
 
-      // If this entity is a Priest that is stunned, carried, sacrificed, or manually moving, skip auto-golem loop
-      if (priest) {
-        if (priest.state === 'stunned' || priest.state === 'carried' || priest.state === 'sacrificed') {
+      // If this entity is a Warden that is stunned, carried, bound, or manually moving, skip auto-hauler loop
+      if (warden) {
+        if (warden.state === 'stunned' || warden.state === 'carried' || warden.state === 'bound') {
           continue;
         }
-        // High Priest harvests crystals when standing adjacent to a geyser while idle
+        // Warden harvests crystals when standing adjacent to a vent while idle
         if (mov.path && mov.pathIndex < mov.path.length) {
-          priest.state = 'moving';
+          warden.state = 'moving';
           continue;
         }
-        priest.state = 'idle';
-        for (const gid of world.query(['Position', 'StormGeyser'])) {
+        warden.state = 'idle';
+        for (const gid of world.query(['Position', 'AetherVent'])) {
           const gPos = world.getComponent(gid, 'Position');
-          const geyser = world.getComponent(gid, 'StormGeyser');
-          if (geyser.crystals > 0 && this.grid.distance(pos.q, pos.r, gPos.q, gPos.r) <= 1) {
-            priest.state = 'harvesting';
+          const vent = world.getComponent(gid, 'AetherVent');
+          if (vent.crystals > 0 && this.grid.distance(pos.q, pos.r, gPos.q, gPos.r) <= 1) {
+            warden.state = 'harvesting';
             gatherer.harvestTimer += dt;
             if (gatherer.harvestTimer >= gatherer.harvestDuration) {
               gatherer.harvestTimer = 0;
-              const chunk = Math.min(15, geyser.crystals);
-              geyser.crystals -= chunk;
-              addStormCrystals(world, gatherer.owner, chunk);
+              const chunk = Math.min(15, vent.crystals);
+              vent.crystals -= chunk;
+              addAetherShards(world, gatherer.owner, chunk);
             }
             break;
           }
@@ -279,17 +279,17 @@ export class ResourceGatheringSystem {
         continue;
       }
 
-      // Skip Golems/Transports currently assigned to a High Priest capture mission (Gate G6)
-      if (gatherer.state === 'to_stunned_priest' || gatherer.state === 'carrying_priest') {
+      // Skip Haulers/Transports currently assigned to a Warden capture mission (Gate G6)
+      if (gatherer.state === 'to_stunned_warden' || gatherer.state === 'carrying_warden') {
         continue;
       }
 
-      if (gatherer.targetGeyserId && world.hasEntity(gatherer.targetGeyserId)) {
-        const g = world.getComponent(gatherer.targetGeyserId, 'StormGeyser');
+      if (gatherer.targetVentId && world.hasEntity(gatherer.targetVentId)) {
+        const g = world.getComponent(gatherer.targetVentId, 'AetherVent');
         if (g) g.activeHarvesters += 1;
       }
 
-      // Autonomous Golem/Transport State Machine: idle -> to_geyser -> harvesting -> to_dropoff
+      // Autonomous Hauler/Transport State Machine: idle -> to_vent -> harvesting -> to_dropoff
       if (gatherer.state === 'idle') {
         if (gatherer.carrying > 0) {
           const drop = this.findBestDropoff(world, gatherer.owner, pos.q, pos.r);
@@ -303,10 +303,10 @@ export class ResourceGatheringSystem {
             mov.targetR = last.r;
           }
         } else {
-          const found = this.findBestReachableGeyser(world, pos.q, pos.r);
+          const found = this.findBestReachableVent(world, pos.q, pos.r);
           if (found) {
-            gatherer.targetGeyserId = found.geyserId;
-            gatherer.state = 'to_geyser';
+            gatherer.targetVentId = found.ventId;
+            gatherer.state = 'to_vent';
             mov.path = found.pathResult.path;
             mov.pathIndex = mov.path.length > 1 ? 1 : 0;
             const last = mov.path[mov.path.length - 1];
@@ -314,15 +314,15 @@ export class ResourceGatheringSystem {
             mov.targetR = last.r;
           }
         }
-      } else if (gatherer.state === 'to_geyser') {
-        if (!gatherer.targetGeyserId || !world.hasEntity(gatherer.targetGeyserId)) {
+      } else if (gatherer.state === 'to_vent') {
+        if (!gatherer.targetVentId || !world.hasEntity(gatherer.targetVentId)) {
           gatherer.state = 'idle';
           continue;
         }
-        const gPos = world.getComponent(gatherer.targetGeyserId, 'Position');
-        const geyser = world.getComponent(gatherer.targetGeyserId, 'StormGeyser');
-        if (!geyser || geyser.crystals <= 0) {
-          gatherer.targetGeyserId = null;
+        const gPos = world.getComponent(gatherer.targetVentId, 'Position');
+        const vent = world.getComponent(gatherer.targetVentId, 'AetherVent');
+        if (!vent || vent.crystals <= 0) {
+          gatherer.targetVentId = null;
           gatherer.state = 'idle';
           continue;
         }
@@ -333,16 +333,16 @@ export class ResourceGatheringSystem {
           gatherer.state = 'harvesting';
           gatherer.harvestTimer = 0;
         } else if (!mov.path || mov.pathIndex >= mov.path.length) {
-          // Path finished or interrupted before reaching geyser -> re-evaluate
+          // Path finished or interrupted before reaching vent -> re-evaluate
           gatherer.state = 'idle';
         }
       } else if (gatherer.state === 'harvesting') {
-        if (!gatherer.targetGeyserId || !world.hasEntity(gatherer.targetGeyserId)) {
+        if (!gatherer.targetVentId || !world.hasEntity(gatherer.targetVentId)) {
           gatherer.state = 'idle';
           continue;
         }
-        const geyser = world.getComponent(gatherer.targetGeyserId, 'StormGeyser');
-        if (!geyser || geyser.crystals <= 0) {
+        const vent = world.getComponent(gatherer.targetVentId, 'AetherVent');
+        if (!vent || vent.crystals <= 0) {
           gatherer.state = gatherer.carrying > 0 ? 'idle' : 'idle';
           continue;
         }
@@ -351,8 +351,8 @@ export class ResourceGatheringSystem {
         if (gatherer.harvestTimer >= gatherer.harvestDuration) {
           gatherer.harvestTimer = 0;
           const needed = gatherer.capacity - gatherer.carrying;
-          const taken = Math.min(needed, geyser.crystals);
-          geyser.crystals = Math.round((geyser.crystals - taken) * 100) / 100;
+          const taken = Math.min(needed, vent.crystals);
+          vent.crystals = Math.round((vent.crystals - taken) * 100) / 100;
           gatherer.carrying += taken;
 
           const drop = this.findBestDropoff(world, gatherer.owner, pos.q, pos.r);
@@ -378,7 +378,7 @@ export class ResourceGatheringSystem {
           const delivered = gatherer.carrying;
           gatherer.carrying = 0;
           gatherer.totalHarvested += delivered;
-          addStormCrystals(world, gatherer.owner, delivered);
+          addAetherShards(world, gatherer.owner, delivered);
           gatherer.state = 'idle';
           mov.path = [];
           mov.pathIndex = 0;

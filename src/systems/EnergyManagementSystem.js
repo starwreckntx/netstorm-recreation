@@ -1,5 +1,5 @@
-// Elemental Energy Grid & Structure Construction System — Blueprint §1, §2.1, §5
-// Distributes Sun (universal), Wind, Rain, and Thunder energy from Generators/Temples
+// Elemental Energy Grid & Structure Construction System — Design §1, §2.1, §5
+// Distributes neutral Aether (universal) and attuned Stone, Wind, Rain, Thunder energy from Generators
 // to stationary offensive/defensive structures on islands and bridges.
 
 import { tileKey } from '../grid/IsometricGrid.js';
@@ -7,6 +7,7 @@ import { steerConfig } from '../config/steerConfig.js';
 import {
   FACTIONS,
   STRUCTURE_CATALOG,
+  UNIVERSAL_ENERGY_TYPE,
   createPositionComponent,
   createHealthComponent,
   createStructureComponent,
@@ -17,7 +18,7 @@ import {
   createAltarComponent,
   createOutpostComponent,
 } from '../ecs/components.js';
-import { spendStormCrystals, spawnResourceGolem } from './ResourceGatheringSystem.js';
+import { spendAetherShards, spawnResourceHauler } from './ResourceGatheringSystem.js';
 
 export function canConstructStructure(world, grid, q, r, structureType, owner = 'player') {
   const spec = STRUCTURE_CATALOG[structureType];
@@ -39,8 +40,8 @@ export function canConstructStructure(world, grid, q, r, structureType, owner = 
     return { valid: false, reason: 'Tile already has a structure' };
   }
 
-  if (rec.geyserId && world.hasEntity(rec.geyserId)) {
-    return { valid: false, reason: 'Cannot build directly on top of a Storm Geyser' };
+  if (rec.ventId && world.hasEntity(rec.ventId)) {
+    return { valid: false, reason: 'Cannot build directly on top of an Aether Vent' };
   }
 
   let builtOnBridge = false;
@@ -75,8 +76,8 @@ export function canConstructStructure(world, grid, q, r, structureType, owner = 
 
 export function constructStructure(world, grid, q, r, structureType, options = {}) {
   const owner = options.owner || 'player';
-  const factionId = options.faction || (owner === 'player' ? (steerConfig.defaultFaction || 'sun') : 'thunder');
-  const faction = FACTIONS[factionId] || FACTIONS.sun;
+  const factionId = options.faction || (owner === 'player' ? (steerConfig.defaultFaction || 'stone') : 'thunder');
+  const faction = FACTIONS[factionId] || FACTIONS.stone;
 
   const check = canConstructStructure(world, grid, q, r, structureType, owner);
   if (!check.valid) {
@@ -84,8 +85,8 @@ export function constructStructure(world, grid, q, r, structureType, options = {
   }
 
   const cost = options.free ? 0 : check.spec.cost;
-  if (cost > 0 && !spendStormCrystals(world, owner, cost)) {
-    return { ok: false, reason: `Insufficient Storm Crystals (requires ${cost})`, entityId: null };
+  if (cost > 0 && !spendAetherShards(world, owner, cost)) {
+    return { ok: false, reason: `Insufficient Aether Shards (requires ${cost})`, entityId: null };
   }
 
   const entityId = world.createEntity(`${owner}_${structureType}`);
@@ -117,7 +118,9 @@ export function constructStructure(world, grid, q, r, structureType, options = {
   );
 
   if (structureType === 'generator') {
-    const energyType = options.energyType || faction.energyType || 'sun';
+    // Generators produce neutral, universal Aether unless explicitly attuned
+    // to an element via options.energyType (attuned = 1.15x for matching towers).
+    const energyType = options.energyType || UNIVERSAL_ENERGY_TYPE;
     world.addComponent(
       entityId,
       'EnergySource',
@@ -126,7 +129,7 @@ export function constructStructure(world, grid, q, r, structureType, options = {
         energyType,
         radius: options.radius ?? 3,
         output: options.output ?? 6,
-        isUniversal: energyType === 'sun',
+        isUniversal: energyType === UNIVERSAL_ENERGY_TYPE,
       })
     );
   } else if (structureType === 'tower') {
@@ -193,24 +196,24 @@ export function constructStructure(world, grid, q, r, structureType, options = {
           it.owner = owner;
           it.faction = faction.id;
         }
-        if (it.terrainType !== 'geyser_pad') {
+        if (it.terrainType !== 'vent_pad') {
           it.buildable = true;
         }
       }
     }
   } else if (structureType === 'workshop') {
-    // Spawn an automated Golem on an adjacent walkable tile when a Workshop is constructed
-    if (options.spawnGolem !== false) {
+    // Spawn an automated Hauler on an adjacent walkable tile when a Workshop is constructed
+    if (options.spawnHauler !== false) {
       const tileIndex = world.getResource('tileIndex');
       let spawnCoord = { q, r };
       for (const n of grid.getNeighbors(q, r)) {
         const nRec = tileIndex.get(tileKey(n.q, n.r));
-        if (nRec && (nRec.islandTileId || nRec.bridgeTileId) && !nRec.geyserId && !nRec.structureId) {
+        if (nRec && (nRec.islandTileId || nRec.bridgeTileId) && !nRec.ventId && !nRec.structureId) {
           spawnCoord = { q: n.q, r: n.r };
           break;
         }
       }
-      spawnResourceGolem(world, spawnCoord.q, spawnCoord.r, { owner });
+      spawnResourceHauler(world, spawnCoord.q, spawnCoord.r, { owner });
     }
   }
 
@@ -262,14 +265,14 @@ export class EnergyManagementSystem {
 
   /**
    * Checks whether an EnergySource can power an EnergyConsumer.
-   * Per Blueprint §2.1: Each structure requires a specific elemental energy,
-   * while Sun energy serves as a universal power source.
+   * Per Design §2.1: Each structure requires a specific elemental energy,
+   * while neutral Aether energy serves as the universal power source.
    */
   canSourcePowerConsumer(sourceComp, consumerComp) {
     if (!sourceComp || !consumerComp) return false;
     if (sourceComp.owner !== consumerComp.owner) return false;
     if (sourceComp.energyType === consumerComp.requiredType) return true;
-    if (sourceComp.energyType === 'sun' || sourceComp.isUniversal) return true;
+    if (sourceComp.energyType === UNIVERSAL_ENERGY_TYPE || sourceComp.isUniversal) return true;
     return false;
   }
 

@@ -1,19 +1,19 @@
-// Elemental Fury Active Spells System — Blueprint §1, §2.1, §5
-// Implements cooldown- and Storm Crystal / Sacrifice-driven active elemental powers:
-//   - sun_flare: Solar strike that damages enemy structures/bridges in radius & boosts friendly generator output
-//   - wind_cyclone: Gale vortex that slows/pushes enemy units in radius & hastens friendly Golems/Transports
-//   - rain_blizzard: Frost surge that instantly solidifies friendly cracked/stabilizing bridges & freezes enemy towers
-//   - thunder_judgement: Sky lightning strike that heavily damages enemy structures or stuns an enemy High Priest
+// Elemental Aspect Active Spells System — Design §1, §2.1, §5
+// Implements cooldown- and Aether Shard / Binding-driven active elemental powers:
+//   - stone_quake: Seismic strike that damages enemy structures/bridges in radius & boosts friendly generator output
+//   - wind_shear: Gale vortex that slows/pushes enemy units in radius & hastens friendly Haulers/Transports
+//   - rain_whiteout: Frost surge that instantly solidifies friendly cracked/stabilizing bridges & freezes enemy towers
+//   - thunder_lash: Sky lightning strike that heavily damages enemy structures or stuns an enemy Warden
 
 import { tileKey } from '../grid/IsometricGrid.js';
 import { steerConfig } from '../config/steerConfig.js';
-import { spendStormCrystals } from './ResourceGatheringSystem.js';
+import { spendAetherShards } from './ResourceGatheringSystem.js';
 
-export const FURY_SPELL_CATALOG = {
-  sun_flare: {
-    id: 'sun_flare',
-    faction: 'sun',
-    name: 'Solar Flare Strike',
+export const ASPECT_SPELL_CATALOG = {
+  stone_quake: {
+    id: 'stone_quake',
+    faction: 'stone',
+    name: 'Stone Quake Strike',
     cost: 120,
     cooldown: 12.0,
     radius: 2,
@@ -22,8 +22,8 @@ export const FURY_SPELL_CATALOG = {
     duration: 8.0,
     description: 'Damages enemy structures/bridges in radius and boosts friendly generator output.',
   },
-  wind_cyclone: {
-    id: 'wind_cyclone',
+  wind_shear: {
+    id: 'wind_shear',
     faction: 'wind',
     name: 'Zephyr Gale Cyclone',
     cost: 110,
@@ -33,10 +33,10 @@ export const FURY_SPELL_CATALOG = {
     hasteMultiplier: 1.5,
     pushTiles: 1,
     duration: 6.0,
-    description: 'Slows and pushes enemy units outward in radius while hastening friendly Golems & Transports.',
+    description: 'Slows and pushes enemy units outward in radius while hastening friendly Haulers & Transports.',
   },
-  rain_blizzard: {
-    id: 'rain_blizzard',
+  rain_whiteout: {
+    id: 'rain_whiteout',
     faction: 'rain',
     name: 'Glacial Frost Surge',
     cost: 130,
@@ -46,33 +46,33 @@ export const FURY_SPELL_CATALOG = {
     duration: 7.0,
     description: 'Instantly solidifies all friendly cracked/stabilizing bridges and freezes enemy towers in radius.',
   },
-  thunder_judgement: {
-    id: 'thunder_judgement',
+  thunder_lash: {
+    id: 'thunder_lash',
     faction: 'thunder',
     name: 'Tempest Sky Judgement',
     cost: 150,
     cooldown: 16.0,
     radius: 2,
     structureDamage: 180,
-    priestStunDamage: 999,
+    wardenStunDamage: 999,
     duration: 4.0,
-    description: 'Calls down sky lightning to heavily damage enemy structures and stun enemy High Priests in radius.',
+    description: 'Calls down sky lightning to heavily damage enemy structures and stun enemy Wardens in radius.',
   },
 };
 
 export const FACTION_DEFAULT_SPELL = {
-  sun: 'sun_flare',
-  wind: 'wind_cyclone',
-  rain: 'rain_blizzard',
-  thunder: 'thunder_judgement',
+  stone: 'stone_quake',
+  wind: 'wind_shear',
+  rain: 'rain_whiteout',
+  thunder: 'thunder_lash',
 };
 
 export function resolveSpellId(spellIdOrFaction) {
   if (!spellIdOrFaction || spellIdOrFaction === 'auto') {
-    const defFac = steerConfig.defaultFaction || 'sun';
-    return FACTION_DEFAULT_SPELL[defFac] || 'sun_flare';
+    const defFac = steerConfig.defaultFaction || 'stone';
+    return FACTION_DEFAULT_SPELL[defFac] || 'stone_quake';
   }
-  if (FURY_SPELL_CATALOG[spellIdOrFaction]) {
+  if (ASPECT_SPELL_CATALOG[spellIdOrFaction]) {
     return spellIdOrFaction;
   }
   if (FACTION_DEFAULT_SPELL[spellIdOrFaction]) {
@@ -81,9 +81,9 @@ export function resolveSpellId(spellIdOrFaction) {
   return null;
 }
 
-export class FurySpellSystem {
+export class AspectSpellSystem {
   constructor(grid) {
-    this.name = 'FurySpellSystem';
+    this.name = 'AspectSpellSystem';
     this.grid = grid;
     this.cooldowns = {
       player: {},
@@ -95,10 +95,10 @@ export class FurySpellSystem {
 
   init(world) {
     this.world = world;
-    world.setResource('furySpellSystem', this);
+    world.setResource('aspectSpellSystem', this);
   }
 
-  getCooldownRemaining(owner = 'player', spellId = 'sun_flare') {
+  getCooldownRemaining(owner = 'player', spellId = 'stone_quake') {
     const resolved = resolveSpellId(spellId);
     const bucket = this.cooldowns[owner] || {};
     return Math.max(0, Number(bucket[resolved]) || 0);
@@ -134,7 +134,7 @@ export class FurySpellSystem {
   _getEntityOwner(world, entityId) {
     const st = world.getComponent(entityId, 'Structure');
     if (st) return st.owner;
-    const pr = world.getComponent(entityId, 'Priest');
+    const pr = world.getComponent(entityId, 'Warden');
     if (pr) return pr.owner;
     const rg = world.getComponent(entityId, 'ResourceGatherer');
     if (rg) return rg.owner;
@@ -147,8 +147,8 @@ export class FurySpellSystem {
     const prog = world.getResource('progression');
     if (!prog || !prog[owner]) return 1.0;
     const tier = Math.max(1, Number(prog[owner].tier) || 1);
-    const sacrifices = Math.max(0, Number(prog[owner].sacrifices) || 0);
-    return 1.0 + (tier - 1) * 0.2 + sacrifices * 0.1;
+    const bindings = Math.max(0, Number(prog[owner].bindings) || 0);
+    return 1.0 + (tier - 1) * 0.2 + bindings * 0.1;
   }
 
   _canPushUnitToTile(world, q, r) {
@@ -157,7 +157,7 @@ export class FurySpellSystem {
     const rec = tileIndex.get(tileKey(q, r));
     if (!rec) return false;
     if (rec.structureId && world.hasEntity(rec.structureId)) return false;
-    if (rec.geyserId && world.hasEntity(rec.geyserId)) return false;
+    if (rec.ventId && world.hasEntity(rec.ventId)) return false;
     if (rec.islandTileId && world.hasEntity(rec.islandTileId)) return true;
     if (rec.bridgeTileId && world.hasEntity(rec.bridgeTileId)) {
       const bt = world.getComponent(rec.bridgeTileId, 'BridgeTile');
@@ -167,16 +167,16 @@ export class FurySpellSystem {
   }
 
   /**
-   * Casts an elemental Fury spell at `(targetQ, targetR)` for `owner`.
+   * Casts an elemental Aspect spell at `(targetQ, targetR)` for `owner`.
    */
-  castFurySpell(world, owner = 'player', spellId = 'sun_flare', targetQ = 0, targetR = 0, options = {}) {
+  castAspectSpell(world, owner = 'player', spellId = 'stone_quake', targetQ = 0, targetR = 0, options = {}) {
     const resolvedId = resolveSpellId(spellId);
-    const spec = FURY_SPELL_CATALOG[resolvedId];
+    const spec = ASPECT_SPELL_CATALOG[resolvedId];
     if (!spec) {
-      return { ok: false, reason: `Unknown Fury spell "${spellId}"` };
+      return { ok: false, reason: `Unknown Aspect spell "${spellId}"` };
     }
     if (!Number.isFinite(targetQ) || !Number.isFinite(targetR)) {
-      return { ok: false, reason: 'Invalid target coordinates for Fury spell' };
+      return { ok: false, reason: 'Invalid target coordinates for Aspect spell' };
     }
 
     const q = Math.round(targetQ);
@@ -191,10 +191,10 @@ export class FurySpellSystem {
     }
 
     const cost = options.free ? 0 : spec.cost;
-    if (cost > 0 && !spendStormCrystals(world, owner, cost)) {
+    if (cost > 0 && !spendAetherShards(world, owner, cost)) {
       return {
         ok: false,
-        reason: `Insufficient Storm Crystals for ${spec.name} (requires ${cost})`,
+        reason: `Insufficient Aether Shards for ${spec.name} (requires ${cost})`,
       };
     }
 
@@ -222,10 +222,10 @@ export class FurySpellSystem {
       hastenedUnitIds: [],
       solidifiedBridgeIds: [],
       frozenTowerIds: [],
-      stunnedPriestIds: [],
+      stunnedWardenIds: [],
     };
 
-    if (resolvedId === 'sun_flare') {
+    if (resolvedId === 'stone_quake') {
       const scaledDamage = Math.round(spec.damage * potency);
       // 1. Damage enemy structures and enemy bridges in radius
       const targets = world.query(['Position', 'Health']);
@@ -242,7 +242,7 @@ export class FurySpellSystem {
           if (combatSys) {
             combatSys.applyDamage(world, tid, scaledDamage, {
               owner,
-              faction: 'sun',
+              faction: 'stone',
               spellId: resolvedId,
             });
           } else {
@@ -267,7 +267,7 @@ export class FurySpellSystem {
 
       if (summary.boostedGeneratorIds.length > 0) {
         this._registerTimedEffect(
-          'sun_generator_boost',
+          'stone_generator_boost',
           owner,
           resolvedId,
           spec.duration,
@@ -278,9 +278,9 @@ export class FurySpellSystem {
         energySys.update(world);
       }
       if (webgl) {
-        webgl.spawnParticleBurst(q, r, 'sun', 20);
+        webgl.spawnParticleBurst(q, r, 'stone', 20);
       }
-    } else if (resolvedId === 'wind_cyclone') {
+    } else if (resolvedId === 'wind_shear') {
       // 1. Slow and push enemy mobile units in radius
       const mobileIds = world.query(['Position', 'Movement']);
       for (const uid of mobileIds) {
@@ -321,7 +321,7 @@ export class FurySpellSystem {
             }
           }
         } else {
-          // 2. Hasten friendly Golems / Transports / High Priests
+          // 2. Hasten friendly Haulers / Transports / Wardens
           mov.speed = Math.round(mov.baseSpeed * spec.hasteMultiplier * 100) / 100;
           summary.hastenedUnitIds.push(uid);
         }
@@ -339,7 +339,7 @@ export class FurySpellSystem {
       if (webgl) {
         webgl.spawnParticleBurst(q, r, 'wind', 18);
       }
-    } else if (resolvedId === 'rain_blizzard') {
+    } else if (resolvedId === 'rain_whiteout') {
       // 1. Instantly solidify all friendly cracked or stabilizing bridges
       for (const bid of world.query(['Position', 'BridgeTile'])) {
         const bt = world.getComponent(bid, 'BridgeTile');
@@ -376,32 +376,32 @@ export class FurySpellSystem {
       if (webgl) {
         webgl.spawnParticleBurst(q, r, 'rain', 20);
       }
-    } else if (resolvedId === 'thunder_judgement') {
+    } else if (resolvedId === 'thunder_lash') {
       const scaledStructureDamage = Math.round(spec.structureDamage * potency);
       if (webgl) {
         webgl.triggerLightningBolt(q, r - 4, q, r, '#c084fc');
         webgl.spawnParticleBurst(q, r, 'thunder', 24);
       }
 
-      // 1. Stun enemy High Priests in radius
-      for (const pid of world.query(['Position', 'Priest', 'Health'])) {
-        const pr = world.getComponent(pid, 'Priest');
+      // 1. Stun enemy Wardens in radius
+      for (const pid of world.query(['Position', 'Warden', 'Health'])) {
+        const pr = world.getComponent(pid, 'Warden');
         if (pr.owner === owner || pr.owner === 'neutral') continue;
         const pPos = world.getComponent(pid, 'Position');
         if (grid.distance(q, r, pPos.q, pPos.r) <= spec.radius) {
           if (combatSys) {
-            const dmgRes = combatSys.applyDamage(world, pid, spec.priestStunDamage, {
+            const dmgRes = combatSys.applyDamage(world, pid, spec.wardenStunDamage, {
               owner,
               faction: 'thunder',
               spellId: resolvedId,
             });
-            if (dmgRes.stunnedPriest || pr.state === 'stunned') {
-              summary.stunnedPriestIds.push(pid);
+            if (dmgRes.stunnedWarden || pr.state === 'stunned') {
+              summary.stunnedWardenIds.push(pid);
             }
           } else {
             pr.state = 'stunned';
             pr.stunTimer = pr.stunDuration || 18.0;
-            summary.stunnedPriestIds.push(pid);
+            summary.stunnedWardenIds.push(pid);
           }
         }
       }
@@ -446,7 +446,7 @@ export class FurySpellSystem {
   }
 
   castSpell(world, owner, spellId, targetQ, targetR, options = {}) {
-    return this.castFurySpell(world, owner, spellId, targetQ, targetR, options);
+    return this.castAspectSpell(world, owner, spellId, targetQ, targetR, options);
   }
 
   update(world, dt) {
@@ -467,7 +467,7 @@ export class FurySpellSystem {
       eff.remaining -= dt;
       if (eff.remaining > 0) continue;
 
-      if (eff.kind === 'sun_generator_boost') {
+      if (eff.kind === 'stone_generator_boost') {
         for (const sid of eff.entityIds) {
           if (!world.hasEntity(sid)) continue;
           const es = world.getComponent(sid, 'EnergySource');
@@ -524,11 +524,11 @@ export class FurySpellSystem {
   }
 }
 
-export function castFurySpell(world, owner, spellId, targetQ, targetR, options = {}) {
-  let sys = world.getResource('furySpellSystem');
+export function castAspectSpell(world, owner, spellId, targetQ, targetR, options = {}) {
+  let sys = world.getResource('aspectSpellSystem');
   if (!sys) {
-    sys = new FurySpellSystem(world.getResource('grid'));
+    sys = new AspectSpellSystem(world.getResource('grid'));
     sys.init(world);
   }
-  return sys.castFurySpell(world, owner, spellId, targetQ, targetR, options);
+  return sys.castAspectSpell(world, owner, spellId, targetQ, targetR, options);
 }

@@ -1,12 +1,12 @@
-// Layered Isometric Canvas Renderer (WebGL-Ready Interface) — Blueprint §3.1, §3.2, §4.1–4.3, §7.1
+// Layered Isometric Canvas Renderer (WebGL-Ready Interface) — Design §3.1, §3.2, §4.1–4.3, §7.1
 // Renders:
-//  1. #sky-canvas: Parallax Nimbus sky atmosphere, drifting clouds, distant spires
-//  2. #world-canvas: Depth-sorted floating islands, multi-tier cliffs, Storm Geysers,
-//     cracked/stabilizing/solid/crumbling bridges, 4-Fury structures, power rings,
-//     High Priests, Golems/Transports, projectiles, Altar sacrifice lightning beams,
+//  1. #sky-canvas: Parallax Squall sky atmosphere, drifting clouds, distant spires
+//  2. #world-canvas: Depth-sorted floating islands, multi-tier cliffs, Aether Vents,
+//     cracked/stabilizing/solid/crumbling bridges, 4-Aspect structures, power rings,
+//     Wardens, Haulers/Transports, projectiles, Altar binding lightning beams,
 //     and placement ghost previews.
-//  3. #bridge-preview-canvas: Active & queued Tetris-style bridge polyomino pieces
-//  4. #minimap-canvas: Real-time Nimbus archipelago radar
+//  3. #bridge-preview-canvas: Active & queued Tetromino-style bridge polyomino pieces
+//  4. #minimap-canvas: Real-time Squall archipelago radar
 
 import { FACTIONS } from '../ecs/components.js';
 import { canConstructStructure } from '../systems/EnergyManagementSystem.js';
@@ -76,7 +76,7 @@ export class IsometricRenderer {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
-    // Drifting Nimbus cloud strata
+    // Drifting Squall cloud strata
     for (const c of this.clouds) {
       const cx = Math.round(((c.x + elapsedTime * c.speed) % 1.2 - 0.1) * w);
       const cy = Math.round(c.y * h);
@@ -158,7 +158,7 @@ export class IsometricRenderer {
     const ctx = this.worldCtx;
     ctx.clearRect(0, 0, this.worldCanvas.width, this.worldCanvas.height);
 
-    // 1. Collect all renderable tiles & entities and sort back-to-front via Painter's Algorithm (Blueprint §4.1)
+    // 1. Collect all renderable tiles & entities and sort back-to-front via Painter's Algorithm (Design §4.1)
     const drawList = [];
 
     for (const id of world.query(['Position', 'IslandTile'])) {
@@ -191,18 +191,18 @@ export class IsometricRenderer {
       });
     }
 
-    for (const id of world.query(['Position', 'StormGeyser'])) {
+    for (const id of world.query(['Position', 'AetherVent'])) {
       const pos = world.getComponent(id, 'Position');
-      const geyser = world.getComponent(id, 'StormGeyser');
+      const vent = world.getComponent(id, 'AetherVent');
       drawList.push({
-        kind: 'geyser',
+        kind: 'vent',
         id,
         q: pos.q,
         r: pos.r,
         elevation: pos.elevation,
         layerOrder: 2,
         pos,
-        geyser,
+        vent,
       });
     }
 
@@ -222,11 +222,11 @@ export class IsometricRenderer {
     }
 
     for (const id of world.query(['Position', 'ResourceGatherer'])) {
-      if (world.hasComponent(id, 'Priest')) continue;
+      if (world.hasComponent(id, 'Warden')) continue;
       const pos = world.getComponent(id, 'Position');
       const gatherer = world.getComponent(id, 'ResourceGatherer');
       drawList.push({
-        kind: 'golem',
+        kind: 'hauler',
         id,
         q: pos.visualQ ?? pos.q,
         r: pos.visualR ?? pos.r,
@@ -237,19 +237,19 @@ export class IsometricRenderer {
       });
     }
 
-    for (const id of world.query(['Position', 'Priest'])) {
+    for (const id of world.query(['Position', 'Warden'])) {
       const pos = world.getComponent(id, 'Position');
-      const priest = world.getComponent(id, 'Priest');
-      if (priest.state === 'sacrificed') continue;
+      const warden = world.getComponent(id, 'Warden');
+      if (warden.state === 'bound') continue;
       drawList.push({
-        kind: 'priest',
+        kind: 'warden',
         id,
         q: pos.visualQ ?? pos.q,
         r: pos.visualR ?? pos.r,
         elevation: pos.elevation,
         layerOrder: 5,
         pos,
-        priest,
+        warden,
       });
     }
 
@@ -276,14 +276,14 @@ export class IsometricRenderer {
         this._renderIslandTile(ctx, item);
       } else if (item.kind === 'bridge_tile') {
         this._renderBridgeTile(ctx, item);
-      } else if (item.kind === 'geyser') {
-        this._renderStormGeyser(ctx, item);
+      } else if (item.kind === 'vent') {
+        this._renderAetherVent(ctx, item);
       } else if (item.kind === 'structure') {
         this._renderStructure(ctx, world, item);
-      } else if (item.kind === 'golem') {
-        this._renderGolem(ctx, world, item);
-      } else if (item.kind === 'priest') {
-        this._renderPriest(ctx, world, item);
+      } else if (item.kind === 'hauler') {
+        this._renderHauler(ctx, world, item);
+      } else if (item.kind === 'warden') {
+        this._renderWarden(ctx, world, item);
       } else if (item.kind === 'aerial_unit') {
         this._renderAerialUnit(ctx, world, item);
       }
@@ -297,7 +297,7 @@ export class IsometricRenderer {
         const curQ = proj.fromQ + (proj.toQ - proj.fromQ) * proj.progress;
         const curR = proj.fromR + (proj.toR - proj.fromR) * proj.progress;
         const scr = this.grid.gridToScreen(curQ, curR, 1.5, this.camera);
-        const fColor = (FACTIONS[proj.faction] || FACTIONS.sun).primaryColor;
+        const fColor = (FACTIONS[proj.faction] || FACTIONS.stone).primaryColor;
         ctx.save();
         ctx.fillStyle = fColor;
         ctx.beginPath();
@@ -347,7 +347,7 @@ export class IsometricRenderer {
       }
     }
 
-    // 4. Render WebGL2 / GPU Storm Shader & Elemental Particle Layer (Blueprint §3.2, §7.2)
+    // 4. Render WebGL2 / GPU Storm Shader & Elemental Particle Layer (Design §3.2, §7.2)
     const webgl = this.webglPipeline || world.getResource('webglPipeline');
     if (webgl) {
       webgl.render(world, this.camera, ctx);
@@ -367,14 +367,14 @@ export class IsometricRenderer {
 
     let fill = '#1e3a2f';
     let stroke = 'rgba(148, 163, 184, 0.28)';
-    if (tile.terrainType === 'sanctuary') {
+    if (tile.terrainType === 'haven') {
       fill = tile.owner === 'enemy' ? '#3b1d4a' : '#2d4a3e';
       stroke = 'rgba(250, 204, 21, 0.45)';
     } else if (tile.terrainType === 'rim') {
       fill = tile.owner === 'enemy' ? '#2e223d' : '#263c36';
     } else if (tile.terrainType === 'stone') {
       fill = '#334155';
-    } else if (tile.terrainType === 'geyser_pad') {
+    } else if (tile.terrainType === 'vent_pad') {
       fill = '#164e63';
     }
 
@@ -416,10 +416,10 @@ export class IsometricRenderer {
     }
   }
 
-  _renderStormGeyser(ctx, item) {
-    const { q, r, elevation, geyser } = item;
+  _renderAetherVent(ctx, item) {
+    const { q, r, elevation, vent } = item;
     const center = this.grid.gridToScreen(q, r, elevation, this.camera);
-    const pulse = 1 + Math.sin(geyser.pulsePhase) * 0.16;
+    const pulse = 1 + Math.sin(vent.pulsePhase) * 0.16;
     const radius = Math.round(10 * this.camera.zoom * pulse);
 
     ctx.save();
@@ -448,14 +448,14 @@ export class IsometricRenderer {
     ctx.fillStyle = '#e2e8f0';
     ctx.font = '10px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(`${Math.floor(geyser.crystals)}💎`, center.x, center.y + 13);
+    ctx.fillText(`${Math.floor(vent.crystals)}💎`, center.x, center.y + 13);
     ctx.restore();
   }
 
   _renderStructure(ctx, world, item) {
     const { id, q, r, elevation, structure } = item;
     const center = this.grid.gridToScreen(q, r, elevation, this.camera);
-    const faction = FACTIONS[structure.faction] || FACTIONS.sun;
+    const faction = FACTIONS[structure.faction] || FACTIONS.stone;
     const consumer = world.getComponent(id, 'EnergyConsumer');
     const source = world.getComponent(id, 'EnergySource');
     const defense = world.getComponent(id, 'Defense');
@@ -492,7 +492,7 @@ export class IsometricRenderer {
     // Structure silhouette icon
     ctx.fillStyle = faction.primaryColor;
     if (structure.structureType === 'generator') {
-      // Sun / Elemental Generator Obelisk with pulsing solar orb
+      // Stone / Aether Generator Obelisk with pulsing aether orb
       ctx.beginPath();
       ctx.arc(center.x, center.y - Math.round(16 * z), Math.round(8 * z), 0, Math.PI * 2);
       ctx.fill();
@@ -500,9 +500,9 @@ export class IsometricRenderer {
       ctx.lineWidth = 1.5;
       ctx.stroke();
     } else if (structure.structureType === 'tower') {
-      // Elemental Fury-specific turret spire silhouette
+      // Elemental Aspect-specific turret spire silhouette
       if (structure.faction === 'wind') {
-        // Wind Crossbow swept wings
+        // Gale Repeater swept wings
         ctx.beginPath();
         ctx.moveTo(center.x, center.y - Math.round(24 * z));
         ctx.lineTo(center.x + Math.round(11 * z), center.y - Math.round(8 * z));
@@ -520,7 +520,7 @@ export class IsometricRenderer {
         ctx.closePath();
         ctx.fill();
       } else if (structure.faction === 'thunder') {
-        // Thunder Spire coil + lightning rod
+        // Arc Pylon coil + lightning rod
         ctx.fillRect(
           center.x - Math.round(4 * z),
           center.y - Math.round(24 * z),
@@ -531,7 +531,7 @@ export class IsometricRenderer {
         ctx.arc(center.x, center.y - Math.round(25 * z), Math.round(4.5 * z), 0, Math.PI * 2);
         ctx.fill();
       } else {
-        // Sun Artillery Cannon
+        // Stone Artillery Cannon
         ctx.fillRect(
           center.x - Math.round(6 * z),
           center.y - Math.round(22 * z),
@@ -552,7 +552,7 @@ export class IsometricRenderer {
         ctx.fillText('❄️ICE', center.x, center.y - Math.round(26 * z));
       }
     } else if (structure.structureType === 'altar') {
-      // Altar of Sacrifice stepped pyramid
+      // Binding Altar stepped pyramid
       ctx.fillStyle = '#fde047';
       ctx.beginPath();
       ctx.moveTo(center.x, center.y - Math.round(26 * z));
@@ -561,7 +561,7 @@ export class IsometricRenderer {
       ctx.closePath();
       ctx.fill();
 
-      // If Sacrifice Ritual is active, draw sky lightning beam!
+      // If Binding Ritual is active, draw sky lightning beam!
       if (altar && altar.ritualActive) {
         ctx.strokeStyle = '#fef08a';
         ctx.lineWidth = 4;
@@ -602,7 +602,7 @@ export class IsometricRenderer {
     const { id, q, r, elevation, aerial } = item;
     const groundPt = this.grid.gridToScreen(q, r, 1.0, this.camera);
     const skyPt = this.grid.gridToScreen(q, r, elevation || 2.25, this.camera);
-    const faction = FACTIONS[aerial.faction] || FACTIONS.sun;
+    const faction = FACTIONS[aerial.faction] || FACTIONS.stone;
     const health = world.getComponent(id, 'Health');
     const z = this.camera.zoom;
 
@@ -620,8 +620,8 @@ export class IsometricRenderer {
     ctx.strokeStyle = aerial.owner === 'enemy' ? '#f43f5e' : '#ffffff';
     ctx.lineWidth = 1.75;
 
-    if (aerial.unitType === 'gargoyle') {
-      // Swept-wing Gargoyle striker silhouette
+    if (aerial.unitType === 'kestrel_wing') {
+      // Swept-wing Kestrel Wing striker silhouette
       ctx.beginPath();
       ctx.moveTo(x, y - Math.round(12 * z));
       ctx.lineTo(x + Math.round(15 * z), y - Math.round(3 * z));
@@ -633,7 +633,7 @@ export class IsometricRenderer {
       ctx.fill();
       ctx.stroke();
     } else {
-      // Man O' War / Floating Warship hull + solar sail silhouette
+      // Basalt Barge / Floating Warship hull + stone-keel silhouette
       ctx.beginPath();
       ctx.moveTo(x, y - Math.round(14 * z));
       ctx.lineTo(x + Math.round(13 * z), y - Math.round(2 * z));
@@ -662,7 +662,7 @@ export class IsometricRenderer {
     ctx.restore();
   }
 
-  _renderGolem(ctx, world, item) {
+  _renderHauler(ctx, world, item) {
     const { id, q, r, elevation, gatherer } = item;
     const center = this.grid.gridToScreen(q, r, elevation, this.camera);
     const mov = world.getComponent(id, 'Movement');
@@ -685,29 +685,29 @@ export class IsometricRenderer {
       ctx.beginPath();
       ctx.arc(x, y - 9, 4, 0, Math.PI * 2);
       ctx.fill();
-    } else if (gatherer.state === 'carrying_priest') {
+    } else if (gatherer.state === 'carrying_warden') {
       ctx.fillStyle = '#f87171';
       ctx.font = 'bold 10px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('⛓️PRIEST', x, y - 12);
+      ctx.fillText('⛓️WARDEN', x, y - 12);
     }
     ctx.restore();
   }
 
-  _renderPriest(ctx, world, item) {
-    const { id, q, r, elevation, priest } = item;
+  _renderWarden(ctx, world, item) {
+    const { id, q, r, elevation, warden } = item;
     const center = this.grid.gridToScreen(q, r, elevation, this.camera);
     const health = world.getComponent(id, 'Health');
     const x = center.x;
     const y = center.y - 10;
 
     ctx.save();
-    const isEnemy = priest.owner === 'enemy';
+    const isEnemy = warden.owner === 'enemy';
     ctx.fillStyle = isEnemy ? '#ec4899' : '#facc15';
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 2;
 
-    // High Priest crown/robe silhouette
+    // Warden crown/robe silhouette
     ctx.beginPath();
     ctx.moveTo(x, y - 16);
     ctx.lineTo(x + 9, y + 4);
@@ -718,12 +718,12 @@ export class IsometricRenderer {
 
     ctx.font = 'bold 10px sans-serif';
     ctx.textAlign = 'center';
-    if (priest.state === 'stunned') {
+    if (warden.state === 'stunned') {
       ctx.fillStyle = '#fca5a5';
-      ctx.fillText(`💫STUNNED (${Math.ceil(priest.stunTimer)}s)`, x, y - 22);
+      ctx.fillText(`💫STUNNED (${Math.ceil(warden.stunTimer)}s)`, x, y - 22);
     } else if (health) {
       ctx.fillStyle = '#f8fafc';
-      ctx.fillText(isEnemy ? 'Enemy Priest' : 'High Priest', x, y - 20);
+      ctx.fillText(isEnemy ? 'Enemy Warden' : 'Warden', x, y - 20);
     }
     ctx.restore();
   }
@@ -847,9 +847,9 @@ export class IsometricRenderer {
       ctx.fillRect(x - 2, y - 2, 5, 5);
     }
 
-    for (const id of world.query(['Position', 'Priest'])) {
+    for (const id of world.query(['Position', 'Warden'])) {
       const pos = world.getComponent(id, 'Position');
-      const pr = world.getComponent(id, 'Priest');
+      const pr = world.getComponent(id, 'Warden');
       const x = Math.round(cx + (pos.q + pos.r * 0.5) * scale);
       const y = Math.round(cy + pos.r * scale * 0.75);
       ctx.fillStyle = pr.owner === 'enemy' ? '#f43f5e' : '#facc15';

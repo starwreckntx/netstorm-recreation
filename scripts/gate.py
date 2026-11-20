@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-NetStorm: Islands at War — Gate & Steer Continuity CLI (scripts/gate.py)
+Driftspire — Gate & Steer Continuity CLI (scripts/gate.py)
 
 Commands:
   python3 scripts/gate.py status
@@ -8,6 +8,7 @@ Commands:
   python3 scripts/gate.py verify [--gate G0]
   python3 scripts/gate.py steer --set key=value [--set k2=v2] [--note "Reason for steering"]
   python3 scripts/gate.py advance [--summary "Gate handoff notes"] [--no-git]
+  python3 scripts/gate.py lint-names
 """
 
 import argparse
@@ -64,7 +65,7 @@ export const steerConfig = {{
 export function updateSteerConfig(partial) {{
   Object.assign(steerConfig, partial);
   if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {{
-    window.dispatchEvent(new CustomEvent('netstorm:steer-changed', {{ detail: {{ ...steerConfig }} }}));
+    window.dispatchEvent(new CustomEvent('driftspire:steer-changed', {{ detail: {{ ...steerConfig }} }}));
   }}
   return steerConfig;
 }}
@@ -154,7 +155,7 @@ def cmd_status(args):
     print(f"Current Gate   : {cur} — {ginfo['name']}")
     print(f"Gate Status    : {state['gateStatus']}")
     print(f"Completed Gates: {', '.join(state['completedGates']) if state['completedGates'] else '(none yet)'}")
-    print(f"Blueprint Refs : §{', §'.join(ginfo['blueprintSections'])}")
+    print(f"Design Refs : §{', §'.join(ginfo['designSections'])}")
     print("-" * 68)
     print("Active Steer Configuration:")
     for k, v in state["steer"].items():
@@ -190,6 +191,49 @@ def cmd_brief(args):
             print(line)
 
 
+# --- Naming canon guard (docs/NAMING.md) -------------------------------------
+# Driftspire is an original game. These terms belong to an existing commercial
+# game this project must not imitate. Do not remove entries without the user's
+# approval.
+BANNED_NAME_PATTERNS = [
+    r"net\s*storm", r"\bfur(y|ies)\b", r"\bpriests?\b", r"\bgolems?\b",
+    r"\bnimbus\b", r"man\s*o'?\s*war", r"\bgargoyles?\b", r"frost\s*wyrm",
+    r"storm\s*zephyr", r"storm\s*crystals?", r"\bgeysers?\b", r"\bsun\b",
+    r"\bsacrific", r"\btetris\b", r"islands at war",
+]
+LINT_SKIP_PREFIXES = ("docs/NAMING.md", "scripts/gate.py")
+LINT_EXTS = {".js", ".py", ".md", ".json", ".html", ".css"}
+
+
+def lint_names(verbose=True):
+    """Return list of (path, line_no, line) hits for banned names in tracked files."""
+    files = subprocess.run(["git", "ls-files"], cwd=str(ROOT), capture_output=True, text=True).stdout.split("\n")
+    rx = re.compile("|".join(BANNED_NAME_PATTERNS), re.IGNORECASE)
+    hits = []
+    for rel in files:
+        if not rel or rel.startswith(LINT_SKIP_PREFIXES) or Path(rel).suffix not in LINT_EXTS:
+            continue
+        try:
+            text = (ROOT / rel).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        for i, line in enumerate(text.splitlines(), 1):
+            if rx.search(line):
+                hits.append((rel, i, line.strip()[:160]))
+    if verbose:
+        if hits:
+            print(f"  [FAIL] Naming canon: {len(hits)} banned term(s) found (see docs/NAMING.md):")
+            for rel, i, line in hits[:40]:
+                print(f"    {rel}:{i}: {line}")
+        else:
+            print("  [PASS] Naming canon: no banned terms (docs/NAMING.md)")
+    return hits
+
+
+def cmd_lint_names(args):
+    sys.exit(1 if lint_names() else 0)
+
+
 def cmd_verify(args):
     state = load_state()
     sync_steer_js(state)
@@ -212,6 +256,9 @@ def cmd_verify(args):
     if missing:
         for m in missing:
             print(f"  [FAIL] Missing required file: {m}")
+        sys.exit(1)
+
+    if lint_names():
         sys.exit(1)
 
     for tf in ginfo["testFiles"]:
@@ -320,11 +367,12 @@ def cmd_advance(args):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="NetStorm Gate & Steer Continuity CLI")
+    parser = argparse.ArgumentParser(description="Driftspire Gate & Steer Continuity CLI")
     sub = parser.add_subparsers(dest="command", required=True)
 
     sub.add_parser("status", help="Show current gate and steer status")
     sub.add_parser("brief", help="Generate context continuity briefing packet")
+    sub.add_parser("lint-names", help="Fail on banned (non-original) names; see docs/NAMING.md")
 
     p_verify = sub.add_parser("verify", help="Run JSC tests and contract verification for gate")
     p_verify.add_argument("--gate", help="Specific gate ID (defaults to currentGate)")
@@ -342,6 +390,8 @@ def main():
         cmd_status(args)
     elif args.command == "brief":
         cmd_brief(args)
+    elif args.command == "lint-names":
+        cmd_lint_names(args)
     elif args.command == "verify":
         cmd_verify(args)
     elif args.command == "steer":

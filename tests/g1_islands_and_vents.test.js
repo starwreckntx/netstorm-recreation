@@ -1,12 +1,12 @@
-// Gate G1 Verification Suite: Floating Islands, Elevation Rims & Storm Geysers
+// Gate G1 Verification Suite: Floating Islands, Elevation Rims & Aether Vents
 import { World } from '../src/ecs/World.js';
 import { IsometricGrid, tileKey } from '../src/grid/IsometricGrid.js';
 import {
   IslandGenerator,
-  StormGeyserSystem,
+  AetherVentSystem,
   getTileRecord,
 } from '../src/world/IslandGenerator.js';
-import { FACTIONS, STRUCTURE_CATALOG } from '../src/ecs/components.js';
+import { FACTIONS, STRUCTURE_CATALOG, UNIVERSAL_ENERGY_TYPE } from '../src/ecs/components.js';
 
 function assert(condition, message) {
   if (!condition) {
@@ -22,7 +22,7 @@ function runG1Tests() {
   const summary = generator.generateArchipelago(world);
   assert(summary.islandCount === 4, `Expected 4 floating islands, got ${summary.islandCount}`);
   assert(summary.tileCount > 60, `Expected >60 archipelago tiles, got ${summary.tileCount}`);
-  assert(summary.geyserCount >= 6, `Expected >=6 Storm Geysers, got ${summary.geyserCount}`);
+  assert(summary.ventCount >= 6, `Expected >=6 Aether Vents, got ${summary.ventCount}`);
 
   // Verify deterministic repeatability with same seed
   const worldB = new World();
@@ -49,22 +49,23 @@ function runG1Tests() {
   const midSky = getTileRecord(world, -3, 0);
   assert(midSky === null, 'Sky gap (-3,0) between islands must be empty prior to bridge construction');
 
-  // Verify StormGeyserSystem pulse and regeneration
-  world.addSystem(new StormGeyserSystem(), 10);
-  const geyserIds = world.query(['Position', 'StormGeyser']);
-  const firstGeyser = world.getComponent(geyserIds[0], 'StormGeyser');
-  firstGeyser.crystals = 500;
-  const oldPhase = firstGeyser.pulsePhase;
+  // Verify AetherVentSystem pulse and regeneration
+  world.addSystem(new AetherVentSystem(), 10);
+  const ventIds = world.query(['Position', 'AetherVent']);
+  const firstVent = world.getComponent(ventIds[0], 'AetherVent');
+  firstVent.crystals = 500;
+  const oldPhase = firstVent.pulsePhase;
   world.tick(1.0);
-  assert(firstGeyser.crystals > 500, 'Storm Geyser should regenerate crystals over time');
-  assert(firstGeyser.pulsePhase !== oldPhase, 'Storm Geyser pulsePhase should advance');
+  assert(firstVent.crystals > 500, 'Aether Vent should regenerate crystals over time');
+  assert(firstVent.pulsePhase !== oldPhase, 'Aether Vent pulsePhase should advance');
 
   // Verify Faction & Structure catalog integrity
-  assert(FACTIONS.sun.universalPower === true, 'Sun energy must be universal power source per Blueprint §2.1');
-  assert(STRUCTURE_CATALOG.generator.canBuildOnBridge === true, 'Power generators must be buildable on bridges per Blueprint §2.1');
-  assert(STRUCTURE_CATALOG.tower.canBuildOnBridge === true, 'Turrets must be buildable on bridges per Blueprint §2.1');
+  assert(UNIVERSAL_ENERGY_TYPE === 'aether', 'Neutral Aether energy must be the universal power source per Design §2.1');
+  assert(Object.values(FACTIONS).every((f) => f.universalPower === false), 'No elemental faction may carry universal power');
+  assert(STRUCTURE_CATALOG.generator.canBuildOnBridge === true, 'Power generators must be buildable on bridges per Design §2.1');
+  assert(STRUCTURE_CATALOG.tower.canBuildOnBridge === true, 'Turrets must be buildable on bridges per Design §2.1');
 
-  print('✓ G1 Floating Islands, Elevation Rims & Storm Geysers tests passed.');
+  print('✓ G1 Floating Islands, Elevation Rims & Aether Vents tests passed.');
 }
 
 runG1Tests();

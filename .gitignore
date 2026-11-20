@@ -1,9 +1,6 @@
 # macOS & OS files
 .DS_Store
 
-# Large binary media in raw Takeout backup
-docs/blueprint-source/Artifacts/*.wav
-
 # Python cache
 __pycache__/
 *.pyc

@@ -16,7 +16,7 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NetStorm: Islands at War — Live Gate G11 Approval &amp; Steer Render</title>
+  <title>Driftspire — Live Gate G11 Approval &amp; Steer Render</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
 </head>
 <body class="bg-transparent text-[var(--foreground)] antialiased p-2 select-none">
@@ -49,9 +49,9 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
 
       <div class="flex flex-wrap items-center gap-1.5 text-xs">
         <select id="steer-scenario" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded px-2 py-1 text-xs" title="Select Campaign Mission">
-          <option value="mission_1_sun_sanctuary">🗺️ M1: Sun Sanctuary (4 Isles)</option>
+          <option value="mission_1_stone_haven">🗺️ M1: Stone Haven (4 Isles)</option>
           <option value="mission_2_tempest_crossing">🌪️ M2: Tempest Crossing (5 Isles)</option>
-          <option value="mission_3_four_furies">⚡ M3: Duel of 4 Furies (6 Isles)</option>
+          <option value="mission_3_four_aspects">⚡ M3: Duel of 4 Aspects (6 Isles)</option>
         </select>
 
         <select id="steer-ai-difficulty" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded px-2 py-1 text-xs" title="Steer AI Siege Planner Difficulty">
@@ -62,17 +62,17 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
 
         <select id="gate-Preset-select" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded px-2 py-1 text-xs" title="Inspect Gate">
           <option value="ALL">G0–G11: Full Build</option>
-          <option value="G11">G11: Aerial Siege Units, Outpost Relays &amp; 4-Fury Roster</option>
-          <option value="G10">G10: Fury Spells, Room Sync &amp; Map Sculptor</option>
+          <option value="G11">G11: Aerial Siege Units, Outpost Relays &amp; 4-Aspect Roster</option>
+          <option value="G10">G10: Aspect Spells, Room Sync &amp; Map Sculptor</option>
           <option value="G9">G9: AI Siege, Tutorial &amp; Snapshots</option>
           <option value="G8">G8: WebGL2 &amp; Campaigns</option>
           <option value="G7">G7: Audio, Atlas &amp; Lockstep</option>
-          <option value="G6">G6: Priest Capture &amp; Sacrifice</option>
-          <option value="G5">G5: 4 Furies Energy &amp; Towers</option>
-          <option value="G4">G4: Priest &amp; Golem Economy</option>
+          <option value="G6">G6: Warden Capture &amp; Binding</option>
+          <option value="G5">G5: 4 Aspects Energy &amp; Towers</option>
+          <option value="G4">G4: Warden &amp; Hauler Economy</option>
           <option value="G3">G3: Bridge-Aware A* Pathing</option>
-          <option value="G2">G2: Tetris Bridges &amp; Decay</option>
-          <option value="G1">G1: Islands &amp; Storm Geysers</option>
+          <option value="G2">G2: Tetromino Bridges &amp; Decay</option>
+          <option value="G1">G1: Islands &amp; Aether Vents</option>
           <option value="G0">G0: ECS &amp; Dual Isometric Grid</option>
         </select>
 
@@ -81,11 +81,11 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
           <option value="square-isometric">Square-Iso (4-Way)</option>
         </select>
 
-        <select id="steer-faction" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded px-2 py-1 text-xs" title="Steer Fury Faction">
-          <option value="sun">☀️ Sun Fury</option>
-          <option value="wind">🌪️ Wind Fury</option>
-          <option value="rain">🌧️ Rain Fury</option>
-          <option value="thunder">⚡ Thunder Fury</option>
+        <select id="steer-faction" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded px-2 py-1 text-xs" title="Steer Aspect Faction">
+          <option value="stone">☀️ Stone Aspect</option>
+          <option value="wind">🌪️ Wind Aspect</option>
+          <option value="rain">🌧️ Rain Aspect</option>
+          <option value="thunder">⚡ Thunder Aspect</option>
         </select>
 
         <label class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] cursor-pointer" title="Toggle WebGL2 Storm Shaders &amp; GPU Particles">
@@ -95,14 +95,14 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
       </div>
     </div>
 
-    <!-- Interactive Tutorial Onboarding Step Bar (Blueprint §2.3) -->
+    <!-- Interactive Tutorial Onboarding Step Bar (Design §2.3) -->
     <div id="tutorial-step-bar" class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 mb-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs">
       <div class="flex flex-wrap items-center gap-2 min-w-0">
         <span id="tutorial-progress-badge" class="px-1.5 py-0.5 rounded font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40">
           🎓 STEP 1/5
         </span>
         <strong id="tutorial-step-title" class="text-[var(--foreground)]">
-          Step 1: Select &amp; Rotate a Tetris Bridge Piece
+          Step 1: Select &amp; Rotate a Tetromino Bridge Piece
         </strong>
         <span id="tutorial-step-instruction" class="text-[var(--muted-foreground)] truncate">
           Select the Bridge tool [1] and press [R] (or click Rotate) to orient your polyomino bridge segment.
@@ -123,11 +123,11 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
         <button class="tool-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-medium text-xs" data-tool="barricade">[5] Barrier</button>
         <button class="tool-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-medium text-xs" data-tool="altar">[6] Altar</button>
         <button class="tool-btn px-2 py-1 rounded border border-teal-500/40 bg-teal-500/10 font-medium text-xs" data-tool="outpost" title="Build Outpost Relay (Stabilizes Bridges &amp; Extends Territory without Preexisting Energy) [7]">[7] Outpost Relay (80💎)</button>
-        <button id="btn-spawn-aerial" class="tool-btn px-2 py-1 rounded border border-yellow-500/40 bg-yellow-500/10 font-medium text-xs" data-tool="aerial" title="Launch Aerial Siege Unit (Man O' War / Gargoyle) across Sky Void [8]">🦅 [8] Man O' War (160💎)</button>
-        <button class="tool-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-medium text-xs" data-tool="priest">[P] Move Priest</button>
-        <button id="btn-cast-spell" class="tool-btn px-2 py-1 rounded border border-amber-500/40 bg-amber-500/10 font-medium text-xs" data-tool="spell" title="Cast Active Elemental Fury Spell [F]">⚡ Cast Fury Spell [F]</button>
-        <button id="btn-cycle-sculpt" class="tool-btn px-2 py-1 rounded border border-emerald-500/40 bg-emerald-500/10 font-medium text-xs" data-tool="sculpt" title="Sculpt Custom Floating Island Terrain, Rim Anchors &amp; Storm Geysers [M]">🗺️ Sculpt Island (<span id="sculpt-brush-label">paint</span>)</button>
-        <button id="btn-capture-priest" class="px-2 py-1 rounded border border-purple-500/40 bg-purple-500/10 font-medium text-xs" title="Dispatch Transport to Capture Stunned Enemy Priest">[C] Capture</button>
+        <button id="btn-spawn-aerial" class="tool-btn px-2 py-1 rounded border border-yellow-500/40 bg-yellow-500/10 font-medium text-xs" data-tool="aerial" title="Launch Aerial Siege Unit (Basalt Barge / Kestrel Wing) across Sky Void [8]">🦅 [8] Basalt Barge (160💎)</button>
+        <button class="tool-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-medium text-xs" data-tool="warden">[P] Move Warden</button>
+        <button id="btn-cast-spell" class="tool-btn px-2 py-1 rounded border border-amber-500/40 bg-amber-500/10 font-medium text-xs" data-tool="spell" title="Cast Active Elemental Aspect Spell [F]">⚡ Cast Aspect Spell [F]</button>
+        <button id="btn-cycle-sculpt" class="tool-btn px-2 py-1 rounded border border-emerald-500/40 bg-emerald-500/10 font-medium text-xs" data-tool="sculpt" title="Sculpt Custom Floating Island Terrain, Rim Anchors &amp; Aether Vents [M]">🗺️ Sculpt Island (<span id="sculpt-brush-label">paint</span>)</button>
+        <button id="btn-capture-warden" class="px-2 py-1 rounded border border-purple-500/40 bg-purple-500/10 font-medium text-xs" title="Dispatch Transport to Capture Stunned Enemy Warden">[C] Capture</button>
       </div>
 
       <div class="flex items-center gap-2 text-xs">
@@ -138,13 +138,13 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
           ⚡ <strong id="hud-energy">0 / 0</strong>
         </span>
         <span class="px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">
-          🤖 Golems: <strong id="hud-golems">1</strong>
+          🤖 Haulers: <strong id="hud-haulers">1</strong>
         </span>
         <span class="px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">
           🦅 Aerial: <strong id="hud-aerial">0</strong>
         </span>
         <span class="px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">
-          🏆 <strong id="hud-sacrifices">0</strong>
+          🏆 <strong id="hud-bindings">0</strong>
         </span>
       </div>
     </div>
@@ -157,7 +157,7 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
 
       <!-- Floating Event Banner -->
       <div id="event-banner" class="hidden" style="position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 10; background: rgba(15,23,42,0.92); border: 1px solid #f59e0b; color: #fde68a; padding: 3px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; pointer-events: none;">
-        Nimbus Archipelago Ready
+        Squall Archipelago Ready
       </div>
 
       <!-- Overlay Active Bridge Piece Preview (Top-Left of Canvas) -->
@@ -178,7 +178,7 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
       <!-- Camera Reset / Demo Action Pill (Bottom-Left of Canvas) -->
       <div style="position: absolute; bottom: 8px; left: 8px; z-index: 6; display: flex; gap: 6px;">
         <button id="btn-center-camera" style="background: rgba(15,23,42,0.88); color: #e2e8f0; border: 1px solid rgba(148,163,184,0.35); border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: 600; cursor: pointer;">
-          🎯 Center Priest
+          🎯 Center Warden
         </button>
         <button id="btn-demo-bridge" style="background: rgba(14,116,144,0.88); color: #fff; border: 1px solid rgba(56,189,248,0.5); border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: 600; cursor: pointer;">
           🌉 Auto-Span Bridge Demo
@@ -199,7 +199,7 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
     <div class="flex flex-wrap items-center justify-between gap-2 mt-2 pt-1.5 border-t border-[var(--border)] text-xs text-[var(--muted-foreground)]">
       <div class="truncate">
         <strong class="text-[var(--foreground)]" id="cursor-coords">(0, 0)</strong> —
-        <span id="tile-inspector">Build Outpost Relays [7], Launch Aerial Siege Units (Man O' War / Gargoyle) [8], or Cast Fury Spells [F]!</span>
+        <span id="tile-inspector">Build Outpost Relays [7], Launch Aerial Siege Units (Basalt Barge / Kestrel Wing) [8], or Cast Aspect Spells [F]!</span>
       </div>
       <div class="font-mono text-xs text-sky-400 truncate" id="lockstep-log-preview">
         [Tick 0] Gate G11 Ready for Approval
@@ -212,21 +212,21 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
 
 HTML_TEMPLATE_TAIL = """
 // Extra Interactive Gate Approval & Demo Wiring for Live Render Widget
-if (typeof window !== "undefined" && window.netstormSession) {
+if (typeof window !== "undefined" && window.driftspireSession) {
   const descEl = document.getElementById("gate-focus-desc");
   const gateDescriptions = {
     ALL: "Gates G0–G11 Live (Gate Set II Open)",
-    G11: "G11: Aerial Siege Units (Man O' War / Gargoyle), Outpost Relays & 4-Fury Roster",
-    G10: "G10: Elemental Fury Active Spells, Room Sync & Custom Map Sculptor",
+    G11: "G11: Aerial Siege Units (Basalt Barge / Kestrel Wing), Outpost Relays & 4-Aspect Roster",
+    G10: "G10: Elemental Aspect Active Spells, Room Sync & Custom Map Sculptor",
     G9: "G9: AI Bridge & Siege Planner, 5-Step Tutorial & State Snapshots",
-    G8: "G8: WebGL2 GPU Storm Shaders, 3 Campaign Missions & 4-Fury VFX",
+    G8: "G8: WebGL2 GPU Storm Shaders, 3 Campaign Missions & 4-Aspect VFX",
     G7: "G7: Web Audio Synth, Offscreen Sprite Atlas & Lockstep Netcode",
-    G6: "G6: Enemy Priest Stun, Transport Capture & Altar Sacrifice",
-    G5: "G5: 4 Elemental Furies (Sun/Wind/Rain/Thunder) & Energy Grid",
-    G4: "G4: High Priest & Autonomous Golem Crystal Harvesting",
+    G6: "G6: Enemy Warden Stun, Transport Capture & Altar Binding",
+    G5: "G5: 4 Elemental Aspects (Stone/Wind/Rain/Thunder) & Energy Grid",
+    G4: "G4: Warden & Autonomous Hauler Crystal Harvesting",
     G3: "G3: Bridge-Aware A* Pathfinding & Dynamic Obstacles",
     G2: "G2: Polyomino Bridge Queue, Rotation & Decay Timer",
-    G1: "G1: Seeded Floating Islands & Pulsing Storm Geysers",
+    G1: "G1: Seeded Floating Islands & Pulsing Aether Vents",
     G0: "G0: ECS Kernel + Hex/Square Isometric Math"
   };
 
@@ -236,49 +236,49 @@ if (typeof window !== "undefined" && window.netstormSession) {
   });
 
   document.getElementById("btn-demo-bridge")?.addEventListener("click", () => {
-    const s = window.netstormSession;
+    const s = window.driftspireSession;
     s.bridgeSystem.rotateActivePiece(1);
     const coords = [[-5, 2], [-4, 1], [-3, 0]];
     for (const [q, r] of coords) {
       s.bridgeSystem.placePiece(s.world, q, r, { owner: "player", free: true, instantSolid: true });
     }
-    s.webglPipeline.spawnParticleBurst(-4, 1, s.steerConfig.defaultFaction || "sun", 16);
+    s.webglPipeline.spawnParticleBurst(-4, 1, s.steerConfig.defaultFaction || "stone", 16);
     const banner = document.getElementById("event-banner");
     if (banner) {
-      banner.textContent = "🌉 Placed Tetris Bridge Span & Advanced Tutorial Steps 1–2!";
+      banner.textContent = "🌉 Placed Tetromino Bridge Span & Advanced Tutorial Steps 1–2!";
       banner.classList.remove("hidden");
     }
   });
 
   document.getElementById("btn-demo-aerial")?.addEventListener("click", () => {
-    const s = window.netstormSession;
+    const s = window.driftspireSession;
     s.bridgeSystem.placePiece(s.world, -4, 3, { owner: "player", free: true, instantSolid: false });
     s.lockstep.issueCommand("BUILD_STRUCTURE", {
       q: -4,
       r: 3,
       structureType: "outpost",
-      faction: s.steerConfig.defaultFaction || "sun",
+      faction: s.steerConfig.defaultFaction || "stone",
       free: true,
     }, "player");
     s.lockstep.issueCommand("SPAWN_AERIAL", {
-      faction: "sun",
-      unitType: "man_o_war",
+      faction: "stone",
+      unitType: "basalt_barge",
       free: true,
     }, "player");
     s.lockstep.issueCommand("SPAWN_AERIAL", {
       faction: "wind",
-      unitType: "gargoyle",
+      unitType: "kestrel_wing",
       free: true,
     }, "player");
     const banner = document.getElementById("event-banner");
     if (banner) {
-      banner.textContent = "🦅 Built Outpost Relay at (-4,3) & Launched Sun Man O' War + Wind Gargoyle Squadron!";
+      banner.textContent = "🦅 Built Outpost Relay at (-4,3) & Launched Stone Basalt Barge + Wind Kestrel Wing Squadron!";
       banner.classList.remove("hidden");
     }
   });
 
   document.getElementById("btn-demo-ai-step")?.addEventListener("click", () => {
-    const s = window.netstormSession;
+    const s = window.driftspireSession;
     const dec = s.aiSiegePlanner.executeDecisionCycle(s.world);
     const banner = document.getElementById("event-banner");
     if (banner) {
@@ -288,16 +288,16 @@ if (typeof window !== "undefined" && window.netstormSession) {
   });
 
   document.getElementById("btn-demo-stun")?.addEventListener("click", () => {
-    const s = window.netstormSession;
-    const ePos = s.world.getComponent(s.enemyPriestId, "Position") || { q: 8, r: -3 };
+    const s = window.driftspireSession;
+    const ePos = s.world.getComponent(s.enemyWardenId, "Position") || { q: 8, r: -3 };
     s.lockstep.issueCommand("CAST_SPELL", {
-      spellId: "thunder_judgement",
+      spellId: "thunder_lash",
       q: ePos.q,
       r: ePos.r,
       free: true,
       ignoreCooldown: true,
     }, "player");
-    s.lockstep.issueCommand("CAPTURE_PRIEST", {}, "player");
+    s.lockstep.issueCommand("CAPTURE_WARDEN", {}, "player");
   });
 }
   </script>
@@ -311,7 +311,7 @@ def main():
     full_html = HTML_TEMPLATE_HEAD + bundled_js + HTML_TEMPLATE_TAIL
 
     out_paths = [
-        ROOT / "docs" / "netstorm_live_gate_approval.html",
+        ROOT / "docs" / "driftspire_live_gate_approval.html",
     ]
     if len(sys.argv) > 1:
         out_paths.append(Path(sys.argv[1]))

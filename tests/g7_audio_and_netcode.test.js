@@ -1,7 +1,7 @@
 // Gate G7 Verification Suite: Web Audio Soundscape, Asset Atlas Pipeline & Multiplayer Lockstep
 import { updateSteerConfig, DEFAULT_STEER_CONFIG } from '../src/config/steerConfig.js';
 import { BRIDGE_PIECE_CATALOG } from '../src/systems/BridgeBuildingSystem.js';
-import { createNetStormSession } from '../src/main.js';
+import { createDriftspireSession } from '../src/main.js';
 
 function assert(condition, message) {
   if (!condition) {
@@ -11,7 +11,7 @@ function assert(condition, message) {
 
 function runG7Tests() {
   // 1. AssetManager Preloading, Lazy Loading & Atlas Cache Hits
-  const sessionA = createNetStormSession({ seed: 1997, aiEnabled: false });
+  const sessionA = createDriftspireSession({ seed: 1997, aiEnabled: false });
   const { assetManager, audioSystem, lockstep, world } = sessionA;
 
   const statsAfterInit = assetManager.getStats();
@@ -41,7 +41,7 @@ function runG7Tests() {
     q: -4,
     r: 0,
     structureType: 'tower',
-    faction: 'sun',
+    faction: 'stone',
   }, 'player');
   assert(cmdBuild.result.ok === true, 'Lockstep BUILD_STRUCTURE command should succeed');
 
@@ -58,8 +58,8 @@ function runG7Tests() {
   updateSteerConfig({ audioEnabled: DEFAULT_STEER_CONFIG.audioEnabled });
 
   // 3. Deterministic Multiplayer Lockstep Command Replay & Checksum Verification
-  const peer1 = createNetStormSession({ seed: 1997, aiEnabled: false });
-  const peer2 = createNetStormSession({ seed: 1997, aiEnabled: false });
+  const peer1 = createDriftspireSession({ seed: 1997, aiEnabled: false });
+  const peer2 = createDriftspireSession({ seed: 1997, aiEnabled: false });
 
   assert(
     peer1.lockstep.computeStateChecksum() === peer2.lockstep.computeStateChecksum(),
@@ -80,9 +80,9 @@ function runG7Tests() {
     q: -5,
     r: 0,
     structureType: 'tower',
-    faction: 'sun',
+    faction: 'stone',
   }, 'player');
-  peer1.lockstep.issueCommand('MOVE_PRIEST', { q: -7, r: 2 }, 'player');
+  peer1.lockstep.issueCommand('MOVE_WARDEN', { q: -7, r: 2 }, 'player');
   for (let i = 0; i < 10; i += 1) peer1.world.tick(0.25);
 
   // Replay the same commands at the exact ticks on Peer 2

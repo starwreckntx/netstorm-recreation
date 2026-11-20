@@ -13,27 +13,27 @@ function runG0Tests() {
   // 1. ECS World Entity Lifecycle & Component Queries
   const world = new World();
   const e1 = world.createEntity('island_tile');
-  const e2 = world.createEntity('storm_geyser');
-  const e3 = world.createEntity('sun_cannon');
+  const e2 = world.createEntity('aether_vent');
+  const e3 = world.createEntity('stone_mortar');
 
   assert(world.hasEntity(e1) && world.hasEntity(e2) && world.hasEntity(e3), 'Entities should exist after creation');
-  assert(world.getEntityTag(e2) === 'storm_geyser', 'Entity tag should match');
+  assert(world.getEntityTag(e2) === 'aether_vent', 'Entity tag should match');
 
   world.addComponent(e1, 'Position', { q: 0, r: 0, elevation: 1 });
   world.addComponent(e1, 'IslandTile', { islandId: 1, rim: false });
 
   world.addComponent(e2, 'Position', { q: 2, r: -1, elevation: 1 });
-  world.addComponent(e2, 'StormGeyser', { crystals: 500 });
+  world.addComponent(e2, 'AetherVent', { crystals: 500 });
 
   world.addComponent(e3, 'Position', { q: 1, r: 1, elevation: 1 });
   world.addComponent(e3, 'Attack', { range: 4, damage: 25 });
-  world.addComponent(e3, 'EnergyConsumer', { requiredType: 'sun', powered: false });
+  world.addComponent(e3, 'EnergyConsumer', { requiredType: 'stone', powered: false });
 
   const positioned = world.query(['Position']);
   assert(positioned.length === 3, `Expected 3 positioned entities, got ${positioned.length}`);
 
-  const nonGeyserPositioned = world.query(['Position'], { without: ['StormGeyser'] });
-  assert(nonGeyserPositioned.length === 2 && !nonGeyserPositioned.includes(e2), 'Exclusion query should omit StormGeyser');
+  const nonVentPositioned = world.query(['Position'], { without: ['AetherVent'] });
+  assert(nonVentPositioned.length === 2 && !nonVentPositioned.includes(e2), 'Exclusion query should omit AetherVent');
 
   const attackers = world.query(['Position', 'Attack', 'EnergyConsumer']);
   assert(attackers.length === 1 && attackers[0] === e3, 'Multi-component query should return e3');
@@ -63,7 +63,7 @@ function runG0Tests() {
   world2.deserialize(snap);
   assert(world2.query(['Position', 'Attack']).length === 1, 'Deserialized world must preserve components');
   world.destroyEntity(e2);
-  assert(!world.hasEntity(e2) && world.query(['StormGeyser']).length === 0, 'Destroyed entity must be removed from queries');
+  assert(!world.hasEntity(e2) && world.query(['AetherVent']).length === 0, 'Destroyed entity must be removed from queries');
 
   // 4. Dual-Mode Isometric Grid Math (Hexagonal vs Square Isometric)
   const grid = new IsometricGrid({ originX: 500, originY: 300 });
@@ -85,7 +85,7 @@ function runG0Tests() {
   ];
   for (const tc of testCoords) {
     const scr = grid.gridToScreen(tc.q, tc.r, tc.elev);
-    assert(Number.isInteger(scr.x) && Number.isInteger(scr.y), 'Screen coordinates must snap to integers per Blueprint §3.1/§7.1');
+    assert(Number.isInteger(scr.x) && Number.isInteger(scr.y), 'Screen coordinates must snap to integers per Design §3.1/§7.1');
     const back = grid.screenToGrid(scr.rawX, scr.rawY, tc.elev);
     assert(back.q === tc.q && back.r === tc.r, `Hex round-trip mismatch for (${tc.q},${tc.r}): got (${back.q},${back.r})`);
   }

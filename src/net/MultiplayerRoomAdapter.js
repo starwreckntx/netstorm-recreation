@@ -1,8 +1,8 @@
-// Online Multiplayer Room Synchronization Adapter — Blueprint §1, §2.3, §8
+// Online Multiplayer Room Synchronization Adapter — Design §1, §2.3, §8
 // Connects LockstepCommandManager to a multi-tab / peer room synchronization bus
 // (BroadcastChannel + in-memory room hub + deterministic frame packet exchange +
 // JSON match replay export/import) so two peers on the same room code synchronize
-// lockstep commands (PLACE_BRIDGE, BUILD_STRUCTURE, MOVE_PRIEST, CAPTURE_PRIEST, CAST_SPELL).
+// lockstep commands (PLACE_BRIDGE, BUILD_STRUCTURE, MOVE_WARDEN, CAPTURE_WARDEN, CAST_SPELL).
 
 import { steerConfig, updateSteerConfig } from '../config/steerConfig.js';
 
@@ -64,8 +64,8 @@ export class MultiplayerRoomAdapter {
    * Joins a multiplayer room by room code, connecting via both the in-memory room bus
    * and native Browser BroadcastChannel (when available).
    */
-  joinRoom(roomCode = 'nimbus-room-1') {
-    const cleanCode = String(roomCode || 'nimbus-room-1').trim() || 'nimbus-room-1';
+  joinRoom(roomCode = 'squall-room-1') {
+    const cleanCode = String(roomCode || 'squall-room-1').trim() || 'squall-room-1';
     if (this.connected && this.roomCode === cleanCode) {
       return this.getStatus();
     }
@@ -94,7 +94,7 @@ export class MultiplayerRoomAdapter {
     // 2. Register native BroadcastChannel for cross-tab browser synchronization
     if (typeof BroadcastChannel !== 'undefined') {
       try {
-        this.broadcastChannel = new BroadcastChannel(`netstorm:room:${cleanCode}`);
+        this.broadcastChannel = new BroadcastChannel(`driftspire:room:${cleanCode}`);
         this.broadcastChannel.onmessage = (event) => {
           if (event && event.data) {
             this.receivePacket(event.data);
@@ -120,7 +120,7 @@ export class MultiplayerRoomAdapter {
     return this.getStatus();
   }
 
-  connect(roomCode = 'nimbus-room-1') {
+  connect(roomCode = 'squall-room-1') {
     return this.joinRoom(roomCode);
   }
 
@@ -411,10 +411,10 @@ export class MultiplayerRoomAdapter {
 
     const payload = {
       version: '1.0.0',
-      format: 'netstorm_lockstep_replay',
+      format: 'driftspire_lockstep_replay',
       roomCode: this.roomCode || 'local',
       exportedByPeer: this.peerId,
-      scenarioId: scenario ? scenario.id : (steerConfig.activeScenario || 'mission_1_sun_sanctuary'),
+      scenarioId: scenario ? scenario.id : (steerConfig.activeScenario || 'mission_1_stone_haven'),
       gridTopology: grid ? grid.topology : steerConfig.gridTopology,
       steer: JSON.parse(JSON.stringify(steerConfig)),
       finalTick: this.world ? this.world.tickCount : 0,

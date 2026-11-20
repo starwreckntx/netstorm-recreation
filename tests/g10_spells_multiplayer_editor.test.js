@@ -1,12 +1,12 @@
 // Gate G10 Verification Suite: Online Multiplayer Room Adapter,
-// Elemental Fury Active Spells & Custom Archipelago Map Editor
+// Elemental Aspect Active Spells & Custom Archipelago Map Editor
 import { updateSteerConfig, DEFAULT_STEER_CONFIG } from '../src/config/steerConfig.js';
 import { BRIDGE_PIECE_CATALOG } from '../src/systems/BridgeBuildingSystem.js';
-import { getStormCrystals } from '../src/systems/ResourceGatheringSystem.js';
+import { getAetherShards } from '../src/systems/ResourceGatheringSystem.js';
 import { constructStructure } from '../src/systems/EnergyManagementSystem.js';
-import { FURY_SPELL_CATALOG, castFurySpell } from '../src/systems/FurySpellSystem.js';
+import { ASPECT_SPELL_CATALOG, castAspectSpell } from '../src/systems/AspectSpellSystem.js';
 import { getTileRecord } from '../src/world/IslandGenerator.js';
-import { createNetStormSession } from '../src/main.js';
+import { createDriftspireSession } from '../src/main.js';
 
 function assert(condition, message) {
   if (!condition) {
@@ -18,23 +18,23 @@ function runG10Tests() {
   const singlePad = BRIDGE_PIECE_CATALOG.find((p) => p.id === 'pad_single');
 
   // =========================================================================
-  // 1. Elemental Fury Active Spells (FurySpellSystem) across Both Topologies
+  // 1. Elemental Aspect Active Spells (AspectSpellSystem) across Both Topologies
   // =========================================================================
   for (const topology of ['hex-isometric', 'square-isometric']) {
     updateSteerConfig({
       gridTopology: topology,
-      defaultFaction: 'sun',
+      defaultFaction: 'stone',
       webglShadersEnabled: true,
     });
 
-    const spellSession = createNetStormSession({
+    const spellSession = createDriftspireSession({
       seed: 1997,
       startingCrystals: 2000,
       aiEnabled: false,
     });
-    const { world, grid, furySpellSystem, bridgeSystem, combatSystem, webglPipeline } = spellSession;
+    const { world, grid, aspectSpellSystem, bridgeSystem, combatSystem, webglPipeline } = spellSession;
 
-    // --- 1A. sun_flare: damages enemy structures/bridges in radius & boosts friendly generators ---
+    // --- 1A. stone_quake: damages enemy structures/bridges in radius & boosts friendly generators ---
     const enemyBridgeRes = bridgeSystem.placePiece(world, 4, -3, {
       piece: singlePad,
       owner: 'enemy',
@@ -53,71 +53,71 @@ function runG10Tests() {
     assert(enemyTowerRes.ok, 'Enemy tower construction at (5,-3) must succeed');
     const enemyTowerHpBefore = world.getComponent(enemyTowerRes.entityId, 'Health').hp;
 
-    // Check player generator output before sun_flare
+    // Check player generator output before stone_quake
     const playerGenIds = world.query(['EnergySource']).filter(
       (id) => world.getComponent(id, 'EnergySource').owner === 'player'
     );
     assert(playerGenIds.length > 0, 'Player must have at least one starting generator');
     const baseGenOutput = world.getComponent(playerGenIds[0], 'EnergySource').output;
 
-    const sunCast = castFurySpell(world, 'player', 'sun_flare', 5, -3);
+    const stoneCast = castAspectSpell(world, 'player', 'stone_quake', 5, -3);
     assert(
-      sunCast.ok &&
-      sunCast.damagedEntityIds.includes(enemyBridgeId) &&
-      sunCast.damagedEntityIds.includes(enemyTowerRes.entityId) &&
-      sunCast.boostedGeneratorIds.includes(playerGenIds[0]),
-      `sun_flare in ${topology} must damage enemy bridge + tower in radius and boost friendly generator`
+      stoneCast.ok &&
+      stoneCast.damagedEntityIds.includes(enemyBridgeId) &&
+      stoneCast.damagedEntityIds.includes(enemyTowerRes.entityId) &&
+      stoneCast.boostedGeneratorIds.includes(playerGenIds[0]),
+      `stone_quake in ${topology} must damage enemy bridge + tower in radius and boost friendly generator`
     );
     assert(
       world.getComponent(enemyBridgeId, 'Health').hp < enemyBridgeHpBefore &&
       world.getComponent(enemyTowerRes.entityId, 'Health').hp < enemyTowerHpBefore,
-      'sun_flare must reduce HP of enemy bridge and enemy structure in radius'
+      'stone_quake must reduce HP of enemy bridge and enemy structure in radius'
     );
     assert(
       world.getComponent(playerGenIds[0], 'EnergySource').output ===
-        baseGenOutput + FURY_SPELL_CATALOG.sun_flare.generatorBoostOutput,
-      'sun_flare must boost friendly generator output by +3'
+        baseGenOutput + ASPECT_SPELL_CATALOG.stone_quake.generatorBoostOutput,
+      'stone_quake must boost friendly generator output by +3'
     );
 
-    // Cooldown enforcement: immediate recast of sun_flare must be rejected
-    const sunRecastBlocked = castFurySpell(world, 'player', 'sun_flare', 5, -3);
+    // Cooldown enforcement: immediate recast of stone_quake must be rejected
+    const stoneRecastBlocked = castAspectSpell(world, 'player', 'stone_quake', 5, -3);
     assert(
-      sunRecastBlocked.ok === false && sunRecastBlocked.cooldownRemaining > 0,
-      'Immediate recast of sun_flare while on cooldown must be rejected'
+      stoneRecastBlocked.ok === false && stoneRecastBlocked.cooldownRemaining > 0,
+      'Immediate recast of stone_quake while on cooldown must be rejected'
     );
 
-    // --- 1B. wind_cyclone: slows & pushes enemy units in radius, hastens friendly Golems ---
-    const enemyGolemIds = world.query(['Position', 'ResourceGatherer', 'Movement']).filter((id) => {
+    // --- 1B. wind_shear: slows & pushes enemy units in radius, hastens friendly Haulers ---
+    const enemyHaulerIds = world.query(['Position', 'ResourceGatherer', 'Movement']).filter((id) => {
       const rg = world.getComponent(id, 'ResourceGatherer');
-      return rg.owner === 'enemy' && !world.hasComponent(id, 'Priest');
+      return rg.owner === 'enemy' && !world.hasComponent(id, 'Warden');
     });
-    assert(enemyGolemIds.length > 0, 'Enemy must have a starting Golem');
-    const enemyGolemId = enemyGolemIds[0];
-    const egPos = world.getComponent(enemyGolemId, 'Position');
+    assert(enemyHaulerIds.length > 0, 'Enemy must have a starting Hauler');
+    const enemyHaulerId = enemyHaulerIds[0];
+    const egPos = world.getComponent(enemyHaulerId, 'Position');
     egPos.q = 7;
     egPos.r = -3;
-    const egMov = world.getComponent(enemyGolemId, 'Movement');
+    const egMov = world.getComponent(enemyHaulerId, 'Movement');
     const enemyBaseSpeed = egMov.speed;
 
-    const pgMov = world.getComponent(spellSession.playerGolemId, 'Movement');
+    const pgMov = world.getComponent(spellSession.playerHaulerId, 'Movement');
     const playerBaseSpeed = pgMov.speed;
 
     const distBeforePush = grid.distance(8, -3, egPos.q, egPos.r);
-    const windCast = furySpellSystem.castFurySpell(world, 'player', 'wind_cyclone', 8, -3);
+    const windCast = aspectSpellSystem.castAspectSpell(world, 'player', 'wind_shear', 8, -3);
     const distAfterPush = grid.distance(8, -3, egPos.q, egPos.r);
     assert(
       windCast.ok &&
-      windCast.slowedUnitIds.includes(enemyGolemId) &&
-      windCast.pushedUnitIds.includes(enemyGolemId) &&
-      windCast.hastenedUnitIds.includes(spellSession.playerGolemId),
-      `wind_cyclone in ${topology} must slow/push enemy Golem and hasten friendly Golem`
+      windCast.slowedUnitIds.includes(enemyHaulerId) &&
+      windCast.pushedUnitIds.includes(enemyHaulerId) &&
+      windCast.hastenedUnitIds.includes(spellSession.playerHaulerId),
+      `wind_shear in ${topology} must slow/push enemy Hauler and hasten friendly Hauler`
     );
     assert(
       egMov.speed < enemyBaseSpeed && pgMov.speed > playerBaseSpeed && distAfterPush > distBeforePush,
-      `wind_cyclone in ${topology} must reduce enemy speed, increase player speed, and push enemy outward`
+      `wind_shear in ${topology} must reduce enemy speed, increase player speed, and push enemy outward`
     );
 
-    // --- 1C. rain_blizzard: solidifies friendly cracked bridges & freezes enemy towers ---
+    // --- 1C. rain_whiteout: solidifies friendly cracked bridges & freezes enemy towers ---
     const playerBridgeRes = bridgeSystem.placePiece(world, -4, 3, {
       piece: singlePad,
       owner: 'player',
@@ -130,16 +130,16 @@ function runG10Tests() {
       'Newly placed bridge must start in cracked state'
     );
 
-    const rainCast = furySpellSystem.castFurySpell(world, 'player', 'rain_blizzard', 5, -3);
+    const rainCast = aspectSpellSystem.castAspectSpell(world, 'player', 'rain_whiteout', 5, -3);
     assert(
       rainCast.ok &&
       rainCast.solidifiedBridgeIds.includes(crackedBridgeId) &&
       rainCast.frozenTowerIds.includes(enemyTowerRes.entityId),
-      `rain_blizzard in ${topology} must solidify friendly cracked bridges and freeze enemy tower in radius`
+      `rain_whiteout in ${topology} must solidify friendly cracked bridges and freeze enemy tower in radius`
     );
     assert(
       world.getComponent(crackedBridgeId, 'BridgeTile').state === 'solid' &&
-      world.getComponent(enemyTowerRes.entityId, 'Attack').frozenTimer >= FURY_SPELL_CATALOG.rain_blizzard.freezeDuration,
+      world.getComponent(enemyTowerRes.entityId, 'Attack').frozenTimer >= ASPECT_SPELL_CATALOG.rain_whiteout.freezeDuration,
       'Cracked bridge must become solid and enemy tower must have frozenTimer set'
     );
 
@@ -148,30 +148,30 @@ function runG10Tests() {
     const shotsBeforeFrozenTick = enemyTowerAttack.shotsFired;
     combatSystem.update(world, 1.0);
     assert(
-      enemyTowerAttack.shotsFired === shotsBeforeFrozenTick && enemyTowerAttack.frozenTimer < FURY_SPELL_CATALOG.rain_blizzard.freezeDuration,
+      enemyTowerAttack.shotsFired === shotsBeforeFrozenTick && enemyTowerAttack.frozenTimer < ASPECT_SPELL_CATALOG.rain_whiteout.freezeDuration,
       'Frozen enemy tower must not fire while frozenTimer > 0'
     );
 
-    // --- 1D. thunder_judgement: stuns enemy High Priest & damages enemy structure + WebGL lightning ---
-    const ePriestPos = world.getComponent(spellSession.enemyPriestId, 'Position');
+    // --- 1D. thunder_lash: stuns enemy Warden & damages enemy structure + WebGL lightning ---
+    const eWardenPos = world.getComponent(spellSession.enemyWardenId, 'Position');
     const boltsBefore = webglPipeline.getActiveLightningBolts().length;
-    const thunderCast = furySpellSystem.castFurySpell(
+    const thunderCast = aspectSpellSystem.castAspectSpell(
       world,
       'player',
-      'thunder_judgement',
-      ePriestPos.q,
-      ePriestPos.r
+      'thunder_lash',
+      eWardenPos.q,
+      eWardenPos.r
     );
-    const ePriestComp = world.getComponent(spellSession.enemyPriestId, 'Priest');
+    const eWardenComp = world.getComponent(spellSession.enemyWardenId, 'Warden');
     assert(
       thunderCast.ok &&
-      thunderCast.stunnedPriestIds.includes(spellSession.enemyPriestId) &&
-      ePriestComp.state === 'stunned',
-      `thunder_judgement in ${topology} must stun enemy High Priest in radius`
+      thunderCast.stunnedWardenIds.includes(spellSession.enemyWardenId) &&
+      eWardenComp.state === 'stunned',
+      `thunder_lash in ${topology} must stun enemy Warden in radius`
     );
     assert(
       webglPipeline.getActiveLightningBolts().length > boltsBefore,
-      'thunder_judgement must trigger a WebGLStormPipeline lightning bolt'
+      'thunder_lash must trigger a WebGLStormPipeline lightning bolt'
     );
 
     // Tick world past buff/cooldown durations (17 seconds) and verify buffs & cooldowns reset cleanly
@@ -179,7 +179,7 @@ function runG10Tests() {
       world.tick(0.5);
     }
     assert(
-      furySpellSystem.getCooldownRemaining('player', 'sun_flare') === 0 &&
+      aspectSpellSystem.getCooldownRemaining('player', 'stone_quake') === 0 &&
       world.getComponent(playerGenIds[0], 'EnergySource').output === baseGenOutput &&
       pgMov.speed === playerBaseSpeed,
       `Ticking past spell durations in ${topology} must reset cooldowns, generator output, and unit speeds`
@@ -187,55 +187,55 @@ function runG10Tests() {
   }
 
   // Spell Edge Cases: insufficient crystals, unknown spell ID, non-finite coordinates, overlapping spell casts
-  updateSteerConfig({ gridTopology: 'hex-isometric', defaultFaction: 'sun' });
-  const lowCrystalSession = createNetStormSession({ seed: 1997, startingCrystals: 10, aiEnabled: false });
-  const noFundsRes = lowCrystalSession.castFurySpell('player', 'sun_flare', 0, 0);
+  updateSteerConfig({ gridTopology: 'hex-isometric', defaultFaction: 'stone' });
+  const lowCrystalSession = createDriftspireSession({ seed: 1997, startingCrystals: 10, aiEnabled: false });
+  const noFundsRes = lowCrystalSession.castAspectSpell('player', 'stone_quake', 0, 0);
   assert(
-    noFundsRes.ok === false && getStormCrystals(lowCrystalSession.world, 'player') === 10,
-    'Casting spell without enough Storm Crystals must fail and leave crystal balance intact'
+    noFundsRes.ok === false && getAetherShards(lowCrystalSession.world, 'player') === 10,
+    'Casting spell without enough Aether Shards must fail and leave crystal balance intact'
   );
-  const badSpellRes = lowCrystalSession.castFurySpell('player', 'invalid_spell_xyz', 0, 0, { free: true });
+  const badSpellRes = lowCrystalSession.castAspectSpell('player', 'invalid_spell_xyz', 0, 0, { free: true });
   assert(badSpellRes.ok === false, 'Unknown spellId must return ok: false');
-  const nanCoordRes = lowCrystalSession.castFurySpell('player', 'sun_flare', NaN, 0, { free: true });
+  const nanCoordRes = lowCrystalSession.castAspectSpell('player', 'stone_quake', NaN, 0, { free: true });
   assert(nanCoordRes.ok === false, 'Non-finite target coordinates must return ok: false');
 
-  // Overlapping spell cast test: second wind_cyclone & sun_flare cast before first expires must not reset early
-  const overlapMov = lowCrystalSession.world.getComponent(lowCrystalSession.playerGolemId, 'Movement');
+  // Overlapping spell cast test: second wind_shear & stone_quake cast before first expires must not reset early
+  const overlapMov = lowCrystalSession.world.getComponent(lowCrystalSession.playerHaulerId, 'Movement');
   const unbuffedSpeed = overlapMov.speed;
-  lowCrystalSession.castFurySpell('player', 'wind_cyclone', 0, 0, { free: true, ignoreCooldown: true });
+  lowCrystalSession.castAspectSpell('player', 'wind_shear', 0, 0, { free: true, ignoreCooldown: true });
   const buffedSpeed = overlapMov.speed;
-  assert(buffedSpeed > unbuffedSpeed, 'First wind_cyclone cast must increase friendly Golem speed');
-  // Advance 4.0s (out of 6.0s duration), then cast overlapping wind_cyclone
+  assert(buffedSpeed > unbuffedSpeed, 'First wind_shear cast must increase friendly Hauler speed');
+  // Advance 4.0s (out of 6.0s duration), then cast overlapping wind_shear
   for (let i = 0; i < 8; i += 1) lowCrystalSession.world.tick(0.5);
-  lowCrystalSession.castFurySpell('player', 'wind_cyclone', 0, 0, { free: true, ignoreCooldown: true });
+  lowCrystalSession.castAspectSpell('player', 'wind_shear', 0, 0, { free: true, ignoreCooldown: true });
   // Advance 3.0s (7.0s total since first cast, 3.0s since second cast -> must STILL be hastened!)
   for (let i = 0; i < 6; i += 1) lowCrystalSession.world.tick(0.5);
   assert(
     overlapMov.speed === buffedSpeed,
-    'Overlapping wind_cyclone cast must keep unit hastened past the first cast expiration time'
+    'Overlapping wind_shear cast must keep unit hastened past the first cast expiration time'
   );
   // Advance remaining 3.5s past second cast expiration -> must restore baseSpeed
   for (let i = 0; i < 7; i += 1) lowCrystalSession.world.tick(0.5);
   assert(
     overlapMov.speed === unbuffedSpeed,
-    'Unit speed must restore to baseSpeed after the final overlapping wind_cyclone expires'
+    'Unit speed must restore to baseSpeed after the final overlapping wind_shear expires'
   );
 
   // =========================================================================
   // 2. Online Multiplayer Room Synchronization (MultiplayerRoomAdapter)
   // =========================================================================
   for (const topology of ['hex-isometric', 'square-isometric']) {
-    updateSteerConfig({ gridTopology: topology, defaultFaction: 'sun' });
+    updateSteerConfig({ gridTopology: topology, defaultFaction: 'stone' });
 
     const roomCode = `room-sync-${topology}`;
-    const peerA = createNetStormSession({
+    const peerA = createDriftspireSession({
       seed: 1997,
       startingCrystals: 1500,
       aiEnabled: false,
       peerId: `peerA_${topology}`,
       roomCode,
     });
-    const peerB = createNetStormSession({
+    const peerB = createDriftspireSession({
       seed: 1997,
       startingCrystals: 1500,
       aiEnabled: false,
@@ -278,7 +278,7 @@ function runG10Tests() {
       q: -4,
       r: 3,
       structureType: 'tower',
-      faction: 'sun',
+      faction: 'stone',
     }, 'player');
     assert(buildCmd.result.ok, `peerB BUILD_STRUCTURE must succeed in ${topology}`);
     assert(
@@ -286,38 +286,38 @@ function runG10Tests() {
       `peerA must deterministically sync BUILD_STRUCTURE from peerB in ${topology}`
     );
 
-    // Issue MOVE_PRIEST on peerA -> synced to peerB
-    const moveCmd = peerA.lockstep.issueCommand('MOVE_PRIEST', {
+    // Issue MOVE_WARDEN on peerA -> synced to peerB
+    const moveCmd = peerA.lockstep.issueCommand('MOVE_WARDEN', {
       q: -7,
       r: 3,
     }, 'player');
-    assert(moveCmd.result.found, `peerA MOVE_PRIEST must find valid path in ${topology}`);
+    assert(moveCmd.result.found, `peerA MOVE_WARDEN must find valid path in ${topology}`);
     for (let t = 0; t < 4; t += 1) {
       peerA.world.tick(0.25);
       peerB.world.tick(0.25);
     }
     assert(
       peerA.multiplayerAdapter.verifyPeerSync(peerB).match === true,
-      `peerA and peerB must remain 100% state-synced after MOVE_PRIEST and 4 ticks in ${topology}`
+      `peerA and peerB must remain 100% state-synced after MOVE_WARDEN and 4 ticks in ${topology}`
     );
 
-    // Issue CAST_SPELL (thunder_judgement) on peerA -> stuns enemy High Priest on both peers
-    const ePos = peerA.world.getComponent(peerA.enemyPriestId, 'Position');
+    // Issue CAST_SPELL (thunder_lash) on peerA -> stuns enemy Warden on both peers
+    const ePos = peerA.world.getComponent(peerA.enemyWardenId, 'Position');
     const spellCmd = peerA.lockstep.issueCommand('CAST_SPELL', {
-      spellId: 'thunder_judgement',
+      spellId: 'thunder_lash',
       q: ePos.q,
       r: ePos.r,
     }, 'player');
-    assert(spellCmd.result.ok, `peerA CAST_SPELL thunder_judgement must succeed in ${topology}`);
+    assert(spellCmd.result.ok, `peerA CAST_SPELL thunder_lash must succeed in ${topology}`);
     assert(
-      peerB.world.getComponent(peerB.enemyPriestId, 'Priest').state === 'stunned' &&
+      peerB.world.getComponent(peerB.enemyWardenId, 'Warden').state === 'stunned' &&
       peerA.multiplayerAdapter.verifyPeerSync(peerB).match === true,
-      `peerB must stun enemy Priest and match checksum after synced CAST_SPELL in ${topology}`
+      `peerB must stun enemy Warden and match checksum after synced CAST_SPELL in ${topology}`
     );
 
     // Export deterministic Match Replay JSON from peerA and replay into a fresh peerC session
     const replayJson = peerA.multiplayerAdapter.exportMatchReplayJSON({ title: `Match ${topology}` });
-    const peerC = createNetStormSession({
+    const peerC = createDriftspireSession({
       seed: 1997,
       startingCrystals: 1500,
       aiEnabled: false,
@@ -337,12 +337,12 @@ function runG10Tests() {
   }
 
   // Multiplayer Edge Cases: room mismatch rejection, self-packet ignore, malformed replay JSON
-  const edgePeer = createNetStormSession({ seed: 1997, aiEnabled: false, roomCode: 'room-alpha' });
+  const edgePeer = createDriftspireSession({ seed: 1997, aiEnabled: false, roomCode: 'room-alpha' });
   const wrongRoomRes = edgePeer.multiplayerAdapter.receivePacket({
     packetType: 'LOCKSTEP_CMD',
     roomCode: 'room-beta',
     senderPeerId: 'other_peer',
-    command: { seq: 1, tick: 0, owner: 'player', type: 'CAPTURE_PRIEST', payload: {} },
+    command: { seq: 1, tick: 0, owner: 'player', type: 'CAPTURE_WARDEN', payload: {} },
   });
   assert(wrongRoomRes.ok === false, 'Packet with mismatched roomCode must be rejected');
 
@@ -350,7 +350,7 @@ function runG10Tests() {
     packetType: 'LOCKSTEP_CMD',
     roomCode: 'room-alpha',
     senderPeerId: edgePeer.multiplayerAdapter.peerId,
-    command: { seq: 1, tick: 0, owner: 'player', type: 'CAPTURE_PRIEST', payload: {} },
+    command: { seq: 1, tick: 0, owner: 'player', type: 'CAPTURE_WARDEN', payload: {} },
   });
   assert(selfPacketRes.ignoredSelf === true, 'Packet from own peerId must be ignored');
 
@@ -364,21 +364,21 @@ function runG10Tests() {
   edgePeer.multiplayerAdapter.leaveRoom();
 
   // =========================================================================
-  // 3. Custom Nimbus Archipelago Map Sculptor (MapEditorSystem)
+  // 3. Custom Squall Archipelago Map Sculptor (MapEditorSystem)
   // =========================================================================
   for (const topology of ['hex-isometric', 'square-isometric']) {
-    updateSteerConfig({ gridTopology: topology, defaultFaction: 'sun' });
+    updateSteerConfig({ gridTopology: topology, defaultFaction: 'stone' });
 
-    const editorSession = createNetStormSession({ seed: 1997, aiEnabled: false });
+    const editorSession = createDriftspireSession({ seed: 1997, aiEnabled: false });
     const { world, mapEditor, bridgeSystem } = editorSession;
     const initialTileCount = world.query(['IslandTile']).length;
-    const initialGeyserCount = world.query(['StormGeyser']).length;
+    const initialVentCount = world.query(['AetherVent']).length;
 
-    // 3A. Paint a new floating island tile at (-4, 3) adjacent to Helios Sanctuary
+    // 3A. Paint a new floating island tile at (-4, 3) adjacent to Hearth Haven
     const paintRes = mapEditor.paintIslandTile(world, -4, 3, {
       islandId: 1,
       owner: 'player',
-      faction: 'sun',
+      faction: 'stone',
     });
     assert(
       paintRes.ok && paintRes.created && world.query(['IslandTile']).length === initialTileCount + 1,
@@ -412,24 +412,24 @@ function runG10Tests() {
       'toggleRimAnchor(forceState=true) must set isRim=true'
     );
 
-    // 3C. Place a Storm Geyser on a custom coordinate (0, 0) in empty sky void (auto-paints bedrock pad)
-    const geyserRes = mapEditor.placeStormGeyser(world, 0, 0, {
+    // 3C. Place an Aether Vent on a custom coordinate (0, 0) in empty sky void (auto-paints bedrock pad)
+    const ventRes = mapEditor.placeAetherVent(world, 0, 0, {
       islandId: 2,
       crystals: 1950,
     });
     assert(
-      geyserRes.ok &&
-      geyserRes.created &&
-      world.query(['StormGeyser']).length === initialGeyserCount + 1,
-      `placeStormGeyser at (0,0) in ${topology} must auto-paint bedrock and spawn a StormGeyser entity`
+      ventRes.ok &&
+      ventRes.created &&
+      world.query(['AetherVent']).length === initialVentCount + 1,
+      `placeAetherVent at (0,0) in ${topology} must auto-paint bedrock and spawn a AetherVent entity`
     );
-    const geyserRec = getTileRecord(world, 0, 0);
+    const ventRec = getTileRecord(world, 0, 0);
     assert(
-      geyserRec &&
-      geyserRec.islandTileId &&
-      geyserRec.geyserId === geyserRes.geyserId &&
-      world.getComponent(geyserRec.islandTileId, 'IslandTile').buildable === false,
-      'Tile hosting custom Storm Geyser must mark underlying IslandTile buildable=false'
+      ventRec &&
+      ventRec.islandTileId &&
+      ventRec.ventId === ventRes.ventId &&
+      world.getComponent(ventRec.islandTileId, 'IslandTile').buildable === false,
+      'Tile hosting custom Aether Vent must mark underlying IslandTile buildable=false'
     );
 
     // 3D. Export Custom Archipelago Map JSON, erase tiles, and Import JSON into a fresh session
@@ -437,16 +437,16 @@ function runG10Tests() {
       name: `Sculpted ${topology} Map`,
     });
     const expectedTileCount = world.query(['IslandTile']).length;
-    const expectedGeyserCount = world.query(['StormGeyser']).length;
+    const expectedVentCount = world.query(['AetherVent']).length;
 
-    // Erase the custom geyser tile at (0, 0) and verify removal
+    // Erase the custom vent tile at (0, 0) and verify removal
     const eraseRes = mapEditor.eraseIslandTile(world, 0, 0);
     assert(
       eraseRes.ok &&
       getTileRecord(world, 0, 0) === null &&
       world.query(['IslandTile']).length === expectedTileCount - 1 &&
-      world.query(['StormGeyser']).length === expectedGeyserCount - 1,
-      `eraseIslandTile at (0,0) in ${topology} must remove both the IslandTile and attached StormGeyser`
+      world.query(['AetherVent']).length === expectedVentCount - 1,
+      `eraseIslandTile at (0,0) in ${topology} must remove both the IslandTile and attached AetherVent`
     );
 
     // Import the exported custom map JSON and verify 100% round-trip restoration
@@ -454,23 +454,23 @@ function runG10Tests() {
     assert(
       importRes.ok &&
       importRes.tileCount === expectedTileCount &&
-      importRes.geyserCount === expectedGeyserCount &&
+      importRes.ventCount === expectedVentCount &&
       world.query(['IslandTile']).length === expectedTileCount &&
-      world.query(['StormGeyser']).length === expectedGeyserCount,
-      `importCustomMapJSON in ${topology} must restore all ${expectedTileCount} tiles and ${expectedGeyserCount} geysers`
+      world.query(['AetherVent']).length === expectedVentCount,
+      `importCustomMapJSON in ${topology} must restore all ${expectedTileCount} tiles and ${expectedVentCount} vents`
     );
-    const restoredGeyserRec = getTileRecord(world, 0, 0);
+    const restoredVentRec = getTileRecord(world, 0, 0);
     assert(
-      restoredGeyserRec &&
-      restoredGeyserRec.geyserId &&
-      world.getComponent(restoredGeyserRec.geyserId, 'StormGeyser').crystals === 1950,
-      `Restored custom geyser at (0,0) in ${topology} must have 1950 crystals`
+      restoredVentRec &&
+      restoredVentRec.ventId &&
+      world.getComponent(restoredVentRec.ventId, 'AetherVent').crystals === 1950,
+      `Restored custom vent at (0,0) in ${topology} must have 1950 crystals`
     );
   }
 
   // Map Editor Edge Cases: erasing empty sky void, toggling rim on empty sky void, malformed JSON,
-  // and erasing an island tile while a mobile Golem or Generator structure is on it
-  const errEditSession = createNetStormSession({ seed: 1997, aiEnabled: false });
+  // and erasing an island tile while a mobile Hauler or Generator structure is on it
+  const errEditSession = createDriftspireSession({ seed: 1997, aiEnabled: false });
   assert(
     errEditSession.mapEditor.eraseIslandTile(errEditSession.world, 99, 99).ok === false,
     'eraseIslandTile on empty sky void (99,99) must return ok: false'
@@ -491,16 +491,16 @@ function runG10Tests() {
   errEditSession.mapEditor.paintIslandTile(errEditSession.world, -4, 3, {
     islandId: 1,
     owner: 'player',
-    faction: 'sun',
+    faction: 'stone',
   });
-  const gPos = errEditSession.world.getComponent(errEditSession.playerGolemId, 'Position');
+  const gPos = errEditSession.world.getComponent(errEditSession.playerHaulerId, 'Position');
   gPos.q = -4;
   gPos.r = 3;
   errEditSession.navigationSystem.topologyDirty = false;
   const evacuateRes = errEditSession.mapEditor.eraseIslandTile(errEditSession.world, -4, 3);
   assert(
     evacuateRes.ok &&
-    evacuateRes.relocatedUnitIds.includes(errEditSession.playerGolemId) &&
+    evacuateRes.relocatedUnitIds.includes(errEditSession.playerHaulerId) &&
     (gPos.q !== -4 || gPos.r !== 3) &&
     getTileRecord(errEditSession.world, gPos.q, gPos.r) !== null &&
     errEditSession.navigationSystem.topologyDirty === true,
@@ -508,7 +508,7 @@ function runG10Tests() {
   );
 
   updateSteerConfig({ ...DEFAULT_STEER_CONFIG });
-  print('✓ G10 Online Multiplayer Room Adapter, Elemental Fury Active Spells & Custom Archipelago Map Editor tests passed.');
+  print('✓ G10 Online Multiplayer Room Adapter, Elemental Aspect Active Spells & Custom Archipelago Map Editor tests passed.');
 }
 
 runG10Tests();

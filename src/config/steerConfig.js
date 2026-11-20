@@ -4,20 +4,20 @@
 export const DEFAULT_STEER_CONFIG = {
   "gridTopology": "hex-isometric",
   "rendererMode": "layered-canvas-webgl-ready",
-  "defaultFaction": "sun",
+  "defaultFaction": "stone",
   "tileWidth": 64,
   "tileHeight": 32,
   "bridgeStabilizeSeconds": 4.0,
   "unconnectedBridgeDecaySeconds": 16.0,
-  "startingStormCrystals": 750,
+  "startingAetherShards": 750,
   "cameraZoomDefault": 1.0,
   "audioEnabled": true,
   "webglShadersEnabled": true,
   "stormIntensity": 1.0,
-  "activeScenario": "mission_1_sun_sanctuary",
+  "activeScenario": "mission_1_stone_haven",
   "aiDifficulty": "standard",
   "tutorialEnabled": true,
-  "roomCode": "nimbus-room-1"
+  "roomCode": "squall-room-1"
 };
 
 export const GATE_META = {
@@ -36,7 +36,7 @@ export const GATE_META = {
     "G9",
     "G10"
   ],
-  "gateName": "Authentic NetStorm Faction Unit Roster, Outpost Bridge Relays & Mobile Aerial Siege Units"
+  "gateName": "Elemental Faction Unit Roster, Outpost Bridge Relays & Mobile Aerial Siege Units"
 };
 
 export const steerConfig = {
@@ -46,7 +46,7 @@ export const steerConfig = {
 export function updateSteerConfig(partial) {
   Object.assign(steerConfig, partial);
   if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-    window.dispatchEvent(new CustomEvent('netstorm:steer-changed', { detail: { ...steerConfig } }));
+    window.dispatchEvent(new CustomEvent('driftspire:steer-changed', { detail: { ...steerConfig } }));
   }
   return steerConfig;
 }

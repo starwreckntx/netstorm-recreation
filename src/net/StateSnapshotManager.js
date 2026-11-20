@@ -1,4 +1,4 @@
-// Deterministic World Snapshot Save / Load & Replay Scrubbing — Blueprint §5, §8
+// Deterministic World Snapshot Save / Load & Replay Scrubbing — Design §5, §8
 // Serializes and restores the full ECS World + IsometricGrid + Economy + Progression +
 // Bridge Queue + Lockstep Command Log + AI Siege Planner + Tutorial Coach state
 // to/from JSON snapshots for instant Gate/Checkpoint bookmarking and time-travel scrubbing.
@@ -51,7 +51,7 @@ export class StateSnapshotManager {
     }
     const prog = world.getResource('progression');
     if (prog) {
-      feed(`P_T:${prog.player?.tier || 1}:${prog.player?.sacrifices || 0};E_T:${prog.enemy?.tier || 1}:${prog.enemy?.sacrifices || 0};`);
+      feed(`P_T:${prog.player?.tier || 1}:${prog.player?.bindings || 0};E_T:${prog.enemy?.tier || 1}:${prog.enemy?.bindings || 0};`);
     }
 
     return (`00000000${hash.toString(16)}`).slice(-8);
@@ -73,7 +73,7 @@ export class StateSnapshotManager {
     const tutorialSys = world.getResource('tutorialSystem');
     const combatSys = world.getResource('combatSystem');
     const progSys = world.getResource('progressionSystem');
-    const furySpellSys = world.getResource('furySpellSystem');
+    const aspectSpellSys = world.getResource('aspectSpellSystem');
 
     const tileIndex = world.getResource('tileIndex');
     const islands = world.getResource('islands');
@@ -102,7 +102,7 @@ export class StateSnapshotManager {
         economy: JSON.parse(JSON.stringify(world.getResource('economy') || null)),
         progression: JSON.parse(JSON.stringify(world.getResource('progression') || null)),
         matchResult: JSON.parse(JSON.stringify(world.getResource('matchResult') || null)),
-        scenarioId: scenario ? scenario.id : (steerConfig.activeScenario || 'mission_1_sun_sanctuary'),
+        scenarioId: scenario ? scenario.id : (steerConfig.activeScenario || 'mission_1_stone_haven'),
         islands: islands ? JSON.parse(JSON.stringify(Array.from(islands.entries()))) : [],
         tileIndex: tileIndex ? JSON.parse(JSON.stringify(Array.from(tileIndex.entries()))) : [],
       },
@@ -133,7 +133,7 @@ export class StateSnapshotManager {
               aiDecisionTimer: progSys.aiDecisionTimer,
             }
           : null,
-        furySpellSystem: furySpellSys ? furySpellSys.serialize() : null,
+        aspectSpellSystem: aspectSpellSys ? aspectSpellSys.serialize() : null,
       },
     };
 
@@ -276,9 +276,9 @@ export class StateSnapshotManager {
       progSys.aiDecisionTimer = Number(sys.progressionSystem.aiDecisionTimer) || 0;
     }
 
-    const furySpellSys = world.getResource('furySpellSystem');
-    if (furySpellSys && sys.furySpellSystem) {
-      furySpellSys.deserialize(sys.furySpellSystem);
+    const aspectSpellSys = world.getResource('aspectSpellSystem');
+    if (aspectSpellSys && sys.aspectSpellSystem) {
+      aspectSpellSys.deserialize(sys.aspectSpellSystem);
     }
 
     const energySys = world.getResource('energySystem');
@@ -294,16 +294,16 @@ export class StateSnapshotManager {
 
     // Refresh session entity handle references if attached to a session
     if (this.session) {
-      for (const pid of world.query(['Priest'])) {
-        const pr = world.getComponent(pid, 'Priest');
-        if (pr.owner === 'player') this.session.playerPriestId = pid;
-        if (pr.owner === 'enemy') this.session.enemyPriestId = pid;
+      for (const pid of world.query(['Warden'])) {
+        const pr = world.getComponent(pid, 'Warden');
+        if (pr.owner === 'player') this.session.playerWardenId = pid;
+        if (pr.owner === 'enemy') this.session.enemyWardenId = pid;
       }
       for (const gid of world.query(['ResourceGatherer'])) {
-        if (world.hasComponent(gid, 'Priest')) continue;
+        if (world.hasComponent(gid, 'Warden')) continue;
         const rg = world.getComponent(gid, 'ResourceGatherer');
         if (rg.owner === 'player') {
-          this.session.playerGolemId = gid;
+          this.session.playerHaulerId = gid;
           break;
         }
       }
@@ -341,7 +341,7 @@ export class StateSnapshotManager {
           islandId: null,
           islandTileId: null,
           bridgeTileId: null,
-          geyserId: null,
+          ventId: null,
           structureId: null,
         };
         tileIndex.set(key, rec);
@@ -361,10 +361,10 @@ export class StateSnapshotManager {
       const rec = ensureRec(pos.q, pos.r);
       rec.bridgeTileId = id;
     }
-    for (const id of world.query(['Position', 'StormGeyser'])) {
+    for (const id of world.query(['Position', 'AetherVent'])) {
       const pos = world.getComponent(id, 'Position');
       const rec = ensureRec(pos.q, pos.r);
-      rec.geyserId = id;
+      rec.ventId = id;
     }
     for (const id of world.query(['Position', 'Structure'])) {
       const pos = world.getComponent(id, 'Position');

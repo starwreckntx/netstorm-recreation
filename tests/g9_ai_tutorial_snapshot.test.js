@@ -4,8 +4,8 @@ import { updateSteerConfig, DEFAULT_STEER_CONFIG } from '../src/config/steerConf
 import { AI_DIFFICULTY_PROFILES } from '../src/systems/AISiegePlannerSystem.js';
 import { TUTORIAL_STEPS } from '../src/systems/TutorialCoachSystem.js';
 import { BRIDGE_PIECE_CATALOG } from '../src/systems/BridgeBuildingSystem.js';
-import { addStormCrystals, getStormCrystals } from '../src/systems/ResourceGatheringSystem.js';
-import { createNetStormSession } from '../src/main.js';
+import { addAetherShards, getAetherShards } from '../src/systems/ResourceGatheringSystem.js';
+import { createDriftspireSession } from '../src/main.js';
 
 function assert(condition, message) {
   if (!condition) {
@@ -23,8 +23,8 @@ function runG9Tests() {
       aiDifficulty: 'aggressive',
     });
 
-    const aiSession = createNetStormSession({
-      scenarioId: 'mission_1_sun_sanctuary',
+    const aiSession = createDriftspireSession({
+      scenarioId: 'mission_1_stone_haven',
       seed: 1997,
       aiEnabled: true,
     });
@@ -78,9 +78,9 @@ function runG9Tests() {
     );
   }
 
-  // Verify AI dispatches capture transport when player's High Priest is stunned on a connected tile
+  // Verify AI dispatches capture transport when player's Warden is stunned on a connected tile
   updateSteerConfig({ gridTopology: 'hex-isometric', aiDifficulty: 'standard' });
-  const capSession = createNetStormSession({ seed: 1997, aiEnabled: true });
+  const capSession = createDriftspireSession({ seed: 1997, aiEnabled: true });
   const singlePad = BRIDGE_PIECE_CATALOG.find((p) => p.id === 'pad_single');
   capSession.bridgeSystem.placePiece(capSession.world, 4, -2, {
     piece: singlePad,
@@ -88,26 +88,26 @@ function runG9Tests() {
     instantSolid: true,
   });
 
-  // Move player Priest onto the connected bridgehead (4, -2) and stun them
-  const pPos = capSession.world.getComponent(capSession.playerPriestId, 'Position');
+  // Move player Warden onto the connected bridgehead (4, -2) and stun them
+  const pPos = capSession.world.getComponent(capSession.playerWardenId, 'Position');
   pPos.q = 4;
   pPos.r = -2;
   pPos.visualQ = 4;
   pPos.visualR = -2;
-  const pPriest = capSession.world.getComponent(capSession.playerPriestId, 'Priest');
-  pPriest.state = 'stunned';
-  pPriest.stunTimer = 18.0;
+  const pWarden = capSession.world.getComponent(capSession.playerWardenId, 'Warden');
+  pWarden.state = 'stunned';
+  pWarden.stunTimer = 18.0;
 
   const capDecision = capSession.aiSiegePlanner.executeDecisionCycle(capSession.world);
   assert(
-    capDecision.action === 'DISPATCH_CAPTURE' && capDecision.priestId === capSession.playerPriestId,
-    `Expected AI to dispatch capture transport when player Priest is stunned, got ${capDecision.action}`
+    capDecision.action === 'DISPATCH_CAPTURE' && capDecision.wardenId === capSession.playerWardenId,
+    `Expected AI to dispatch capture transport when player Warden is stunned, got ${capDecision.action}`
   );
 
   // =========================================================================
   // 2. Interactive Tutorial & Onboarding Coach (5-Step Live Event Progression)
   // =========================================================================
-  const tutSession = createNetStormSession({ seed: 1997, aiEnabled: false });
+  const tutSession = createDriftspireSession({ seed: 1997, aiEnabled: false });
   const { tutorialSystem } = tutSession;
 
   assert(TUTORIAL_STEPS.length === 5, 'Tutorial must define 5 onboarding steps');
@@ -117,7 +117,7 @@ function runG9Tests() {
     `Fresh session tutorial must start at 0/5 completed, got ${prog.completedCount}/5`
   );
 
-  // Step 1: Select & rotate a Tetris bridge piece
+  // Step 1: Select & rotate a Tetromino bridge piece
   tutSession.bridgeSystem.rotateActivePiece(1);
   prog = tutorialSystem.getProgress();
   assert(
@@ -140,12 +140,12 @@ function runG9Tests() {
     'Anchoring a bridge to the island rim must complete Step 2 (step_2_anchor_bridge)'
   );
 
-  // Step 3: Build a Sun Generator & Fury Tower (building only a generator with 0 towers must NOT complete Step 3)
+  // Step 3: Build an Aether Generator & Aspect Tower (building only a generator with 0 towers must NOT complete Step 3)
   const genOnlyRes = tutSession.lockstep.issueCommand('BUILD_STRUCTURE', {
     q: -6,
     r: 1,
     structureType: 'generator',
-    faction: 'sun',
+    faction: 'stone',
   }, 'player');
   assert(genOnlyRes.result.ok, 'Player generator construction must succeed');
   prog = tutorialSystem.getProgress();
@@ -158,43 +158,43 @@ function runG9Tests() {
     q: -5,
     r: 1,
     structureType: 'tower',
-    faction: 'sun',
+    faction: 'stone',
   }, 'player');
   assert(towerRes.result.ok, 'Player tower construction must succeed');
   prog = tutorialSystem.getProgress();
   assert(
     prog.steps[2].completed === true && prog.completedCount === 3,
-    'Constructing a Fury Tower alongside the Sun Generator must complete Step 3 (step_3_build_power_and_tower)'
+    'Constructing an Aspect Tower alongside the Aether Generator must complete Step 3 (step_3_build_power_and_tower)'
   );
 
-  // Step 4: Harvest Storm Crystals with High Priest/Golems
-  addStormCrystals(tutSession.world, 'player', 25);
+  // Step 4: Harvest Aether Shards with Warden/Haulers
+  addAetherShards(tutSession.world, 'player', 25);
   prog = tutorialSystem.getProgress();
   assert(
     prog.steps[3].completed === true && prog.completedCount === 4,
-    'Depositing harvested Storm Crystals must complete Step 4 (step_4_harvest_crystals)'
+    'Depositing harvested Aether Shards must complete Step 4 (step_4_harvest_crystals)'
   );
 
-  // Step 5: Stun & capture enemy High Priest for Altar Sacrifice
+  // Step 5: Stun & capture enemy Warden for Altar Binding
   let tutorialCompletedEventFired = false;
   tutSession.world.on('tutorial:completed', () => {
     tutorialCompletedEventFired = true;
   });
-  tutSession.combatSystem.applyDamage(tutSession.world, tutSession.enemyPriestId, 999, {
+  tutSession.combatSystem.applyDamage(tutSession.world, tutSession.enemyWardenId, 999, {
     owner: 'player',
-    faction: 'sun',
+    faction: 'stone',
   });
   prog = tutorialSystem.getProgress();
   assert(
     prog.steps[4].completed === true && prog.completedCount === 5 && prog.allCompleted === true && prog.percent === 100,
-    'Stunning/capturing enemy High Priest must complete Step 5 and mark tutorial 100% complete'
+    'Stunning/capturing enemy Warden must complete Step 5 and mark tutorial 100% complete'
   );
   assert(tutorialCompletedEventFired === true, 'tutorial:completed event must fire when all 5 steps complete');
 
   // =========================================================================
   // 3. Deterministic World Snapshot Save / Load & Replay Scrubbing
   // =========================================================================
-  const snapSession = createNetStormSession({ seed: 1997, aiEnabled: false });
+  const snapSession = createDriftspireSession({ seed: 1997, aiEnabled: false });
   const { snapshotManager } = snapSession;
 
   // Advance 6 ticks and perform actions before saving Checkpoint A
@@ -212,7 +212,7 @@ function runG9Tests() {
 
   const checkpointA = snapshotManager.createSnapshot('checkpoint_a');
   const jsonA = snapshotManager.exportJSON('checkpoint_a');
-  const crystalsAtA = getStormCrystals(snapSession.world, 'player');
+  const crystalsAtA = getAetherShards(snapSession.world, 'player');
   const entityCountAtA = snapSession.world.entities.size;
   const tutCountAtA = snapSession.tutorialSystem.getProgress().completedCount;
 
@@ -221,7 +221,7 @@ function runG9Tests() {
     q: -4,
     r: 0,
     structureType: 'tower',
-    faction: 'sun',
+    faction: 'stone',
   }, 'player');
   for (let i = 0; i < 10; i += 1) {
     snapSession.world.tick(0.25);
@@ -241,7 +241,7 @@ function runG9Tests() {
   assert(
     snapSession.world.tickCount === checkpointA.tick &&
     snapSession.world.entities.size === entityCountAtA &&
-    getStormCrystals(snapSession.world, 'player') === crystalsAtA &&
+    getAetherShards(snapSession.world, 'player') === crystalsAtA &&
     snapSession.tutorialSystem.getProgress().completedCount === tutCountAtA,
     'Restored world tick, entity count, crystals, and tutorial progress must match checkpoint_a'
   );
@@ -251,7 +251,7 @@ function runG9Tests() {
     q: -4,
     r: 0,
     structureType: 'tower',
-    faction: 'sun',
+    faction: 'stone',
   }, 'player');
   for (let i = 0; i < 10; i += 1) {
     snapSession.world.tick(0.25);
@@ -287,7 +287,7 @@ function runG9Tests() {
   assert(threwOnMissingSnapshot, 'restoreSnapshot must throw when checkpoint label does not exist');
 
   // Edge Case A: AI with 0 crystals and crystalBonusPerCycle=0 should gracefully return IDLE without crashing
-  const brokeSession = createNetStormSession({ seed: 1997, startingCrystals: 0, aiEnabled: true });
+  const brokeSession = createDriftspireSession({ seed: 1997, startingCrystals: 0, aiEnabled: true });
   brokeSession.world.getResource('economy').enemy.crystals = 0;
   AI_DIFFICULTY_PROFILES.relaxed.crystalBonusPerCycle = 0;
   updateSteerConfig({ aiDifficulty: 'relaxed' });
@@ -299,7 +299,7 @@ function runG9Tests() {
   );
 
   // Edge Case B: TutorialCoachSystem disabled ignores events, and recordAction works when re-enabled
-  const disabledTutSession = createNetStormSession({ seed: 1997, aiEnabled: false, tutorialEnabled: false });
+  const disabledTutSession = createDriftspireSession({ seed: 1997, aiEnabled: false, tutorialEnabled: false });
   disabledTutSession.bridgeSystem.rotateActivePiece(1);
   assert(
     disabledTutSession.tutorialSystem.getProgress().completedCount === 0,
@@ -312,33 +312,33 @@ function runG9Tests() {
     'Re-enabled TutorialCoachSystem must record rotate_bridge action'
   );
 
-  // Edge Case C: Snapshot save/restore while Enemy Priest is mid-carry by a Player Transport
-  const carrySession = createNetStormSession({ seed: 1997, aiEnabled: false });
-  const enemyPr = carrySession.world.getComponent(carrySession.enemyPriestId, 'Priest');
-  const golemRg = carrySession.world.getComponent(carrySession.playerGolemId, 'ResourceGatherer');
+  // Edge Case C: Snapshot save/restore while Enemy Warden is mid-carry by a Player Transport
+  const carrySession = createDriftspireSession({ seed: 1997, aiEnabled: false });
+  const enemyPr = carrySession.world.getComponent(carrySession.enemyWardenId, 'Warden');
+  const haulerRg = carrySession.world.getComponent(carrySession.playerHaulerId, 'ResourceGatherer');
   enemyPr.state = 'carried';
-  enemyPr.carriedByEntityId = carrySession.playerGolemId;
-  golemRg.state = 'carrying_priest';
-  golemRg.targetPriestId = carrySession.enemyPriestId;
+  enemyPr.carriedByEntityId = carrySession.playerHaulerId;
+  haulerRg.state = 'carrying_warden';
+  haulerRg.targetWardenId = carrySession.enemyWardenId;
 
   const midCarrySnap = carrySession.snapshotManager.createSnapshot('mid_carry');
   enemyPr.state = 'idle';
   enemyPr.carriedByEntityId = null;
-  golemRg.state = 'idle';
+  haulerRg.state = 'idle';
   carrySession.snapshotManager.restoreSnapshot(midCarrySnap.id);
 
-  const restoredEnemyPr = carrySession.world.getComponent(carrySession.enemyPriestId, 'Priest');
-  const restoredGolemRg = carrySession.world.getComponent(carrySession.playerGolemId, 'ResourceGatherer');
+  const restoredEnemyPr = carrySession.world.getComponent(carrySession.enemyWardenId, 'Warden');
+  const restoredHaulerRg = carrySession.world.getComponent(carrySession.playerHaulerId, 'ResourceGatherer');
   assert(
     restoredEnemyPr.state === 'carried' &&
-    restoredEnemyPr.carriedByEntityId === carrySession.playerGolemId &&
-    restoredGolemRg.state === 'carrying_priest',
-    'Snapshot restore must preserve mid-carry Priest and Transport state'
+    restoredEnemyPr.carriedByEntityId === carrySession.playerHaulerId &&
+    restoredHaulerRg.state === 'carrying_warden',
+    'Snapshot restore must preserve mid-carry Warden and Transport state'
   );
 
-  // Edge Case D: AI neutral stepping-stone island rim promotion & depleted geyser transition to primaryTarget
+  // Edge Case D: AI neutral stepping-stone island rim promotion & depleted vent transition to primaryTarget
   updateSteerConfig({ gridTopology: 'hex-isometric', aiDifficulty: 'aggressive' });
-  const stepStoneSession = createNetStormSession({ seed: 1997, aiEnabled: true });
+  const stepStoneSession = createDriftspireSession({ seed: 1997, aiEnabled: true });
   // Connect enemy island (islandId 4, rim at (5,-3)) to neutral islandId 2 (rim at (2,-4)) via bridge tiles (4,-3) and (3,-4)
   for (const [bq, br] of [[4, -3], [3, -4]]) {
     stepStoneSession.bridgeSystem.placePiece(stepStoneSession.world, bq, br, {
@@ -357,25 +357,25 @@ function runG9Tests() {
     'Connected neutral stepping-stone island rim tiles must be included in AI frontierTiles'
   );
 
-  // Deplete all neutral geysers (crystals = 0) and verify AI transitions activeTarget to primaryTarget
-  for (const gid of stepStoneSession.world.query(['StormGeyser'])) {
-    stepStoneSession.world.getComponent(gid, 'StormGeyser').crystals = 0;
+  // Deplete all neutral vents (crystals = 0) and verify AI transitions activeTarget to primaryTarget
+  for (const gid of stepStoneSession.world.query(['AetherVent'])) {
+    stepStoneSession.world.getComponent(gid, 'AetherVent').crystals = 0;
   }
   const objDepleted = stepStoneSession.aiSiegePlanner.findStrategicObjectives(stepStoneSession.world);
   assert(
-    objDepleted.geyserTargets.length === 0 &&
+    objDepleted.ventTargets.length === 0 &&
     objDepleted.activeTarget.q === objDepleted.primaryTarget.q &&
     objDepleted.activeTarget.r === objDepleted.primaryTarget.r,
-    'When all neutral geysers are depleted, AI activeTarget must transition smoothly to primaryTarget'
+    'When all neutral vents are depleted, AI activeTarget must transition smoothly to primaryTarget'
   );
 
   // Edge Case E: Snapshot restore with preserveTopology after switching gridTopology mid-match with unit in flight
   updateSteerConfig({ gridTopology: 'hex-isometric', aiDifficulty: 'standard' });
-  const topoSwitchSession = createNetStormSession({ seed: 1997, aiEnabled: false });
-  // Move player Priest from (-8, 3) to (-6, 1) in hex-isometric (uses diagonal hex steps (+1, -1))
+  const topoSwitchSession = createDriftspireSession({ seed: 1997, aiEnabled: false });
+  // Move player Warden from (-8, 3) to (-6, 1) in hex-isometric (uses diagonal hex steps (+1, -1))
   const hexMove = topoSwitchSession.navigationSystem.assignMoveTarget(
     topoSwitchSession.world,
-    topoSwitchSession.playerPriestId,
+    topoSwitchSession.playerWardenId,
     -6,
     1
   );
@@ -390,7 +390,7 @@ function runG9Tests() {
     'preserveTopology option must keep square-isometric active across restoreSnapshot'
   );
   topoSwitchSession.world.tick(0.05);
-  const reroutedMov = topoSwitchSession.world.getComponent(topoSwitchSession.playerPriestId, 'Movement');
+  const reroutedMov = topoSwitchSession.world.getComponent(topoSwitchSession.playerWardenId, 'Movement');
   // In square-isometric, every consecutive step in reroutedMov.path must be a cardinal neighbor (|dq| + |dr| === 1)
   for (let i = 1; i < reroutedMov.path.length; i += 1) {
     const prev = reroutedMov.path[i - 1];

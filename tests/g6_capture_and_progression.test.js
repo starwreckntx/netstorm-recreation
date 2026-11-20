@@ -1,4 +1,4 @@
-// Gate G6 Verification Suite: High Priest Capture, Altar Sacrifice & Tech Progression
+// Gate G6 Verification Suite: Warden Capture, Altar Binding & Tech Progression
 import { World } from '../src/ecs/World.js';
 import { IsometricGrid } from '../src/grid/IsometricGrid.js';
 import { IslandGenerator } from '../src/world/IslandGenerator.js';
@@ -7,15 +7,15 @@ import { AStarPathfinder, NavigationSystem } from '../src/pathfinding/AStarPathf
 import {
   ResourceGatheringSystem,
   initEconomy,
-  spawnHighPriest,
-  spawnResourceGolem,
+  spawnWarden,
+  spawnResourceHauler,
 } from '../src/systems/ResourceGatheringSystem.js';
 import {
   EnergyManagementSystem,
   constructStructure,
 } from '../src/systems/EnergyManagementSystem.js';
 import { CombatSystem } from '../src/systems/CombatSystem.js';
-import { PriestCaptureSystem } from '../src/systems/PriestCaptureSystem.js';
+import { WardenBindingSystem } from '../src/systems/WardenBindingSystem.js';
 import { ProgressionSystem } from '../src/systems/ProgressionSystem.js';
 
 function assert(condition, message) {
@@ -37,7 +37,7 @@ function runG6Tests() {
   const resSys = new ResourceGatheringSystem(grid, pathfinder);
   const energySys = new EnergyManagementSystem(grid);
   const combatSys = new CombatSystem(grid);
-  const captureSys = new PriestCaptureSystem(grid, pathfinder);
+  const captureSys = new WardenBindingSystem(grid, pathfinder);
   const progSys = new ProgressionSystem(grid, { aiEnabled: false });
 
   world.addSystem(bridgeSys, 15);
@@ -48,57 +48,57 @@ function runG6Tests() {
   world.addSystem(captureSys, 40);
   world.addSystem(progSys, 45);
 
-  // 1. Build Player Altar at (-8, 2), Sun Generator at (-6, 1), and Sun Cannon at (-5, 1) leaving bridgehead (-5, 0) open
-  const altarRes = constructStructure(world, grid, -8, 2, 'altar', { owner: 'player', faction: 'sun' });
-  const genRes = constructStructure(world, grid, -6, 1, 'generator', { owner: 'player', faction: 'sun' });
-  const towerRes = constructStructure(world, grid, -5, 1, 'tower', { owner: 'player', faction: 'sun' });
-  assert(altarRes.ok && genRes.ok && towerRes.ok, 'Player Altar, Generator, and Sun Cannon must build cleanly');
+  // 1. Build Player Altar at (-8, 2), Aether Generator at (-6, 1), and Stone Mortar at (-5, 1) leaving bridgehead (-5, 0) open
+  const altarRes = constructStructure(world, grid, -8, 2, 'altar', { owner: 'player', faction: 'stone' });
+  const genRes = constructStructure(world, grid, -6, 1, 'generator', { owner: 'player', faction: 'stone' });
+  const towerRes = constructStructure(world, grid, -5, 1, 'tower', { owner: 'player', faction: 'stone' });
+  assert(altarRes.ok && genRes.ok && towerRes.ok, 'Player Altar, Generator, and Stone Mortar must build cleanly');
 
-  // 2. Build bridge off (-5, 0) to (-4, 0), (-4, -1), and (-3, -1) where enemy High Priest stands
+  // 2. Build bridge off (-5, 0) to (-4, 0), (-4, -1), and (-3, -1) where enemy Warden stands
   const singlePad = BRIDGE_PIECE_CATALOG.find((p) => p.id === 'pad_single');
   bridgeSys.placePiece(world, -4, 0, { piece: singlePad, instantSolid: true });
   bridgeSys.placePiece(world, -4, -1, { piece: singlePad, instantSolid: true });
   bridgeSys.placePiece(world, -3, -1, { piece: singlePad, instantSolid: true });
 
-  // 3. Spawn Player High Priest at (-8, 3), Player Transport/Golem at (-6, 2), and Enemy High Priest at (-3, -1)
-  const playerPriestId = spawnHighPriest(world, -8, 3, { owner: 'player', faction: 'sun' });
-  const transportId = spawnResourceGolem(world, -6, 2, { owner: 'player', speed: 8.0 });
-  const enemyPriestId = spawnHighPriest(world, -3, -1, { owner: 'enemy', faction: 'thunder', maxHp: 30 });
+  // 3. Spawn Player Warden at (-8, 3), Player Transport/Hauler at (-6, 2), and Enemy Warden at (-3, -1)
+  const playerWardenId = spawnWarden(world, -8, 3, { owner: 'player', faction: 'stone' });
+  const transportId = spawnResourceHauler(world, -6, 2, { owner: 'player', speed: 8.0 });
+  const enemyWardenId = spawnWarden(world, -3, -1, { owner: 'enemy', faction: 'thunder', maxHp: 30 });
 
-  assert(playerPriestId && transportId && enemyPriestId, 'Priests and Transport must spawn');
+  assert(playerWardenId && transportId && enemyWardenId, 'Wardens and Transport must spawn');
 
   // 4. Run simulation:
-  //    - Powered Sun Cannon stuns enemy High Priest at (-3, -1)
-  //    - PriestCaptureSystem automatically dispatches Transport from (-6, 2)
-  //    - Transport picks up stunned enemy High Priest and carries them to Player Altar at (-8, 2)
-  //    - Altar completes 3.0s Sacrifice Ritual
-  //    - ProgressionSystem unlocks Tier 2 "Fury Awakening" technology and records match victory!
+  //    - Powered Stone Mortar stuns enemy Warden at (-3, -1)
+  //    - WardenBindingSystem automatically dispatches Transport from (-6, 2)
+  //    - Transport picks up stunned enemy Warden and carries them to Player Altar at (-8, 2)
+  //    - Altar completes 3.0s Binding Ritual
+  //    - ProgressionSystem unlocks Tier 2 "Aspect Awakening" technology and records match victory!
   for (let i = 0; i < 80; i += 1) {
     world.tick(0.25);
   }
 
-  const enemyPriestComp = world.getComponent(enemyPriestId, 'Priest');
+  const enemyWardenComp = world.getComponent(enemyWardenId, 'Warden');
   assert(
-    enemyPriestComp.state === 'sacrificed',
-    `Expected enemy High Priest to be 'sacrificed' at Altar, got state='${enemyPriestComp.state}'`
+    enemyWardenComp.state === 'bound',
+    `Expected enemy Warden to be 'bound' at Altar, got state='${enemyWardenComp.state}'`
   );
 
   const altarComp = world.getComponent(altarRes.entityId, 'Altar');
-  assert(altarComp.sacrificesCount === 1, `Altar sacrificesCount should be 1, got ${altarComp.sacrificesCount}`);
+  assert(altarComp.bindingsCount === 1, `Altar bindingsCount should be 1, got ${altarComp.bindingsCount}`);
 
   const playerProg = progSys.getProgression(world, 'player');
   assert(
-    playerProg.tier === 2 && playerProg.sacrifices === 1,
-    `Player tech progression should unlock Tier 2 on sacrifice, got tier=${playerProg.tier}`
+    playerProg.tier === 2 && playerProg.bindings === 1,
+    `Player tech progression should unlock Tier 2 on binding, got tier=${playerProg.tier}`
   );
 
   const matchResult = world.getResource('matchResult');
   assert(
     matchResult && matchResult.status === 'victory' && matchResult.winner === 'player',
-    'Match result must declare player victory after enemy High Priest sacrifice'
+    'Match result must declare player victory after enemy Warden binding'
   );
 
-  print('✓ G6 High Priest Capture, Altar Sacrifice & Tech Progression tests passed.');
+  print('✓ G6 Warden Capture, Altar Binding & Tech Progression tests passed.');
 }
 
 runG6Tests();

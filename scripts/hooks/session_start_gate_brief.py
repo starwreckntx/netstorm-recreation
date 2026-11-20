@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Antigravity Lifecycle Hook: SessionStart
-Injects the NetStorm Gate & Steer Context Continuity Briefing Packet at session startup.
+Injects the Driftspire Gate & Steer Context Continuity Briefing Packet at session startup.
 """
 
 import json
@@ -26,14 +26,14 @@ def main():
         )
         brief_text = proc.stdout.strip()
     except Exception as exc:
-        brief_text = f"NetStorm Gate & Steer Hook warning: {exc}"
+        brief_text = f"Driftspire Gate & Steer Hook warning: {exc}"
 
     output = {
         "injectSteps": [
             {
                 "systemMessage": {
                     "systemMessage": (
-                        "⚡ [NetStorm Gate & Steer Continuity Hook — SessionStart]\n\n"
+                        "⚡ [Driftspire Gate & Steer Continuity Hook — SessionStart]\n\n"
                         + brief_text
                     )
                 }

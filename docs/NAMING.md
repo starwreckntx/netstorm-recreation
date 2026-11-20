@@ -1,0 +1,31 @@
+# Driftspire — Naming Canon
+
+Driftspire is an **original** game. Every agent and contributor (Gemini, Claude, Codex or human) must use only the names below, or new names they invent. Do not reuse titles, faction or unit names, characters, lore, art or level layouts from any existing commercial game. Genre mechanics (sky islands, bridge building, energy grids, capturing a leader) are fine. Another game's identity is not.
+
+`python3 scripts/gate.py lint-names` fails the build on banned terms, and every `gate.py verify` runs it.
+
+## World and core terms
+| Concept | Name |
+|---|---|
+| Game | **Driftspire** |
+| The sky void between isles | **the Squall** |
+| Elemental patron powers | **Aspects** (`AspectSpellSystem`, `castAspectSpell`) |
+| Commander unit you protect / capture | **Warden** (`spawnWarden`) |
+| Capturing a stunned Warden at your altar | **Binding** (`WardenBindingSystem`, Binding Altar) |
+| Resource carrier | **Hauler** (`spawnResourceHauler`) |
+| Resource / resource node | **Aether Shards** / **Aether Vent** |
+| Player home tile | **Haven** |
+| Universal power | **Aether** (`UNIVERSAL_ENERGY_TYPE = 'aether'`). Generators produce it by default. A generator attuned to an element via `energyType` powers only that element, at 1.15x |
+
+## Factions (Aspects)
+None of the elemental factions is universal.
+
+| id | Faction | Tower (role) | Shield | Aerial unit | Active spell |
+|---|---|---|---|---|---|
+| `stone` | Order of Stone | Stone Mortar (splash) | Basalt Ward | Basalt Barge | `stone_quake` |
+| `wind` | Heralds of Wind | Gale Repeater (burst, anti-air) | Whirlwind Barrier | Kestrel Wing | `wind_shear` |
+| `rain` | Keepers of Rain | Hailcaster (slow, freeze) | Glacier Wall | Sleet Drake | `rain_whiteout` |
+| `thunder` | Lords of Thunder | Arc Pylon (chain) | Static Pylon | Ion Kite | `thunder_lash` |
+
+## Adding new content
+Invent the name. Add it to this file in the same change. If `lint-names` flags a word you believe is generic, raise it with the user rather than editing the banned list yourself.

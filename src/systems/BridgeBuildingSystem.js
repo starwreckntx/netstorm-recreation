@@ -1,4 +1,4 @@
-// Tetris-Style Bridge-Building & Structural Stability System — Blueprint §1, §2.1, §4.2, §5
+// Tetromino-Style Bridge-Building & Structural Stability System — Design §1, §2.1, §4.2, §5
 // Manages randomized polyomino bridge pieces, rotation in hex/square topologies,
 // placement & island-rim anchoring, stability transitions (cracked -> stabilizing -> solid),
 // unconnected bridge decay, and the inter-island connectivity graph.
@@ -34,7 +34,7 @@ export const BRIDGE_PIECE_CATALOG = [
   },
   {
     id: 'bend_l',
-    name: 'Nimbus Elbow',
+    name: 'Squall Elbow',
     cost: 26,
     offsets: [
       { dq: 0, dr: 0 },
@@ -245,7 +245,7 @@ export class BridgeBuildingSystem {
     const decayDuration = Number(steerConfig.unconnectedBridgeDecaySeconds) || 16.0;
     const createdIds = [];
 
-    // If extending off a still-cracked bridge tile, slightly delay stabilization of adjacent cracked tiles (Blueprint §2.1)
+    // If extending off a still-cracked bridge tile, slightly delay stabilization of adjacent cracked tiles (Design §2.1)
     if (check.touchesCrackedBridge) {
       for (const c of check.coords) {
         for (const n of this.grid.getNeighbors(c.q, c.r)) {
@@ -290,7 +290,7 @@ export class BridgeBuildingSystem {
         islandId: null,
         islandTileId: null,
         bridgeTileId: null,
-        geyserId: null,
+        ventId: null,
         structureId: null,
       };
       existingRec.bridgeTileId = entityId;
@@ -342,7 +342,7 @@ export class BridgeBuildingSystem {
 
     world.destroyEntity(bridgeEntityId);
     rec.bridgeTileId = null;
-    if (!rec.islandTileId && !rec.geyserId && !rec.structureId) {
+    if (!rec.islandTileId && !rec.ventId && !rec.structureId) {
       tileIndex.delete(key);
     }
 
@@ -504,7 +504,7 @@ export class BridgeBuildingSystem {
         }
       }
 
-      // 2. Unconnected bridge decay (Blueprint §2.1: "Unconnected bridges would eventually crumble")
+      // 2. Unconnected bridge decay (Design §2.1: "Unconnected bridges would eventually crumble")
       // Bridge chains anchored by an Outpost Relay count as stabilized and do not decay.
       const isFullyConnected =
         (bridge.connectedIslandIds && bridge.connectedIslandIds.length >= 2) ||

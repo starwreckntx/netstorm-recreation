@@ -1,8 +1,8 @@
-// Technology Progression & AI Skirmish System — Blueprint §1, §2.1, §2.3, §5
-// Unlocks higher-tier Elemental Fury technologies when enemy High Priests are
-// sacrificed at an Altar, and drives the AI opponent on Island 4.
+// Technology Progression & AI Skirmish System — Design §1, §2.1, §2.3, §5
+// Unlocks higher-tier Elemental Aspect technologies when enemy Wardens are
+// bound at an Altar, and drives the AI opponent on Island 4.
 
-import { addStormCrystals, getStormCrystals } from './ResourceGatheringSystem.js';
+import { addAetherShards, getAetherShards } from './ResourceGatheringSystem.js';
 import { constructStructure } from './EnergyManagementSystem.js';
 import { BRIDGE_PIECE_CATALOG } from './BridgeBuildingSystem.js';
 
@@ -10,29 +10,29 @@ export const TECH_TREE_TIERS = [
   {
     tier: 1,
     id: ' acolyte_foundations',
-    name: 'Sanctuary Foundations',
-    description: 'Unlocks Sun Generator Temples, Golem Workshops, Faction Towers, Shield Barriers & Altars.',
+    name: 'Haven Foundations',
+    description: 'Unlocks Aether Generators, Hauler Workshops, Faction Towers, Shield Barriers & Altars.',
     damageMultiplier: 1.0,
     rangeBonus: 0,
-    golemSpeedBonus: 0,
+    haulerSpeedBonus: 0,
   },
   {
     tier: 2,
-    id: 'fury_awakening',
-    name: 'Fury Awakening (1st Sacrifice)',
-    description: 'Sacrifice unlocks +25% Tower Attack Power, +1 Tower Range, and Heavy Sky Transports (+20% Golem speed).',
+    id: 'aspect_awakening',
+    name: 'Aspect Awakening (1st Binding)',
+    description: 'Binding unlocks +25% Tower Attack Power, +1 Tower Range, and Heavy Sky Transports (+20% Hauler speed).',
     damageMultiplier: 1.25,
     rangeBonus: 1,
-    golemSpeedBonus: 0.6,
+    haulerSpeedBonus: 0.6,
   },
   {
     tier: 3,
     id: 'ascendant_tempest',
-    name: 'Ascendant Tempest (2nd Sacrifice)',
-    description: 'Mastery of Nimbus: +50% Tower Attack Power, +30% Shield Capacity, and +250 Storm Crystal Tribute.',
+    name: 'Ascendant Tempest (2nd Binding)',
+    description: 'Mastery of Squall: +50% Tower Attack Power, +30% Shield Capacity, and +250 Aether Shard Tribute.',
     damageMultiplier: 1.5,
     rangeBonus: 1,
-    golemSpeedBonus: 1.0,
+    haulerSpeedBonus: 1.0,
   },
 ];
 
@@ -49,19 +49,19 @@ export class ProgressionSystem {
     const progression = {
       player: {
         tier: 1,
-        sacrifices: 0,
+        bindings: 0,
         unlockedTechs: [TECH_TREE_TIERS[0]],
       },
       enemy: {
         tier: 1,
-        sacrifices: 0,
+        bindings: 0,
         unlockedTechs: [TECH_TREE_TIERS[0]],
       },
     };
     world.setResource('progression', progression);
     world.setResource('progressionSystem', this);
 
-    world.on('priest:sacrificed', (payload) => {
+    world.on('warden:bound', (payload) => {
       if (payload && payload.victorOwner) {
         this.unlockNextTech(world, payload.victorOwner);
       }
@@ -74,15 +74,15 @@ export class ProgressionSystem {
   }
 
   /**
-   * Advances `owner`'s technology tier upon sacrificing an enemy High Priest (Blueprint §1, §2.3, §5).
+   * Advances `owner`'s technology tier upon binding an enemy Warden (Design §1, §2.3, §5).
    */
   unlockNextTech(world, owner = 'player') {
     const prog = world.getResource('progression');
     if (!prog || !prog[owner]) return null;
 
     const entry = prog[owner];
-    entry.sacrifices += 1;
-    const nextTierIdx = Math.min(TECH_TREE_TIERS.length - 1, entry.sacrifices);
+    entry.bindings += 1;
+    const nextTierIdx = Math.min(TECH_TREE_TIERS.length - 1, entry.bindings);
     const techSpec = TECH_TREE_TIERS[nextTierIdx];
 
     if (!entry.unlockedTechs.some((t) => t.id === techSpec.id)) {
@@ -90,12 +90,12 @@ export class ProgressionSystem {
     }
     entry.tier = techSpec.tier;
 
-    // Apply unlocked tech bonuses to all existing friendly towers & golems
+    // Apply unlocked tech bonuses to all existing friendly towers & haulers
     for (const aid of world.query(['Attack'])) {
       const att = world.getComponent(aid, 'Attack');
       if (att.owner === owner) {
         att.damage = Math.round(att.damage * 1.25);
-        att.range += techSpec.rangeBonus > 0 && entry.sacrifices === 1 ? 1 : 0;
+        att.range += techSpec.rangeBonus > 0 && entry.bindings === 1 ? 1 : 0;
       }
     }
 
@@ -108,13 +108,13 @@ export class ProgressionSystem {
       }
     }
 
-    addStormCrystals(world, owner, 250);
+    addAetherShards(world, owner, 250);
 
     world.emit('tech:unlocked', {
       owner,
       tier: entry.tier,
       tech: techSpec,
-      sacrifices: entry.sacrifices,
+      bindings: entry.bindings,
     });
 
     return techSpec;
@@ -127,11 +127,11 @@ export class ProgressionSystem {
     this.aiDecisionTimer = 0;
 
     // Lightweight AI Skirmish Opponent on Island 4 (Fulmen Citadel)
-    const enemyCrystals = getStormCrystals(world, 'enemy');
+    const enemyCrystals = getAetherShards(world, 'enemy');
     const bridgeSys = world.getResource('bridgeSystem');
     if (!bridgeSys || enemyCrystals < 120) return;
 
-    // 1. Ensure enemy has at least one powered Thunder Spire near its western rim (5, -2)
+    // 1. Ensure enemy has at least one powered Arc Pylon near its western rim (5, -2)
     const enemyTowers = world
       .query(['Structure'])
       .filter((id) => {

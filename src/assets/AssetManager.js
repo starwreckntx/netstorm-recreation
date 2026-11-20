@@ -1,19 +1,19 @@
-// Asset Atlas Pipeline & Deterministic Lockstep Multiplayer Engine — Blueprint §7, §8
+// Asset Atlas Pipeline & Deterministic Lockstep Multiplayer Engine — Design §7, §8
 // Provides preloading, lazy loading, offscreen sprite sheet / texture atlas caching,
 // and a deterministic LockstepCommandManager for online multiplayer command replay.
 
 import { constructStructure } from '../systems/EnergyManagementSystem.js';
 
 export const ASSET_MANIFEST = {
-  // Essential preloaded assets (Blueprint §8.1)
+  // Essential preloaded assets (Design §8.1)
   'atlas:terrain_hex': { category: 'terrain', essential: true, width: 64, height: 48 },
   'atlas:terrain_square': { category: 'terrain', essential: true, width: 64, height: 48 },
-  'atlas:storm_geyser': { category: 'resource', essential: true, width: 48, height: 48 },
+  'atlas:aether_vent': { category: 'resource', essential: true, width: 48, height: 48 },
   'atlas:bridge_segments': { category: 'bridge', essential: true, width: 64, height: 36 },
-  'atlas:high_priest': { category: 'unit', essential: true, width: 36, height: 48 },
-  'atlas:golem_transport': { category: 'unit', essential: true, width: 32, height: 36 },
+  'atlas:warden': { category: 'unit', essential: true, width: 36, height: 48 },
+  'atlas:hauler_transport': { category: 'unit', essential: true, width: 32, height: 36 },
   // Faction structure atlases (can be preloaded or lazy-loaded on demand)
-  'atlas:structures_sun': { category: 'structure', essential: true, width: 64, height: 64 },
+  'atlas:structures_stone': { category: 'structure', essential: true, width: 64, height: 64 },
   'atlas:structures_wind': { category: 'structure', essential: false, width: 64, height: 64 },
   'atlas:structures_rain': { category: 'structure', essential: false, width: 64, height: 64 },
   'atlas:structures_thunder': { category: 'structure', essential: false, width: 64, height: 64 },
@@ -32,7 +32,7 @@ export class AssetManager {
   }
 
   /**
-   * Preloads all essential assets and builds offscreen sprite atlas descriptors (Blueprint §8.1).
+   * Preloads all essential assets and builds offscreen sprite atlas descriptors (Design §8.1).
    */
   preloadEssential() {
     const loadedIds = [];
@@ -53,7 +53,7 @@ export class AssetManager {
   }
 
   /**
-   * Lazy-loads a non-essential asset on first demand and caches it in memory (Blueprint §8.1).
+   * Lazy-loads a non-essential asset on first demand and caches it in memory (Design §8.1).
    */
   getOrLoadAsset(assetId) {
     if (this.cache.has(assetId)) {
@@ -97,7 +97,7 @@ export class AssetManager {
 }
 
 /**
- * Deterministic Lockstep Command Manager for Online Multiplayer (Blueprint §1, §2.3)
+ * Deterministic Lockstep Command Manager for Online Multiplayer (Design §1, §2.3)
  * Records deterministic commands stamped by simulation tick so two browser peers
  * (via WebRTC / WebSocket) can execute the exact same sequence of commands and
  * verify state synchronization via `computeStateChecksum(world)`.
@@ -197,30 +197,30 @@ export class LockstepCommandManager {
       );
     }
 
-    if (type === 'MOVE_PRIEST') {
+    if (type === 'MOVE_WARDEN') {
       const navSys = this.world.getResource('navigationSystem');
       if (!navSys) return { ok: false, reason: 'No NavigationSystem registered' };
-      for (const pid of this.world.query(['Position', 'Priest', 'Movement'])) {
-        const pr = this.world.getComponent(pid, 'Priest');
+      for (const pid of this.world.query(['Position', 'Warden', 'Movement'])) {
+        const pr = this.world.getComponent(pid, 'Warden');
         if (pr.owner === owner) {
           return navSys.assignMoveTarget(this.world, pid, payload.q, payload.r, {
             allowAdjacentGoal: true,
           });
         }
       }
-      return { ok: false, reason: 'Priest not found' };
+      return { ok: false, reason: 'Warden not found' };
     }
 
-    if (type === 'CAPTURE_PRIEST') {
-      const capSys = this.world.getResource('priestCaptureSystem');
-      if (!capSys) return { ok: false, reason: 'No PriestCaptureSystem registered' };
-      return capSys.dispatchCaptureTransport(this.world, owner, payload.priestId || null);
+    if (type === 'CAPTURE_WARDEN') {
+      const capSys = this.world.getResource('wardenBindingSystem');
+      if (!capSys) return { ok: false, reason: 'No WardenBindingSystem registered' };
+      return capSys.dispatchCaptureTransport(this.world, owner, payload.wardenId || null);
     }
 
     if (type === 'CAST_SPELL') {
-      const spellSys = this.world.getResource('furySpellSystem');
-      if (!spellSys) return { ok: false, reason: 'No FurySpellSystem registered' };
-      return spellSys.castFurySpell(
+      const spellSys = this.world.getResource('aspectSpellSystem');
+      if (!spellSys) return { ok: false, reason: 'No AspectSpellSystem registered' };
+      return spellSys.castAspectSpell(
         this.world,
         owner,
         payload.spellId,
@@ -263,7 +263,7 @@ export class LockstepCommandManager {
 
   /**
    * Computes a deterministic FNV-1a 32-bit state hash across all entity positions,
-   * bridge states, crystal balances, structure health, Priest states, aerial units,
+   * bridge states, crystal balances, structure health, Warden states, aerial units,
    * and spell buffs for multiplayer sync checks.
    */
   computeStateChecksum() {
@@ -294,7 +294,7 @@ export class LockstepCommandManager {
       if (hp) {
         feed(`H:${Math.round(hp.hp)};`);
       }
-      const pr = this.world.getComponent(id, 'Priest');
+      const pr = this.world.getComponent(id, 'Warden');
       if (pr) {
         feed(`P:${pr.state};`);
       }

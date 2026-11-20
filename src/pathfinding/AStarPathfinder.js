@@ -1,4 +1,4 @@
-// Bridge-Aware A* Pathfinding & Dynamic Obstacle Navigation — Blueprint §6.1–6.5
+// Bridge-Aware A* Pathfinding & Dynamic Obstacle Navigation — Design §6.1–6.5
 // Implements A* adapted for hexagonal & square isometric grids, bridge stability traversal
 // weights, high-cost blocking structure evaluation, real-time path recalculation on bridge
 // collapse/construction, and local steering separation for mobile units.
@@ -12,7 +12,7 @@ export class AStarPathfinder {
 
   /**
    * Evaluates whether tile (q, r) can be traversed and returns its step cost.
-   * Per Blueprint §6.3–6.5:
+   * Per Design §6.3–6.5:
    * - Empty sky tiles and crumbling bridges are impassable.
    * - Solid bridges have cost 1.0, stabilizing 1.25, cracked 1.5.
    * - Stationary structures block movement unless `allowHighCostObstacles` is enabled (cost +18).
@@ -51,12 +51,12 @@ export class AStarPathfinder {
       return { walkable: false, cost: Infinity, blockedByStructureId: null };
     }
 
-    // Check geyser obstacle (walkable if it's the goal/start and allowGoalOnOccupied is set)
-    if (rec.geyserId && !isStart && !(isGoal && options.allowGoalOnOccupied)) {
+    // Check vent obstacle (walkable if it's the goal/start and allowGoalOnOccupied is set)
+    if (rec.ventId && !isStart && !(isGoal && options.allowGoalOnOccupied)) {
       return { walkable: false, cost: Infinity, blockedByStructureId: null };
     }
 
-    // Check structure obstacle (Blueprint §6.5)
+    // Check structure obstacle (Design §6.5)
     if (rec.structureId && world.hasEntity(rec.structureId) && !isStart) {
       if (isGoal && options.allowGoalOnOccupied) {
         return { walkable: true, cost: baseCost, blockedByStructureId: null };
@@ -221,7 +221,7 @@ export class AStarPathfinder {
 }
 
 /**
- * Navigation & Local Steering System (Blueprint §6.5 & §6.5.1)
+ * Navigation & Local Steering System (Design §6.5 & §6.5.1)
  * Moves entities with `Position` + `Movement`, triggers real-time path recalculation
  * when bridges collapse or structures block their active path, and applies local
  * steering separation when units share narrow bridge tiles.
@@ -367,7 +367,7 @@ export class NavigationSystem {
       }
     }
 
-    // Local steering avoidance for co-located mobile units (Blueprint §6.5)
+    // Local steering avoidance for co-located mobile units (Design §6.5)
     for (let i = 0; i < movers.length; i += 1) {
       const idA = movers[i];
       const posA = world.getComponent(idA, 'Position');

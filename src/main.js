@@ -1,8 +1,8 @@
-// NetStorm: Islands at War — Complete Browser Recreation Entry Point (Gates G0–G10)
+// Driftspire — Browser Entry Point (Gates G0–G10)
 // Wires the ECS World, Dual-Mode IsometricGrid, Seeded IslandGenerator,
 // CampaignScenarios, BridgeBuildingSystem, AStarPathfinder + NavigationSystem,
-// ResourceGatheringSystem, EnergyManagementSystem, CombatSystem, PriestCaptureSystem,
-// ProgressionSystem, AISiegePlannerSystem, TutorialCoachSystem, FurySpellSystem,
+// ResourceGatheringSystem, EnergyManagementSystem, CombatSystem, WardenBindingSystem,
+// ProgressionSystem, AISiegePlannerSystem, TutorialCoachSystem, AspectSpellSystem,
 // MapEditorSystem, WebAudioSystem, AssetManager + LockstepCommandManager,
 // MultiplayerRoomAdapter, StateSnapshotManager, WebGLStormPipeline,
 // IsometricRenderer, and the live Gate & Steer Continuity HUD.
@@ -13,7 +13,7 @@ import { steerConfig, GATE_META, updateSteerConfig } from './config/steerConfig.
 import { FACTIONS } from './ecs/components.js';
 import {
   IslandGenerator,
-  StormGeyserSystem,
+  AetherVentSystem,
   getTileRecord,
 } from './world/IslandGenerator.js';
 import {
@@ -26,9 +26,9 @@ import { AStarPathfinder, NavigationSystem } from './pathfinding/AStarPathfinder
 import {
   ResourceGatheringSystem,
   initEconomy,
-  getStormCrystals,
-  spawnHighPriest,
-  spawnResourceGolem,
+  getAetherShards,
+  spawnWarden,
+  spawnResourceHauler,
 } from './systems/ResourceGatheringSystem.js';
 import {
   EnergyManagementSystem,
@@ -41,16 +41,16 @@ import {
   resolveAerialUnitSpec,
   spawnAerialUnit,
 } from './systems/AerialSiegeSystem.js';
-import { PriestCaptureSystem } from './systems/PriestCaptureSystem.js';
+import { WardenBindingSystem } from './systems/WardenBindingSystem.js';
 import { ProgressionSystem } from './systems/ProgressionSystem.js';
 import { AISiegePlannerSystem } from './systems/AISiegePlannerSystem.js';
 import { TutorialCoachSystem } from './systems/TutorialCoachSystem.js';
 import {
-  FurySpellSystem,
-  FURY_SPELL_CATALOG,
+  AspectSpellSystem,
+  ASPECT_SPELL_CATALOG,
   resolveSpellId,
-  castFurySpell,
-} from './systems/FurySpellSystem.js';
+  castAspectSpell,
+} from './systems/AspectSpellSystem.js';
 import { MapEditorSystem, EDITOR_BRUSH_MODES } from './world/MapEditorSystem.js';
 import { WebAudioSystem } from './audio/WebAudioSystem.js';
 import { AssetManager, LockstepCommandManager } from './assets/AssetManager.js';
@@ -59,8 +59,8 @@ import { StateSnapshotManager } from './net/StateSnapshotManager.js';
 import { WebGLStormPipeline } from './render/WebGLStormPipeline.js';
 import { IsometricRenderer } from './render/IsometricRenderer.js';
 
-export function createNetStormSession(options = {}) {
-  const scenarioId = options.scenarioId || steerConfig.activeScenario || 'mission_1_sun_sanctuary';
+export function createDriftspireSession(options = {}) {
+  const scenarioId = options.scenarioId || steerConfig.activeScenario || 'mission_1_stone_haven';
   const scenarioSpec = getScenarioSpec(scenarioId);
 
   const world = new World();
@@ -70,7 +70,7 @@ export function createNetStormSession(options = {}) {
 
   const aiEnabled = options.aiEnabled !== undefined ? Boolean(options.aiEnabled) : true;
   const islandGenerator = new IslandGenerator(grid, { seed: options.seed ?? 1997 });
-  const geyserSystem = new StormGeyserSystem();
+  const ventSystem = new AetherVentSystem();
   const bridgeSystem = new BridgeBuildingSystem(grid, { seed: options.seed ?? 2025 });
   const pathfinder = new AStarPathfinder(grid);
   const navigationSystem = new NavigationSystem(pathfinder);
@@ -78,8 +78,8 @@ export function createNetStormSession(options = {}) {
   const energySystem = new EnergyManagementSystem(grid);
   const aerialSystem = new AerialSiegeSystem(grid);
   const combatSystem = new CombatSystem(grid);
-  const furySpellSystem = new FurySpellSystem(grid);
-  const priestCaptureSystem = new PriestCaptureSystem(grid, pathfinder);
+  const aspectSpellSystem = new AspectSpellSystem(grid);
+  const wardenBindingSystem = new WardenBindingSystem(grid, pathfinder);
   const progressionSystem = new ProgressionSystem(grid, {
     aiEnabled,
     aiDecisionInterval: scenarioSpec.aiDecisionInterval ?? 6.5,
@@ -107,26 +107,26 @@ export function createNetStormSession(options = {}) {
   world.setResource('scenario', scenarioSpec);
 
   // Register all ECS systems in deterministic priority order
-  world.addSystem(geyserSystem, 10);
+  world.addSystem(ventSystem, 10);
   world.addSystem(bridgeSystem, 15);
   world.addSystem(navigationSystem, 20);
   world.addSystem(resourceSystem, 25);
   world.addSystem(energySystem, 30);
   world.addSystem(aerialSystem, 32);
   world.addSystem(combatSystem, 35);
-  world.addSystem(furySpellSystem, 38);
-  world.addSystem(priestCaptureSystem, 40);
+  world.addSystem(aspectSpellSystem, 38);
+  world.addSystem(wardenBindingSystem, 40);
   world.addSystem(progressionSystem, 45);
   world.addSystem(aiSiegePlanner, 47);
   world.addSystem(audioSystem, 50);
   world.addSystem(webglPipeline, 55);
   world.addSystem(tutorialSystem, 60);
 
-  // Generate Nimbus Archipelago & initial starting bases for the selected Campaign Scenario
+  // Generate Squall Archipelago & initial starting bases for the selected Campaign Scenario
   islandGenerator.generateArchipelago(world, scenarioSpec.islands);
   const startingCrystals = options.startingCrystals
-    ?? (scenarioSpec.id === 'mission_1_sun_sanctuary'
-      ? steerConfig.startingStormCrystals
+    ?? (scenarioSpec.id === 'mission_1_stone_haven'
+      ? steerConfig.startingAetherShards
       : scenarioSpec.startingCrystals);
 
   initEconomy(world, {
@@ -135,16 +135,16 @@ export function createNetStormSession(options = {}) {
     enemyFaction: scenarioSpec.enemyStart?.faction || 'thunder',
   });
 
-  // Player Sanctuary starting setup
+  // Player Haven starting setup
   const pStart = scenarioSpec.playerStart;
-  const playerPriestId = spawnHighPriest(world, pStart.priestQ, pStart.priestR, {
+  const playerWardenId = spawnWarden(world, pStart.wardenQ, pStart.wardenR, {
     owner: 'player',
     faction: steerConfig.defaultFaction,
   });
-  let playerGolemId = null;
-  for (const g of pStart.golems || []) {
-    const gid = spawnResourceGolem(world, g.q, g.r, { owner: 'player' });
-    if (playerGolemId === null) playerGolemId = gid;
+  let playerHaulerId = null;
+  for (const g of pStart.haulers || []) {
+    const gid = spawnResourceHauler(world, g.q, g.r, { owner: 'player' });
+    if (playerHaulerId === null) playerHaulerId = gid;
   }
   for (const st of pStart.structures || []) {
     constructStructure(world, grid, st.q, st.r, st.type, {
@@ -156,12 +156,12 @@ export function createNetStormSession(options = {}) {
 
   // Enemy Citadel starting setup
   const eStart = scenarioSpec.enemyStart;
-  const enemyPriestId = spawnHighPriest(world, eStart.priestQ, eStart.priestR, {
+  const enemyWardenId = spawnWarden(world, eStart.wardenQ, eStart.wardenR, {
     owner: 'enemy',
     faction: eStart.faction || 'thunder',
   });
-  for (const g of eStart.golems || []) {
-    spawnResourceGolem(world, g.q, g.r, { owner: 'enemy' });
+  for (const g of eStart.haulers || []) {
+    spawnResourceHauler(world, g.q, g.r, { owner: 'enemy' });
   }
   for (const st of eStart.structures || []) {
     constructStructure(world, grid, st.q, st.r, st.type, {
@@ -188,11 +188,11 @@ export function createNetStormSession(options = {}) {
     spawnAerialUnit: (owner, faction, unitType, opts) =>
       spawnAerialUnit(world, grid, owner, faction, unitType, opts),
     combatSystem,
-    furySpellSystem,
-    castFurySpell: (owner, spellId, targetQ, targetR, opts) =>
-      furySpellSystem.castFurySpell(world, owner, spellId, targetQ, targetR, opts),
+    aspectSpellSystem,
+    castAspectSpell: (owner, spellId, targetQ, targetR, opts) =>
+      aspectSpellSystem.castAspectSpell(world, owner, spellId, targetQ, targetR, opts),
     mapEditor,
-    priestCaptureSystem,
+    wardenBindingSystem,
     progressionSystem,
     aiSiegePlanner,
     tutorialSystem,
@@ -204,9 +204,9 @@ export function createNetStormSession(options = {}) {
     scenarioSpec,
     listScenarios,
     evaluateObjectives: () => evaluateScenarioObjectives(world, scenarioSpec.id),
-    playerPriestId,
-    playerGolemId,
-    enemyPriestId,
+    playerWardenId,
+    playerHaulerId,
+    enemyWardenId,
     steerConfig,
     GATE_META,
     updateSteerConfig,
@@ -262,7 +262,7 @@ function mountBrowserUI(session) {
   };
 
   if (activeSession.multiplayerAdapter) {
-    activeSession.multiplayerAdapter.joinRoom(steerConfig.roomCode || 'nimbus-room-1');
+    activeSession.multiplayerAdapter.joinRoom(steerConfig.roomCode || 'squall-room-1');
   }
 
   const stageEl = document.getElementById('viewport') || worldCanvas?.parentElement;
@@ -286,16 +286,16 @@ function mountBrowserUI(session) {
   };
 
   const bindSessionEvents = (sess) => {
-    sess.world.on('priest:stunned', (p) => {
+    sess.world.on('warden:stunned', (p) => {
       showBanner(
         p.owner === 'enemy'
-          ? '⚡ Enemy High Priest Stunned! Transport dispatched to capture for Altar Sacrifice!'
-          : '⚠️ Your High Priest is Stunned! Defend them until they recover!'
+          ? '⚡ Enemy Warden Stunned! Transport dispatched to capture for Altar Binding!'
+          : '⚠️ Your Warden is Stunned! Defend them until they recover!'
       );
     });
 
-    sess.world.on('priest:sacrificed', (p) => {
-      showBanner(`🏆 VICTORY! ${p.victorOwner.toUpperCase()} sacrificed the enemy High Priest at the Altar!`);
+    sess.world.on('warden:bound', (p) => {
+      showBanner(`🏆 VICTORY! ${p.victorOwner.toUpperCase()} bound the enemy Warden at the Altar!`);
     });
 
     sess.world.on('tech:unlocked', (p) => {
@@ -307,7 +307,7 @@ function mountBrowserUI(session) {
     });
 
     sess.world.on('tutorial:completed', () => {
-      showBanner('🏅 All 5 Nimbus Onboarding Steps Mastered!');
+      showBanner('🏅 All 5 Squall Onboarding Steps Mastered!');
     });
 
     sess.world.on('spell:cast', (p) => {
@@ -325,13 +325,13 @@ function mountBrowserUI(session) {
   bindSessionEvents(activeSession);
 
   const switchScenario = (scenarioId) => {
-    const prevRoom = activeSession.multiplayerAdapter?.roomCode || steerConfig.roomCode || 'nimbus-room-1';
+    const prevRoom = activeSession.multiplayerAdapter?.roomCode || steerConfig.roomCode || 'squall-room-1';
     if (activeSession.multiplayerAdapter) {
       activeSession.multiplayerAdapter.leaveRoom();
     }
     updateSteerConfig({ activeScenario: scenarioId });
-    activeSession = createNetStormSession({ scenarioId, fxCanvas, roomCode: prevRoom });
-    window.netstormSession = activeSession;
+    activeSession = createDriftspireSession({ scenarioId, fxCanvas, roomCode: prevRoom });
+    window.driftspireSession = activeSession;
     renderer.grid = activeSession.grid;
     renderer.webglPipeline = activeSession.webglPipeline;
     uiState.bridgeSystem = activeSession.bridgeSystem;
@@ -352,7 +352,7 @@ function mountBrowserUI(session) {
     }
     showBanner(`🗺️ Loaded ${activeSession.scenarioSpec.title}`);
   };
-  window.reloadNetStormScenario = switchScenario;
+  window.reloadDriftspireScenario = switchScenario;
 
   // Tool Palette Selection
   const setActiveTool = (toolName) => {
@@ -383,8 +383,8 @@ function mountBrowserUI(session) {
   document.getElementById('btn-cast-spell')?.addEventListener('click', () => {
     setActiveTool('spell');
     const spellId = resolveSpellId(steerConfig.defaultFaction);
-    const spec = FURY_SPELL_CATALOG[spellId];
-    const ePos = activeSession.world.getComponent(activeSession.enemyPriestId, 'Position') || { q: 8, r: -3 };
+    const spec = ASPECT_SPELL_CATALOG[spellId];
+    const ePos = activeSession.world.getComponent(activeSession.enemyWardenId, 'Position') || { q: 8, r: -3 };
     const { result } = activeSession.lockstep.issueCommand('CAST_SPELL', {
       spellId,
       q: ePos.q,
@@ -393,7 +393,7 @@ function mountBrowserUI(session) {
     if (result.ok) {
       uiState.allowCanvasRecast = true;
     } else {
-      showBanner(`⚡ ${spec ? spec.name : 'Fury Spell'} Active — ${result.reason}. Click any tile to cast!`);
+      showBanner(`⚡ ${spec ? spec.name : 'Aspect Spell'} Active — ${result.reason}. Click any tile to cast!`);
     }
   });
 
@@ -431,13 +431,13 @@ function mountBrowserUI(session) {
   });
 
   document.getElementById('btn-center-camera')?.addEventListener('click', () => {
-    const pos = activeSession.world.getComponent(activeSession.playerPriestId, 'Position');
+    const pos = activeSession.world.getComponent(activeSession.playerWardenId, 'Position');
     if (pos) renderer.centerOnTile(pos.q, pos.r, 1);
   });
 
-  document.getElementById('btn-capture-priest')?.addEventListener('click', () => {
-    const res = activeSession.lockstep.issueCommand('CAPTURE_PRIEST', {}, 'player');
-    showBanner(res.result.ok ? '⛓️ Transport dispatched to capture stunned Priest!' : res.result.reason);
+  document.getElementById('btn-capture-warden')?.addEventListener('click', () => {
+    const res = activeSession.lockstep.issueCommand('CAPTURE_WARDEN', {}, 'player');
+    showBanner(res.result.ok ? '⛓️ Transport dispatched to capture stunned Warden!' : res.result.reason);
   });
 
   // Gate & Steer Drawer Controls
@@ -471,7 +471,7 @@ function mountBrowserUI(session) {
     const aiSelect = document.getElementById('steer-ai-difficulty');
     if (aiSelect) aiSelect.value = steerConfig.aiDifficulty || 'standard';
     const scenSelect = document.getElementById('steer-scenario');
-    if (scenSelect) scenSelect.value = steerConfig.activeScenario || 'mission_1_sun_sanctuary';
+    if (scenSelect) scenSelect.value = steerConfig.activeScenario || 'mission_1_stone_haven';
     const webglCheck = document.getElementById('steer-webgl');
     if (webglCheck) webglCheck.checked = steerConfig.webglShadersEnabled !== false;
     const rotLbl = document.getElementById('bridge-rot-label');
@@ -482,7 +482,7 @@ function mountBrowserUI(session) {
     }
     const cliBox = document.getElementById('steer-cli-preview');
     if (cliBox) {
-      cliBox.textContent = `python3 scripts/gate.py steer --set gridTopology=${steerConfig.gridTopology} --set defaultFaction=${steerConfig.defaultFaction} --set aiDifficulty=${steerConfig.aiDifficulty || 'standard'} --set activeScenario=${steerConfig.activeScenario || 'mission_1_sun_sanctuary'}`;
+      cliBox.textContent = `python3 scripts/gate.py steer --set gridTopology=${steerConfig.gridTopology} --set defaultFaction=${steerConfig.defaultFaction} --set aiDifficulty=${steerConfig.aiDifficulty || 'standard'} --set activeScenario=${steerConfig.activeScenario || 'mission_1_stone_haven'}`;
     }
   };
   syncSteerHud();
@@ -501,7 +501,7 @@ function mountBrowserUI(session) {
   document.getElementById('steer-faction')?.addEventListener('change', (e) => {
     updateSteerConfig({ defaultFaction: e.target.value });
     syncSteerHud();
-    showBanner(`🧭 Steered Active Fury Faction → ${e.target.value.toUpperCase()}`);
+    showBanner(`🧭 Steered Active Aspect Faction → ${e.target.value.toUpperCase()}`);
   });
 
   document.getElementById('steer-scenario')?.addEventListener('change', (e) => {
@@ -568,7 +568,7 @@ function mountBrowserUI(session) {
   });
 
   document.getElementById('btn-steer-rebuild')?.addEventListener('click', () => {
-    const scenarioId = steerConfig.activeScenario || activeSession.scenarioSpec?.id || 'mission_1_sun_sanctuary';
+    const scenarioId = steerConfig.activeScenario || activeSession.scenarioSpec?.id || 'mission_1_stone_haven';
     switchScenario(scenarioId);
     syncSteerHud();
     const pill = document.getElementById('gate-status-pill');
@@ -606,14 +606,14 @@ function mountBrowserUI(session) {
       const rec = getTileRecord(world, tile.q, tile.r);
       if (!rec) {
         inspectorEl.textContent = `Sky Void (${tile.q}, ${tile.r}) — Place a bridge segment or use 🗺️ Sculpt Island to paint new terrain.`;
-      } else if (rec.geyserId && world.hasEntity(rec.geyserId)) {
-        const g = world.getComponent(rec.geyserId, 'StormGeyser');
-        inspectorEl.textContent = `💎 Storm Geyser (${tile.q}, ${tile.r}) — ${Math.floor(g.crystals)} / ${g.maxCrystals} crystals.`;
+      } else if (rec.ventId && world.hasEntity(rec.ventId)) {
+        const g = world.getComponent(rec.ventId, 'AetherVent');
+        inspectorEl.textContent = `💎 Aether Vent (${tile.q}, ${tile.r}) — ${Math.floor(g.crystals)} / ${g.maxCrystals} crystals.`;
       } else if (rec.structureId && world.hasEntity(rec.structureId)) {
         const st = world.getComponent(rec.structureId, 'Structure');
         const hp = world.getComponent(rec.structureId, 'Health');
         const ec = world.getComponent(rec.structureId, 'EnergyConsumer');
-        const pwrText = ec ? (ec.powered ? '⚡Powered' : '⚠️Unpowered') : '⚡Source/Sanctuary';
+        const pwrText = ec ? (ec.powered ? '⚡Powered' : '⚠️Unpowered') : '⚡Source/Haven';
         inspectorEl.textContent = `🏰 ${st.name} [${st.owner.toUpperCase()}] — HP ${Math.round(hp.hp)}/${hp.maxHp} • ${pwrText}`;
       } else if (rec.bridgeTileId && world.hasEntity(rec.bridgeTileId)) {
         const bt = world.getComponent(rec.bridgeTileId, 'BridgeTile');
@@ -643,8 +643,8 @@ function mountBrowserUI(session) {
         rotationSteps: activeSession.bridgeSystem.rotationSteps,
       }, 'player');
       if (!result.ok) showBanner(`⚠️ ${result.reason}`);
-    } else if (uiState.activeTool === 'priest') {
-      const { result } = activeSession.lockstep.issueCommand('MOVE_PRIEST', { q: tile.q, r: tile.r }, 'player');
+    } else if (uiState.activeTool === 'warden') {
+      const { result } = activeSession.lockstep.issueCommand('MOVE_WARDEN', { q: tile.q, r: tile.r }, 'player');
       if (!result.found) showBanner('⚠️ Destination unreachable without connecting bridges!');
     } else if (uiState.activeTool === 'aerial') {
       const playerAerials = activeSession.world.query(['AerialUnit']).filter(
@@ -729,7 +729,7 @@ function mountBrowserUI(session) {
         unitType: spec.id,
       }, 'player');
       if (!result.ok) showBanner(`⚠️ ${result.reason}`);
-    } else if (e.key.toLowerCase() === 'p') setActiveTool('priest');
+    } else if (e.key.toLowerCase() === 'p') setActiveTool('warden');
     else if (e.key.toLowerCase() === 'f') setActiveTool('spell');
     else if (e.key.toLowerCase() === 'm') setActiveTool('sculpt');
     else if (e.key.toLowerCase() === 'r') {
@@ -741,9 +741,9 @@ function mountBrowserUI(session) {
       e.preventDefault();
       activeSession.bridgeSystem.cycleQueue();
     } else if (e.key.toLowerCase() === 'c') {
-      activeSession.lockstep.issueCommand('CAPTURE_PRIEST', {}, 'player');
+      activeSession.lockstep.issueCommand('CAPTURE_WARDEN', {}, 'player');
     } else if (e.key === ' ') {
-      const pos = activeSession.world.getComponent(activeSession.playerPriestId, 'Position');
+      const pos = activeSession.world.getComponent(activeSession.playerWardenId, 'Position');
       if (pos) renderer.centerOnTile(pos.q, pos.r, 1);
     } else if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'a') {
       renderer.camera.x += 28;
@@ -756,13 +756,13 @@ function mountBrowserUI(session) {
     }
   });
 
-  // Main requestAnimationFrame Loop (Blueprint §3.1, §7.1)
+  // Main requestAnimationFrame Loop (Design §3.1, §7.1)
   let lastTime = performance.now();
   const frame = (now) => {
     const dt = Math.min(0.1, (now - lastTime) / 1000);
     lastTime = now;
 
-    const { world, bridgeSystem, progressionSystem, tutorialSystem, furySpellSystem, multiplayerAdapter, lockstep } = activeSession;
+    const { world, bridgeSystem, progressionSystem, tutorialSystem, aspectSpellSystem, multiplayerAdapter, lockstep } = activeSession;
     world.tick(dt);
     renderer.renderSky(world.elapsedTime);
     renderer.renderWorld(world, uiState);
@@ -771,11 +771,11 @@ function mountBrowserUI(session) {
 
     // Update top HUD metrics
     const crystalsEl = document.getElementById('hud-crystals');
-    if (crystalsEl) crystalsEl.textContent = String(getStormCrystals(world, 'player'));
+    if (crystalsEl) crystalsEl.textContent = String(getAetherShards(world, 'player'));
 
     const factionEl = document.getElementById('hud-faction');
     if (factionEl) {
-      const f = FACTIONS[steerConfig.defaultFaction] || FACTIONS.sun;
+      const f = FACTIONS[steerConfig.defaultFaction] || FACTIONS.stone;
       factionEl.textContent = steerConfig.defaultFaction.toUpperCase();
       factionEl.style.color = f.primaryColor;
     }
@@ -794,15 +794,15 @@ function mountBrowserUI(session) {
       }
     }
 
-    if (furySpellSystem) {
+    if (aspectSpellSystem) {
       const spellBtn = document.getElementById('btn-cast-spell') || document.querySelector('[data-tool="spell"]');
       if (spellBtn) {
         const spellId = resolveSpellId(steerConfig.defaultFaction);
-        const spec = FURY_SPELL_CATALOG[spellId];
-        const cd = furySpellSystem.getCooldownRemaining('player', spellId);
+        const spec = ASPECT_SPELL_CATALOG[spellId];
+        const cd = aspectSpellSystem.getCooldownRemaining('player', spellId);
         const labelText = cd > 0
-          ? `⚡ Cast Fury Spell [F] (${Math.ceil(cd)}s)`
-          : '⚡ Cast Fury Spell [F]';
+          ? `⚡ Cast Aspect Spell [F] (${Math.ceil(cd)}s)`
+          : '⚡ Cast Aspect Spell [F]';
         const costSpan = spellBtn.querySelector('.tool-cost');
         const labelSpan = spellBtn.querySelector('span:first-child');
         if (costSpan && labelSpan && labelSpan !== costSpan) {
@@ -830,12 +830,12 @@ function mountBrowserUI(session) {
     const energyEl = document.getElementById('hud-energy');
     if (energyEl) energyEl.textContent = `${poweredCount} / ${consumers.length}`;
 
-    const golemCount = world.query(['ResourceGatherer']).filter((id) => {
+    const haulerCount = world.query(['ResourceGatherer']).filter((id) => {
       const rg = world.getComponent(id, 'ResourceGatherer');
-      return rg.owner === 'player' && !world.hasComponent(id, 'Priest');
+      return rg.owner === 'player' && !world.hasComponent(id, 'Warden');
     }).length;
-    const golemsEl = document.getElementById('hud-golems');
-    if (golemsEl) golemsEl.textContent = String(golemCount);
+    const haulersEl = document.getElementById('hud-haulers');
+    if (haulersEl) haulersEl.textContent = String(haulerCount);
 
     const aerialCount = world.query(['AerialUnit']).filter((id) => {
       const au = world.getComponent(id, 'AerialUnit');
@@ -846,8 +846,8 @@ function mountBrowserUI(session) {
 
     const prog = progressionSystem.getProgression(world, 'player');
     if (prog) {
-      const sacEl = document.getElementById('hud-sacrifices');
-      if (sacEl) sacEl.textContent = String(prog.sacrifices);
+      const sacEl = document.getElementById('hud-bindings');
+      if (sacEl) sacEl.textContent = String(prog.bindings);
       const tierEl = document.getElementById('tech-tier-badge');
       if (tierEl) tierEl.textContent = `Tier ${prog.tier}`;
       const techListEl = document.getElementById('tech-list');
@@ -875,7 +875,7 @@ function mountBrowserUI(session) {
       const tutInst = document.getElementById('tutorial-step-instruction');
       if (tutInst && tut.currentStep) {
         tutInst.textContent = tut.allCompleted
-          ? 'Conquer all 3 Nimbus Campaign Scenarios or challenge Aggressive AI!'
+          ? 'Conquer all 3 Squall Campaign Scenarios or challenge Aggressive AI!'
           : tut.currentStep.instruction;
       }
       const tutPills = document.getElementById('tutorial-step-pills');
@@ -911,8 +911,8 @@ function mountBrowserUI(session) {
 }
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
-  const session = createNetStormSession();
-  window.netstormSession = session;
+  const session = createDriftspireSession();
+  window.driftspireSession = session;
   mountBrowserUI(session);
 }
 

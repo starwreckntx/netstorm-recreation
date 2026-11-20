@@ -1,6 +1,6 @@
-// Custom Nimbus Archipelago Map Sculptor & JSON Serializer — Blueprint §2.1, §2.2, §4.1–4.3
+// Custom Squall Archipelago Map Sculptor & JSON Serializer — Design §2.1, §2.2, §4.1–4.3
 // Allows painting/erasing floating island tiles, toggling rim anchors, placing/removing
-// Storm Geysers, and exporting/importing custom archipelago JSON maps across both
+// Aether Vents, and exporting/importing custom archipelago JSON maps across both
 // hex-isometric and square-isometric topologies.
 
 import { tileKey } from '../grid/IsometricGrid.js';
@@ -8,15 +8,15 @@ import { steerConfig, updateSteerConfig } from '../config/steerConfig.js';
 import {
   createPositionComponent,
   createIslandTileComponent,
-  createStormGeyserComponent,
+  createAetherVentComponent,
 } from '../ecs/components.js';
 
 export const EDITOR_BRUSH_MODES = [
   'paint_island',
   'erase_island',
   'toggle_rim',
-  'place_geyser',
-  'remove_geyser',
+  'place_vent',
+  'remove_vent',
 ];
 
 export class MapEditorSystem {
@@ -100,13 +100,13 @@ export class MapEditorSystem {
         islandId,
         name: options.islandName || `Custom Sky Isle #${islandId}`,
         owner: options.owner || 'neutral',
-        faction: options.faction || steerConfig.defaultFaction || 'sun',
+        faction: options.faction || steerConfig.defaultFaction || 'stone',
         centerQ: q,
         centerR: r,
         radius: 2,
         tileIds: [],
         rimTileKeys: [],
-        geyserIds: [],
+        ventIds: [],
       });
     }
     return islands.get(islandId);
@@ -137,7 +137,7 @@ export class MapEditorSystem {
           return !rec || !rec.islandTileId;
         });
         it.isRim = missingNeighbor;
-        if (it.terrainType !== 'sanctuary' && it.terrainType !== 'geyser_pad' && it.terrainType !== 'stone') {
+        if (it.terrainType !== 'haven' && it.terrainType !== 'vent_pad' && it.terrainType !== 'stone') {
           it.terrainType = it.isRim ? 'rim' : 'grass';
         }
       }
@@ -190,7 +190,7 @@ export class MapEditorSystem {
     const islandId = this._resolveIslandId(world, cleanQ, cleanR, options.islandId);
     const islandSummary = this._ensureIslandSummary(world, islandId, cleanQ, cleanR, options);
     const owner = options.owner || islandSummary.owner || 'neutral';
-    const faction = options.faction || islandSummary.faction || steerConfig.defaultFaction || 'sun';
+    const faction = options.faction || islandSummary.faction || steerConfig.defaultFaction || 'stone';
     const elevation = Number.isFinite(options.elevation) ? Number(options.elevation) : 1;
 
     let rec = tileIndex.get(key);
@@ -252,7 +252,7 @@ export class MapEditorSystem {
       islandId,
       islandTileId: null,
       bridgeTileId: null,
-      geyserId: null,
+      ventId: null,
       structureId: null,
     };
     rec.islandId = islandId;
@@ -287,7 +287,7 @@ export class MapEditorSystem {
     if (grid) {
       for (const n of grid.getNeighbors(q, r)) {
         const nRec = tileIndex.get(tileKey(n.q, n.r));
-        if (!nRec || nRec.structureId || nRec.geyserId) continue;
+        if (!nRec || nRec.structureId || nRec.ventId) continue;
         if (nRec.islandTileId && world.hasEntity(nRec.islandTileId)) return { q: n.q, r: n.r };
         if (nRec.bridgeTileId && world.hasEntity(nRec.bridgeTileId)) {
           const bt = world.getComponent(nRec.bridgeTileId, 'BridgeTile');
@@ -300,7 +300,7 @@ export class MapEditorSystem {
     let bestDist = Infinity;
     for (const rec of tileIndex.values()) {
       if (rec.q === q && rec.r === r) continue;
-      if (rec.structureId || rec.geyserId) continue;
+      if (rec.structureId || rec.ventId) continue;
       const hasIsland = rec.islandTileId && world.hasEntity(rec.islandTileId);
       const hasBridge = rec.bridgeTileId && world.hasEntity(rec.bridgeTileId) &&
         world.getComponent(rec.bridgeTileId, 'BridgeTile')?.state !== 'crumbling';
@@ -317,7 +317,7 @@ export class MapEditorSystem {
   }
 
   /**
-   * Erases a floating island tile (and any attached geyser/structure) at `(q, r)`.
+   * Erases a floating island tile (and any attached vent/structure) at `(q, r)`.
    */
   eraseIslandTile(world, q, r) {
     const cleanQ = Math.round(q);
@@ -326,7 +326,7 @@ export class MapEditorSystem {
     const { tileIndex, islands } = this._ensureResources(world);
     const rec = tileIndex.get(key);
 
-    if (!rec || (!rec.islandTileId && !rec.geyserId)) {
+    if (!rec || (!rec.islandTileId && !rec.ventId)) {
       return { ok: false, reason: `No island tile at (${cleanQ}, ${cleanR})` };
     }
 
@@ -337,12 +337,12 @@ export class MapEditorSystem {
       destroyedStructure = true;
     }
 
-    if (rec.geyserId && world.hasEntity(rec.geyserId)) {
-      const gid = rec.geyserId;
+    if (rec.ventId && world.hasEntity(rec.ventId)) {
+      const gid = rec.ventId;
       world.destroyEntity(gid);
-      rec.geyserId = null;
+      rec.ventId = null;
       for (const summary of islands.values()) {
-        summary.geyserIds = summary.geyserIds.filter((id) => id !== gid);
+        summary.ventIds = summary.ventIds.filter((id) => id !== gid);
       }
     }
 
@@ -360,7 +360,7 @@ export class MapEditorSystem {
       summary.rimTileKeys = summary.rimTileKeys.filter((k) => k !== key);
     }
 
-    if (!rec.bridgeTileId && !rec.geyserId && !rec.structureId) {
+    if (!rec.bridgeTileId && !rec.ventId && !rec.structureId) {
       tileIndex.delete(key);
     }
 
@@ -417,7 +417,7 @@ export class MapEditorSystem {
     const nextRim = forceState !== undefined ? Boolean(forceState) : !it.isRim;
     it.isRim = nextRim;
     it.manualRimOverride = true;
-    if (it.terrainType !== 'geyser_pad' && it.terrainType !== 'sanctuary') {
+    if (it.terrainType !== 'vent_pad' && it.terrainType !== 'haven') {
       it.terrainType = nextRim ? 'rim' : 'grass';
     }
 
@@ -435,10 +435,10 @@ export class MapEditorSystem {
   }
 
   /**
-   * Places a Storm Crystal Geyser at `(q, r)`, automatically creating an underlying island tile
+   * Places an Aether Shard Vent at `(q, r)`, automatically creating an underlying island tile
    * if one does not yet exist (unless `options.requireExistingIslandTile` is true).
    */
-  placeStormGeyser(world, q, r, options = {}) {
+  placeAetherVent(world, q, r, options = {}) {
     const cleanQ = Math.round(q);
     const cleanR = Math.round(r);
     const key = tileKey(cleanQ, cleanR);
@@ -447,13 +447,13 @@ export class MapEditorSystem {
     let rec = tileIndex.get(key);
     if (!rec || !rec.islandTileId || !world.hasEntity(rec.islandTileId)) {
       if (options.requireExistingIslandTile) {
-        return { ok: false, reason: `Cannot place Storm Geyser in empty sky void at (${cleanQ}, ${cleanR})` };
+        return { ok: false, reason: `Cannot place Aether Vent in empty sky void at (${cleanQ}, ${cleanR})` };
       }
       const paintRes = this.paintIslandTile(world, cleanQ, cleanR, {
         islandId: options.islandId,
         owner: options.owner,
         faction: options.faction,
-        terrainType: 'geyser_pad',
+        terrainType: 'vent_pad',
         buildable: false,
       });
       if (!paintRes.ok) return paintRes;
@@ -475,54 +475,54 @@ export class MapEditorSystem {
     const maxCrystals = Number(options.maxCrystals) || Math.max(crystals, 1500);
     const it = world.getComponent(rec.islandTileId, 'IslandTile');
     const pos = world.getComponent(rec.islandTileId, 'Position');
-    it.terrainType = 'geyser_pad';
+    it.terrainType = 'vent_pad';
     it.buildable = false;
 
-    if (rec.geyserId && world.hasEntity(rec.geyserId)) {
-      const existingGeyser = world.getComponent(rec.geyserId, 'StormGeyser');
-      existingGeyser.crystals = crystals;
-      existingGeyser.maxCrystals = maxCrystals;
+    if (rec.ventId && world.hasEntity(rec.ventId)) {
+      const existingVent = world.getComponent(rec.ventId, 'AetherVent');
+      existingVent.crystals = crystals;
+      existingVent.maxCrystals = maxCrystals;
       return {
         ok: true,
         updated: true,
-        geyserId: rec.geyserId,
+        ventId: rec.ventId,
         q: cleanQ,
         r: cleanR,
         crystals,
       };
     }
 
-    const geyserEntity = world.createEntity('storm_geyser');
+    const ventEntity = world.createEntity('aether_vent');
     world.addComponent(
-      geyserEntity,
+      ventEntity,
       'Position',
       createPositionComponent(cleanQ, cleanR, (pos ? pos.elevation : 1) + 0.1, { layerOrder: 2 })
     );
     world.addComponent(
-      geyserEntity,
-      'StormGeyser',
-      createStormGeyserComponent({
+      ventEntity,
+      'AetherVent',
+      createAetherVentComponent({
         crystals,
         maxCrystals,
         regenRate: options.regenRate ?? 1.5,
       })
     );
 
-    rec.geyserId = geyserEntity;
+    rec.ventId = ventEntity;
     const summary = islands.get(rec.islandId);
-    if (summary && !summary.geyserIds.includes(geyserEntity)) {
-      summary.geyserIds.push(geyserEntity);
+    if (summary && !summary.ventIds.includes(ventEntity)) {
+      summary.ventIds.push(ventEntity);
     }
 
     const navSys = world.getResource('navigationSystem');
     if (navSys) navSys.topologyDirty = true;
-    this.editHistory.push({ action: 'place_geyser', q: cleanQ, r: cleanR, crystals });
-    world.emit('editor:geyser_placed', { q: cleanQ, r: cleanR, geyserId: geyserEntity, crystals });
+    this.editHistory.push({ action: 'place_vent', q: cleanQ, r: cleanR, crystals });
+    world.emit('editor:vent_placed', { q: cleanQ, r: cleanR, ventId: ventEntity, crystals });
 
     return {
       ok: true,
       created: true,
-      geyserId: geyserEntity,
+      ventId: ventEntity,
       q: cleanQ,
       r: cleanR,
       crystals,
@@ -530,22 +530,22 @@ export class MapEditorSystem {
   }
 
   /**
-   * Removes a Storm Geyser at `(q, r)` while keeping the underlying island tile buildable.
+   * Removes an Aether Vent at `(q, r)` while keeping the underlying island tile buildable.
    */
-  removeStormGeyser(world, q, r) {
+  removeAetherVent(world, q, r) {
     const cleanQ = Math.round(q);
     const cleanR = Math.round(r);
     const key = tileKey(cleanQ, cleanR);
     const { tileIndex, islands } = this._ensureResources(world);
     const rec = tileIndex.get(key);
 
-    if (!rec || !rec.geyserId || !world.hasEntity(rec.geyserId)) {
-      return { ok: false, reason: `No Storm Geyser at (${cleanQ}, ${cleanR})` };
+    if (!rec || !rec.ventId || !world.hasEntity(rec.ventId)) {
+      return { ok: false, reason: `No Aether Vent at (${cleanQ}, ${cleanR})` };
     }
 
-    const removedGeyserId = rec.geyserId;
-    world.destroyEntity(removedGeyserId);
-    rec.geyserId = null;
+    const removedVentId = rec.ventId;
+    world.destroyEntity(removedVentId);
+    rec.ventId = null;
 
     if (rec.islandTileId && world.hasEntity(rec.islandTileId)) {
       const it = world.getComponent(rec.islandTileId, 'IslandTile');
@@ -554,17 +554,17 @@ export class MapEditorSystem {
     }
 
     for (const summary of islands.values()) {
-      summary.geyserIds = summary.geyserIds.filter((id) => id !== removedGeyserId);
+      summary.ventIds = summary.ventIds.filter((id) => id !== removedVentId);
     }
 
     const navSys = world.getResource('navigationSystem');
     if (navSys) navSys.topologyDirty = true;
-    this.editHistory.push({ action: 'remove_geyser', q: cleanQ, r: cleanR });
-    world.emit('editor:geyser_removed', { q: cleanQ, r: cleanR, removedGeyserId });
+    this.editHistory.push({ action: 'remove_vent', q: cleanQ, r: cleanR });
+    world.emit('editor:vent_removed', { q: cleanQ, r: cleanR, removedVentId });
 
     return {
       ok: true,
-      removedGeyserId,
+      removedVentId,
       q: cleanQ,
       r: cleanR,
     };
@@ -584,17 +584,17 @@ export class MapEditorSystem {
     if (mode === 'toggle_rim') {
       return this.toggleRimAnchor(world, q, r, options.forceState);
     }
-    if (mode === 'place_geyser') {
-      return this.placeStormGeyser(world, q, r, options);
+    if (mode === 'place_vent') {
+      return this.placeAetherVent(world, q, r, options);
     }
-    if (mode === 'remove_geyser') {
-      return this.removeStormGeyser(world, q, r);
+    if (mode === 'remove_vent') {
+      return this.removeAetherVent(world, q, r);
     }
     return { ok: false, reason: `Unknown brush mode: ${mode}` };
   }
 
   /**
-   * Exports the current sculpted archipelago (islands, tiles, rim anchors, and Storm Geysers)
+   * Exports the current sculpted archipelago (islands, tiles, rim anchors, and Aether Vents)
    * into a portable JSON map string.
    */
   exportCustomMapJSON(world, metadata = {}) {
@@ -635,14 +635,14 @@ export class MapEditorSystem {
       });
     }
 
-    const geysers = [];
-    const geyserEntityIds = world.query(['Position', 'StormGeyser']).sort((a, b) => a - b);
+    const vents = [];
+    const ventEntityIds = world.query(['Position', 'AetherVent']).sort((a, b) => a - b);
     const tileIndex = world.getResource('tileIndex') || new Map();
-    for (const gid of geyserEntityIds) {
+    for (const gid of ventEntityIds) {
       const pos = world.getComponent(gid, 'Position');
-      const g = world.getComponent(gid, 'StormGeyser');
+      const g = world.getComponent(gid, 'AetherVent');
       const rec = tileIndex.get(tileKey(pos.q, pos.r));
-      geysers.push({
+      vents.push({
         q: pos.q,
         r: pos.r,
         elevation: pos.elevation,
@@ -655,12 +655,12 @@ export class MapEditorSystem {
 
     const mapData = {
       version: '1.0.0',
-      format: 'netstorm_custom_archipelago',
-      name: metadata.name || 'Custom Nimbus Archipelago',
+      format: 'driftspire_custom_archipelago',
+      name: metadata.name || 'Custom Squall Archipelago',
       gridTopology: grid ? grid.topology : steerConfig.gridTopology,
       islands: islandEntries,
       tiles,
-      geysers,
+      vents,
       metadata,
     };
 
@@ -669,7 +669,7 @@ export class MapEditorSystem {
 
   /**
    * Imports a custom archipelago JSON map into `world`, replacing existing island tiles
-   * and Storm Geysers while preserving or updating topology and recomputing connectivity.
+   * and Aether Vents while preserving or updating topology and recomputing connectivity.
    */
   importCustomMapJSON(world, jsonString, options = {}) {
     if (typeof jsonString !== 'string' || !jsonString.trim()) {
@@ -689,8 +689,8 @@ export class MapEditorSystem {
       updateSteerConfig({ gridTopology: parsed.gridTopology });
     }
 
-    // Clear existing IslandTile and StormGeyser entities
-    for (const gid of world.query(['StormGeyser'])) {
+    // Clear existing IslandTile and AetherVent entities
+    for (const gid of world.query(['AetherVent'])) {
       world.destroyEntity(gid);
     }
     for (const tid of world.query(['IslandTile'])) {
@@ -711,7 +711,7 @@ export class MapEditorSystem {
           islandId: null,
           islandTileId: null,
           bridgeTileId: bid,
-          geyserId: null,
+          ventId: null,
           structureId: null,
         });
       }
@@ -730,7 +730,7 @@ export class MapEditorSystem {
         islandId: null,
         islandTileId: null,
         bridgeTileId: null,
-        geyserId: null,
+        ventId: null,
         structureId: null,
       };
       rec.structureId = sid;
@@ -742,13 +742,13 @@ export class MapEditorSystem {
         islandId: isl.islandId,
         name: isl.name || `Custom Sky Isle #${isl.islandId}`,
         owner: isl.owner || 'neutral',
-        faction: isl.faction || 'sun',
+        faction: isl.faction || 'stone',
         centerQ: isl.centerQ ?? 0,
         centerR: isl.centerR ?? 0,
         radius: isl.radius ?? 2,
         tileIds: [],
         rimTileKeys: [],
-        geyserIds: [],
+        ventIds: [],
       });
     }
 
@@ -791,7 +791,7 @@ export class MapEditorSystem {
         islandId: summary.islandId,
         islandTileId: null,
         bridgeTileId: null,
-        geyserId: null,
+        ventId: null,
         structureId: null,
       };
       rec.islandId = summary.islandId;
@@ -804,17 +804,17 @@ export class MapEditorSystem {
       }
     }
 
-    // Recreate all custom Storm Geysers
-    let geyserCount = 0;
-    for (const g of parsed.geysers || []) {
-      const res = this.placeStormGeyser(world, g.q, g.r, {
+    // Recreate all custom Aether Vents
+    let ventCount = 0;
+    for (const g of parsed.vents || []) {
+      const res = this.placeAetherVent(world, g.q, g.r, {
         islandId: g.islandId || 1,
         crystals: g.crystals ?? 1500,
         maxCrystals: g.maxCrystals ?? 1500,
         regenRate: g.regenRate ?? 1.5,
         replaceStructure: true,
       });
-      if (res.ok) geyserCount += 1;
+      if (res.ok) ventCount += 1;
     }
 
     this.recomputeIslandRims(world);
@@ -826,15 +826,15 @@ export class MapEditorSystem {
     world.emit('editor:map_imported', {
       islandCount: islandsMeta.size,
       tileCount: parsed.tiles.length,
-      geyserCount,
+      ventCount,
     });
 
     return {
       ok: true,
-      name: parsed.name || 'Custom Nimbus Archipelago',
+      name: parsed.name || 'Custom Squall Archipelago',
       islandCount: islandsMeta.size,
       tileCount: parsed.tiles.length,
-      geyserCount,
+      ventCount,
     };
   }
 }

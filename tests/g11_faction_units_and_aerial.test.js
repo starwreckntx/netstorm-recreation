@@ -1,8 +1,8 @@
-// Gate G11 Verification Suite — Authentic NetStorm Faction Unit Roster, Outpost Bridge Relays & Mobile Aerial Siege Units
+// Gate G11 Verification Suite — Elemental Faction Unit Roster, Outpost Bridge Relays & Mobile Aerial Siege Units
 // Runs natively in macOS JavaScriptCore (jsc) via `python3 scripts/gate.py verify --gate G11`.
 
 import { updateSteerConfig } from '../src/config/steerConfig.js';
-import { createNetStormSession } from '../src/main.js';
+import { createDriftspireSession } from '../src/main.js';
 import { constructStructure } from '../src/systems/EnergyManagementSystem.js';
 import {
   AERIAL_UNIT_CATALOG,
@@ -19,38 +19,38 @@ function assert(condition, message) {
 for (const topology of ['hex-isometric', 'square-isometric']) {
   updateSteerConfig({
     gridTopology: topology,
-    defaultFaction: 'sun',
-    activeScenario: 'mission_1_sun_sanctuary',
-    startingStormCrystals: 2400,
+    defaultFaction: 'stone',
+    activeScenario: 'mission_1_stone_haven',
+    startingAetherShards: 2400,
     unconnectedBridgeDecaySeconds: 8.0,
     bridgeStabilizeSeconds: 4.0,
   });
 
   // -------------------------------------------------------------------------
-  // 1. Authentic 4-Fury Specialized Offensive Combat Mechanics
+  // 1. 4-Aspect Specialized Offensive Combat Mechanics
   // -------------------------------------------------------------------------
-  const combatSession = createNetStormSession({
-    scenarioId: 'mission_1_sun_sanctuary',
+  const combatSession = createDriftspireSession({
+    scenarioId: 'mission_1_stone_haven',
     aiEnabled: false,
     startingCrystals: 3000,
   });
   const cw = combatSession.world;
   const cg = combatSession.grid;
 
-  // Note: Island 1 in mission_1_sun_sanctuary is centered at (-8, 3) with radius 3,
-  // and already has a player Sun Generator at (-6, 3) and Altar at (-8, 2).
+  // Note: Island 1 in mission_1_stone_haven is centered at (-8, 3) with radius 3,
+  // and already has a player Aether Generator at (-6, 3) and Altar at (-8, 2).
   // Free buildable Island 1 tiles within range of the Generator at (-6, 3):
   // (-7, 2), (-5, 3), (-5, 4), (-7, 4), (-8, 4).
 
-  // 1A. Sun Cannon AoE Splash Artillery
-  const sunTower = constructStructure(cw, cg, -7, 2, 'tower', {
+  // 1A. Stone Mortar AoE Splash Artillery
+  const stoneTower = constructStructure(cw, cg, -7, 2, 'tower', {
     owner: 'player',
-    faction: 'sun',
+    faction: 'stone',
     free: true,
   });
-  assert(sunTower.ok, `[${topology}] Sun Cannon should construct at (-7, 2): ${sunTower.reason}`);
+  assert(stoneTower.ok, `[${topology}] Stone Mortar should construct at (-7, 2): ${stoneTower.reason}`);
 
-  // Place two adjacent enemy structures at (-7, 3) and (-8, 3) within Sun Cannon range
+  // Place two adjacent enemy structures at (-7, 3) and (-8, 3) within Stone Mortar range
   const enemyTarget1 = constructStructure(cw, cg, -7, 3, 'barricade', {
     owner: 'enemy',
     faction: 'thunder',
@@ -76,36 +76,36 @@ for (const topology of ['hex-isometric', 'square-isometric']) {
   const hp2After = cw.getComponent(enemyTarget2.entityId, 'Health').hp;
   assert(
     hp1After < hp1Before && hp2After < hp2Before,
-    `[${topology}] Sun Cannon splash artillery should damage both primary and adjacent enemy targets (${hp1After}/${hp1Before}, ${hp2After}/${hp2Before})`
+    `[${topology}] Stone Mortar splash artillery should damage both primary and adjacent enemy targets (${hp1After}/${hp1Before}, ${hp2After}/${hp2Before})`
   );
 
   // Clean up 1A test entities
-  cw.destroyEntity(sunTower.entityId);
+  cw.destroyEntity(stoneTower.entityId);
   cw.destroyEntity(enemyTarget1.entityId);
   cw.destroyEntity(enemyTarget2.entityId);
   cw.getResource('tileIndex').get('-7,2').structureId = null;
   cw.getResource('tileIndex').get('-7,3').structureId = null;
   cw.getResource('tileIndex').get('-8,3').structureId = null;
 
-  // 1B. Wind Crossbow Multi-Bolt Repeater & Anti-Air Multiplier
+  // 1B. Gale Repeater Multi-Bolt Repeater & Anti-Air Multiplier
   const windTower = constructStructure(cw, cg, -7, 2, 'tower', {
     owner: 'player',
     faction: 'wind',
     free: true,
   });
-  assert(windTower.ok, `[${topology}] Wind Crossbow should construct at (-7, 2)`);
+  assert(windTower.ok, `[${topology}] Gale Repeater should construct at (-7, 2)`);
   const windAttack = cw.getComponent(windTower.entityId, 'Attack');
-  assert(windAttack.burstCount === 2, `[${topology}] Wind Crossbow should have burstCount === 2`);
-  assert(windAttack.antiAirMultiplier > 1.2, `[${topology}] Wind Crossbow should have anti-air bonus multiplier`);
+  assert(windAttack.burstCount === 2, `[${topology}] Gale Repeater should have burstCount === 2`);
+  assert(windAttack.antiAirMultiplier > 1.2, `[${topology}] Gale Repeater should have anti-air bonus multiplier`);
 
-  // Spawn an enemy aerial siege unit within Wind Crossbow range
-  const enemyAerial = spawnAerialUnit(cw, cg, 'enemy', 'thunder', 'storm_zephyr', {
+  // Spawn an enemy aerial siege unit within Gale Repeater range
+  const enemyAerial = spawnAerialUnit(cw, cg, 'enemy', 'thunder', 'ion_kite', {
     q: -7,
     r: 3,
     ignoreLaunchPad: true,
     free: true,
   });
-  assert(enemyAerial.ok, `[${topology}] Enemy aerial unit should spawn for Wind Crossbow anti-air test`);
+  assert(enemyAerial.ok, `[${topology}] Enemy aerial unit should spawn for Gale Repeater anti-air test`);
   const aerialHpBefore = cw.getComponent(enemyAerial.entityId, 'Health').hp;
 
   combatSession.energySystem.update(cw);
@@ -115,13 +115,13 @@ for (const topology of ['hex-isometric', 'square-isometric']) {
   const dealtToAerial = aerialHpBefore - aerialHpAfter;
   assert(
     dealtToAerial > windAttack.damage,
-    `[${topology}] Wind Crossbow anti-air + repeater burst should deal amplified damage to aerial targets (dealt ${dealtToAerial} vs base ${windAttack.damage})`
+    `[${topology}] Gale Repeater anti-air + repeater burst should deal amplified damage to aerial targets (dealt ${dealtToAerial} vs base ${windAttack.damage})`
   );
   cw.destroyEntity(windTower.entityId);
   cw.destroyEntity(enemyAerial.entityId);
   cw.getResource('tileIndex').get('-7,2').structureId = null;
 
-  // 1C. Rain Ice Tower Cryo-Beam Slow & Enemy Tower Freeze
+  // 1C. Hailcaster Cryo-Beam Slow & Enemy Tower Freeze
   const rainTower = constructStructure(cw, cg, -7, 2, 'tower', {
     owner: 'player',
     faction: 'rain',
@@ -132,7 +132,7 @@ for (const topology of ['hex-isometric', 'square-isometric']) {
     faction: 'thunder',
     free: true,
   });
-  assert(rainTower.ok && enemyOffenseTower.ok, `[${topology}] Rain Ice Tower and enemy tower should construct`);
+  assert(rainTower.ok && enemyOffenseTower.ok, `[${topology}] Hailcaster and enemy tower should construct`);
 
   combatSession.energySystem.update(cw);
   combatSession.combatSystem.update(cw, 0.2);
@@ -140,23 +140,23 @@ for (const topology of ['hex-isometric', 'square-isometric']) {
   const enemyTowerAttack = cw.getComponent(enemyOffenseTower.entityId, 'Attack');
   assert(
     enemyTowerAttack.frozenTimer > 0,
-    `[${topology}] Rain Ice Tower should freeze enemy offensive tower (frozenTimer=${enemyTowerAttack.frozenTimer})`
+    `[${topology}] Hailcaster should freeze enemy offensive tower (frozenTimer=${enemyTowerAttack.frozenTimer})`
   );
   cw.destroyEntity(rainTower.entityId);
   cw.destroyEntity(enemyOffenseTower.entityId);
   cw.getResource('tileIndex').get('-7,2').structureId = null;
   cw.getResource('tileIndex').get('-7,3').structureId = null;
 
-  // 1D. Thunder Spire 3-Target Chain Lightning
+  // 1D. Arc Pylon 3-Target Chain Lightning
   const thunderTower = constructStructure(cw, cg, -7, 2, 'tower', {
     owner: 'player',
     faction: 'thunder',
     free: true,
   });
-  const chainA = constructStructure(cw, cg, -7, 3, 'barricade', { owner: 'enemy', faction: 'sun', free: true });
-  const chainB = constructStructure(cw, cg, -8, 3, 'barricade', { owner: 'enemy', faction: 'sun', free: true });
-  const chainC = constructStructure(cw, cg, -8, 4, 'barricade', { owner: 'enemy', faction: 'sun', free: true });
-  assert(thunderTower.ok && chainA.ok && chainB.ok && chainC.ok, `[${topology}] Thunder Spire and 3 chain targets should construct`);
+  const chainA = constructStructure(cw, cg, -7, 3, 'barricade', { owner: 'enemy', faction: 'stone', free: true });
+  const chainB = constructStructure(cw, cg, -8, 3, 'barricade', { owner: 'enemy', faction: 'stone', free: true });
+  const chainC = constructStructure(cw, cg, -8, 4, 'barricade', { owner: 'enemy', faction: 'stone', free: true });
+  assert(thunderTower.ok && chainA.ok && chainB.ok && chainC.ok, `[${topology}] Arc Pylon and 3 chain targets should construct`);
 
   let lastFiredPayload = null;
   cw.on('combat:fired', (p) => {
@@ -168,17 +168,17 @@ for (const topology of ['hex-isometric', 'square-isometric']) {
   combatSession.energySystem.update(cw);
   combatSession.combatSystem.update(cw, 0.2);
 
-  assert(lastFiredPayload !== null, `[${topology}] Thunder Spire should fire`);
+  assert(lastFiredPayload !== null, `[${topology}] Arc Pylon should fire`);
   assert(
     lastFiredPayload.chainHitIds.length >= 2,
-    `[${topology}] Thunder Spire chain lightning should jump to multiple nearby enemy targets (jumped to ${lastFiredPayload.chainHitIds.length})`
+    `[${topology}] Arc Pylon chain lightning should jump to multiple nearby enemy targets (jumped to ${lastFiredPayload.chainHitIds.length})`
   );
 
   // -------------------------------------------------------------------------
   // 2. Outpost Bridge Relays (Stabilizing Unconnected Bridges & Relaying Power)
   // -------------------------------------------------------------------------
-  const outpostSession = createNetStormSession({
-    scenarioId: 'mission_1_sun_sanctuary',
+  const outpostSession = createDriftspireSession({
+    scenarioId: 'mission_1_stone_haven',
     aiEnabled: false,
     startingCrystals: 2400,
   });
@@ -211,7 +211,7 @@ for (const topology of ['hex-isometric', 'square-isometric']) {
   // Build an Outpost Relay directly on the bridge tile at (-4, 3) (requires no preexisting energy)
   const outpostRes = constructStructure(ow, og, -4, 3, 'outpost', {
     owner: 'player',
-    faction: 'sun',
+    faction: 'stone',
   });
   assert(outpostRes.ok && outpostRes.builtOnBridge, `[${topology}] Outpost Relay should build directly on bridge tile (-4, 3)`);
 
@@ -242,7 +242,7 @@ for (const topology of ['hex-isometric', 'square-isometric']) {
   assert(bridge2.ok && bridge3.ok, `[${topology}] Extended bridge segments should place at (-3, 3) and (-2, 3)`);
   const relayedTower = constructStructure(ow, og, -2, 3, 'tower', {
     owner: 'player',
-    faction: 'sun',
+    faction: 'stone',
     free: true,
   });
   assert(relayedTower.ok, `[${topology}] Tower should build on extended bridge (-2, 3)`);
@@ -258,41 +258,41 @@ for (const topology of ['hex-isometric', 'square-isometric']) {
   // -------------------------------------------------------------------------
   assert(
     Object.keys(AERIAL_UNIT_CATALOG).length === 4,
-    `[${topology}] AERIAL_UNIT_CATALOG must define all 4 Furies' aerial units (Man O' War, Gargoyle, Frost Wyrm, Storm Zephyr)`
+    `[${topology}] AERIAL_UNIT_CATALOG must define all 4 Aspects' aerial units (Basalt Barge, Kestrel Wing, Sleet Drake, Ion Kite)`
   );
-  assert(resolveAerialUnitSpec('sun').id === 'man_o_war', 'Sun faction aerial unit should be Man O\' War');
-  assert(resolveAerialUnitSpec('wind').id === 'gargoyle', 'Wind faction aerial unit should be Gargoyle');
-  assert(resolveAerialUnitSpec('rain').id === 'frost_wyrm', 'Rain faction aerial unit should be Frost Wyrm');
-  assert(resolveAerialUnitSpec('thunder').id === 'storm_zephyr', 'Thunder faction aerial unit should be Storm Zephyr');
+  assert(resolveAerialUnitSpec('stone').id === 'basalt_barge', 'Stone faction aerial unit should be Man O\' War');
+  assert(resolveAerialUnitSpec('wind').id === 'kestrel_wing', 'Wind faction aerial unit should be Kestrel Wing');
+  assert(resolveAerialUnitSpec('rain').id === 'sleet_drake', 'Rain faction aerial unit should be Sleet Drake');
+  assert(resolveAerialUnitSpec('thunder').id === 'ion_kite', 'Thunder faction aerial unit should be Ion Kite');
 
-  // Spawn a Sun Man O' War via LockstepCommandManager
+  // Spawn a Stone Basalt Barge via LockstepCommandManager
   const lockstepAerial = outpostSession.lockstep.issueCommand(
     'SPAWN_AERIAL',
     {
-      faction: 'sun',
-      unitType: 'man_o_war',
+      faction: 'stone',
+      unitType: 'basalt_barge',
       targetQ: 4,
       targetR: -3,
     },
     'player'
   );
-  assert(lockstepAerial.result.ok, `[${topology}] Lockstep SPAWN_AERIAL should launch Man O' War from powered base: ${lockstepAerial.result.reason}`);
-  const manOWarId = lockstepAerial.result.entityId;
-  const manOWarComp = ow.getComponent(manOWarId, 'AerialUnit');
-  assert(manOWarComp.unitType === 'man_o_war', `[${topology}] Spawned aerial unit should be man_o_war`);
+  assert(lockstepAerial.result.ok, `[${topology}] Lockstep SPAWN_AERIAL should launch Basalt Barge from powered base: ${lockstepAerial.result.reason}`);
+  const basaltBargeId = lockstepAerial.result.entityId;
+  const basaltBargeComp = ow.getComponent(basaltBargeId, 'AerialUnit');
+  assert(basaltBargeComp.unitType === 'basalt_barge', `[${topology}] Spawned aerial unit should be basalt_barge`);
 
-  // Advance simulation so the Man O' War flies across empty sky void tiles toward (4, -3)
+  // Advance simulation so the Basalt Barge flies across empty sky void tiles toward (4, -3)
   for (let i = 0; i < 45; i += 1) {
     outpostSession.aerialSystem.update(ow, 0.15);
   }
-  const mowPos = ow.getComponent(manOWarId, 'Position');
+  const mowPos = ow.getComponent(basaltBargeId, 'Position');
   assert(
-    manOWarComp.flewOverVoid === true,
+    basaltBargeComp.flewOverVoid === true,
     `[${topology}] Aerial unit must fly directly over empty sky void tiles without bridges`
   );
   assert(
     og.distance(mowPos.q, mowPos.r, 4, -3) <= 2,
-    `[${topology}] Man O' War should reach target coordinates across sky void (at ${mowPos.q},${mowPos.r})`
+    `[${topology}] Basalt Barge should reach target coordinates across sky void (at ${mowPos.q},${mowPos.r})`
   );
 
   // Place an enemy bridge segment off Enemy Island 4's western rim (5, -3) at sky tile (4, -3) and verify aerial bombardment
@@ -305,7 +305,7 @@ for (const topology of ['hex-isometric', 'square-isometric']) {
   const enemyBridgeId = enemyBridge.entityIds[0];
   const ebHpBefore = ow.getComponent(enemyBridgeId, 'Health').hp;
 
-  outpostSession.aerialSystem.assignFlightTarget(ow, manOWarId, 4, -3, enemyBridgeId);
+  outpostSession.aerialSystem.assignFlightTarget(ow, basaltBargeId, 4, -3, enemyBridgeId);
   for (let i = 0; i < 20; i += 1) {
     outpostSession.aerialSystem.update(ow, 0.15);
     outpostSession.combatSystem.update(ow, 0.15);
@@ -315,7 +315,7 @@ for (const topology of ['hex-isometric', 'square-isometric']) {
     : 0;
   assert(
     ebHpAfter < ebHpBefore,
-    `[${topology}] Man O' War aerial bombardment should damage enemy bridge segment (${ebHpAfter}/${ebHpBefore})`
+    `[${topology}] Basalt Barge aerial bombardment should damage enemy bridge segment (${ebHpAfter}/${ebHpBefore})`
   );
 
   // -------------------------------------------------------------------------
@@ -327,7 +327,7 @@ for (const topology of ['hex-isometric', 'square-isometric']) {
   assert(aerialCountBefore >= 1 && outpostCountBefore >= 1, `[${topology}] World should contain AerialUnit and Outpost before snapshot`);
 
   // Mutate world and restore
-  ow.destroyEntity(manOWarId);
+  ow.destroyEntity(basaltBargeId);
   assert(ow.query(['AerialUnit']).length === 0, `[${topology}] AerialUnit destroyed prior to restore`);
 
   const restored = outpostSession.snapshotManager.restoreSnapshot(snap.id);
@@ -343,9 +343,9 @@ for (const topology of ['hex-isometric', 'square-isometric']) {
 
 updateSteerConfig({
   gridTopology: 'hex-isometric',
-  defaultFaction: 'sun',
+  defaultFaction: 'stone',
 });
 
 if (typeof print === 'function') {
-  print('✓ G11 Authentic NetStorm Faction Unit Roster, Outpost Bridge Relays & Mobile Aerial Siege Units tests passed.');
+  print('✓ G11 Elemental Faction Unit Roster, Outpost Bridge Relays & Mobile Aerial Siege Units tests passed.');
 }

@@ -15,7 +15,7 @@ import {
   evaluateScenarioObjectives,
 } from '../src/world/CampaignScenarios.js';
 import { IsometricGrid } from '../src/grid/IsometricGrid.js';
-import { createNetStormSession } from '../src/main.js';
+import { createDriftspireSession } from '../src/main.js';
 
 function assert(condition, message) {
   if (!condition) {
@@ -24,7 +24,7 @@ function assert(condition, message) {
 }
 
 function runG8Tests() {
-  // 1. Orthographic Projection Matrix & GLSL Shader Verification (Blueprint §3.2)
+  // 1. Orthographic Projection Matrix & GLSL Shader Verification (Design §3.2)
   const ortho = createOrthographicMatrix(0, 800, 480, 0, -100, 100);
   assert(ortho instanceof Float32Array && ortho.length === 16, 'Orthographic matrix must be a 16-element Float32Array');
   assert(Math.abs(ortho[0] - 2 / 800) < 1e-6, `Expected ortho[0] === 2/800, got ${ortho[0]}`);
@@ -45,7 +45,7 @@ function runG8Tests() {
   const grid = new IsometricGrid();
   const cappedPipeline = new WebGLStormPipeline(grid, { maxParticles: 24 });
 
-  cappedPipeline.spawnParticleBurst(0, 0, 'sun', 10);
+  cappedPipeline.spawnParticleBurst(0, 0, 'stone', 10);
   cappedPipeline.spawnParticleBurst(1, -1, 'wind', 10);
   cappedPipeline.spawnParticleBurst(-1, 1, 'rain', 10);
   assert(
@@ -57,7 +57,7 @@ function runG8Tests() {
   assert(bolt && cappedPipeline.getActiveLightningBolts().length === 1, 'Should spawn lightning bolt');
 
   // Verify world event hooks in a full session
-  const sessionM1 = createNetStormSession({ seed: 1997, aiEnabled: false });
+  const sessionM1 = createDriftspireSession({ seed: 1997, aiEnabled: false });
   const { world, webglPipeline } = sessionM1;
 
   world.emit('combat:fired', {
@@ -84,7 +84,7 @@ function runG8Tests() {
 
   // Verify webglShadersEnabled=false disables new spawns and clears active particles
   updateSteerConfig({ webglShadersEnabled: false });
-  const spawnedWhenDisabled = webglPipeline.spawnParticleBurst(0, 0, 'sun', 12);
+  const spawnedWhenDisabled = webglPipeline.spawnParticleBurst(0, 0, 'stone', 12);
   assert(spawnedWhenDisabled === 0, 'spawnParticleBurst must return 0 when webglShadersEnabled is false');
   webglPipeline.update(world, 0.1);
   assert(webglPipeline.getActiveParticles().length === 0, 'Active particles must clear when webglShadersEnabled is false');
@@ -94,7 +94,7 @@ function runG8Tests() {
   const allScenarios = listScenarios();
   assert(allScenarios.length === 3, `Expected 3 campaign scenarios, got ${allScenarios.length}`);
 
-  const m2Session = createNetStormSession({
+  const m2Session = createDriftspireSession({
     scenarioId: 'mission_2_tempest_crossing',
     seed: 1997,
     aiEnabled: false,
@@ -103,11 +103,11 @@ function runG8Tests() {
   assert(m2Islands.size === 5, `Mission 2 should generate 5 islands, got ${m2Islands.size}`);
   assert(
     m2Session.world.getResource('economy').player.crystals === 950,
-    'Mission 2 should start with 950 Storm Crystals'
+    'Mission 2 should start with 950 Aether Shards'
   );
 
-  const m3Session = createNetStormSession({
-    scenarioId: 'mission_3_four_furies',
+  const m3Session = createDriftspireSession({
+    scenarioId: 'mission_3_four_aspects',
     seed: 1997,
     aiEnabled: false,
   });
@@ -115,22 +115,22 @@ function runG8Tests() {
   assert(m3Islands.size === 6, `Mission 3 should generate 6 islands, got ${m3Islands.size}`);
   assert(
     m3Session.world.getResource('economy').player.crystals === 1150,
-    'Mission 3 should start with 1150 Storm Crystals'
+    'Mission 3 should start with 1150 Aether Shards'
   );
 
-  const objBefore = evaluateScenarioObjectives(m3Session.world, 'mission_3_four_furies');
+  const objBefore = evaluateScenarioObjectives(m3Session.world, 'mission_3_four_aspects');
   assert(objBefore.status === 'in_progress', `Expected initial status 'in_progress', got ${objBefore.status}`);
 
-  // Simulate Altar Sacrifice victory in Mission 3 and verify objective completion
-  m3Session.world.emit('priest:sacrificed', {
-    priestId: m3Session.enemyPriestId,
+  // Simulate Altar Binding victory in Mission 3 and verify objective completion
+  m3Session.world.emit('warden:bound', {
+    wardenId: m3Session.enemyWardenId,
     victorOwner: 'player',
   });
   m3Session.world.tick(0.05);
 
   const objAfter = m3Session.evaluateObjectives();
-  assert(objAfter.status === 'victory', `Expected status 'victory' after sacrifice, got ${objAfter.status}`);
-  assert(objAfter.playerSacrifices === 1, 'playerSacrifices must increment to 1');
+  assert(objAfter.status === 'victory', `Expected status 'victory' after binding, got ${objAfter.status}`);
+  assert(objAfter.playerBindings === 1, 'playerBindings must increment to 1');
 
   // Verify dynamic lightningOrigin UV update on triggerLightningBolt
   const boltUv = webglPipeline.triggerLightningBolt(-8, 3, 6, -2, '#facc15');
@@ -139,25 +139,25 @@ function runG8Tests() {
     `Expected lightningOrigin UV to update toward target screen coords, got [${webglPipeline.lightningOrigin.join(', ')}]`
   );
 
-  // Verify rapid scenario switching + WebGL toggle while Transport is carrying a stunned Priest
-  const edgeM1 = createNetStormSession({ scenarioId: 'mission_1_sun_sanctuary', seed: 1997, aiEnabled: false });
-  edgeM1.combatSystem.applyDamage(edgeM1.world, edgeM1.enemyPriestId, 999, { owner: 'player', faction: 'thunder' });
-  const golemComp = edgeM1.world.getComponent(edgeM1.playerGolemId, 'ResourceGatherer');
-  golemComp.state = 'carrying_priest';
-  golemComp.targetPriestId = edgeM1.enemyPriestId;
+  // Verify rapid scenario switching + WebGL toggle while Transport is carrying a stunned Warden
+  const edgeM1 = createDriftspireSession({ scenarioId: 'mission_1_stone_haven', seed: 1997, aiEnabled: false });
+  edgeM1.combatSystem.applyDamage(edgeM1.world, edgeM1.enemyWardenId, 999, { owner: 'player', faction: 'thunder' });
+  const haulerComp = edgeM1.world.getComponent(edgeM1.playerHaulerId, 'ResourceGatherer');
+  haulerComp.state = 'carrying_warden';
+  haulerComp.targetWardenId = edgeM1.enemyWardenId;
   updateSteerConfig({ webglShadersEnabled: false });
   edgeM1.world.tick(0.1);
-  assert(edgeM1.webglPipeline.getActiveParticles().length === 0, 'Particles must remain 0 when shaders disabled during priest carry');
+  assert(edgeM1.webglPipeline.getActiveParticles().length === 0, 'Particles must remain 0 when shaders disabled during warden carry');
   updateSteerConfig({ webglShadersEnabled: true, activeScenario: 'mission_2_tempest_crossing' });
-  const edgeM2 = createNetStormSession({ scenarioId: 'mission_2_tempest_crossing', seed: 1997, aiEnabled: false });
+  const edgeM2 = createDriftspireSession({ scenarioId: 'mission_2_tempest_crossing', seed: 1997, aiEnabled: false });
   edgeM2.world.tick(0.1);
   assert(edgeM2.scenarioSpec.id === 'mission_2_tempest_crossing', 'Should cleanly switch to Mission 2');
 
   // Verify graceful fallback for unknown scenario ID
   const fallbackSpec = getScenarioSpec('non_existent_scenario');
   assert(
-    fallbackSpec.id === CAMPAIGN_SCENARIOS.mission_1_sun_sanctuary.id,
-    'getScenarioSpec must fall back to mission_1_sun_sanctuary for unknown IDs'
+    fallbackSpec.id === CAMPAIGN_SCENARIOS.mission_1_stone_haven.id,
+    'getScenarioSpec must fall back to mission_1_stone_haven for unknown IDs'
   );
 
   updateSteerConfig({ ...DEFAULT_STEER_CONFIG });

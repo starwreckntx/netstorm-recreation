@@ -1,11 +1,11 @@
 ---
 name: gate-steer
-description: Manage piece-by-piece Gate verification, Context Continuity handoffs, and live Steer parameter updates for the NetStorm Browser Recreation.
+description: Manage piece-by-piece Gate verification, Context Continuity handoffs, and live Steer parameter updates for Driftspire, an original browser strategy game.
 ---
 
 # Gate & Steer Continuity Skill
 
-Use `scripts/gate.py` to inspect, verify, steer, and advance development gates (`G0`–`G7`) in `netstorm-recreation`:
+Use `scripts/gate.py` to inspect, verify, steer, and advance development gates (`G0`–`G7`) in `driftspire`:
 
 ## Commands
 
@@ -25,3 +25,7 @@ Use `scripts/gate.py` to inspect, verify, steer, and advance development gates (
   git tag -l "gate-*"
   git show gate-g2:gates/CONTEXT_LEDGER.md
   ```
+
+## Naming canon
+
+Before adding units, factions, structures or lore, read `docs/NAMING.md`. Run `python3 scripts/gate.py lint-names` to check.

@@ -1,5 +1,5 @@
 {
-  "project": "NetStorm: Islands at War \u2014 Browser Recreation",
+  "project": "Driftspire",
   "version": "1.0.0",
   "currentGate": "G11",
   "gateStatus": "awaiting_user_approval",
@@ -19,26 +19,26 @@
   "steer": {
     "gridTopology": "hex-isometric",
     "rendererMode": "layered-canvas-webgl-ready",
-    "defaultFaction": "sun",
+    "defaultFaction": "stone",
     "tileWidth": 64,
     "tileHeight": 32,
     "bridgeStabilizeSeconds": 4.0,
     "unconnectedBridgeDecaySeconds": 16.0,
-    "startingStormCrystals": 750,
+    "startingAetherShards": 750,
     "cameraZoomDefault": 1.0,
     "audioEnabled": true,
     "webglShadersEnabled": true,
     "stormIntensity": 1.0,
-    "activeScenario": "mission_1_sun_sanctuary",
+    "activeScenario": "mission_1_stone_haven",
     "aiDifficulty": "standard",
     "tutorialEnabled": true,
-    "roomCode": "nimbus-room-1"
+    "roomCode": "squall-room-1"
   },
   "gates": {
     "G0": {
       "id": "G0",
       "name": "Repo Scaffold, ECS Kernel & Gate/Steer Continuity Engine",
-      "blueprintSections": [
+      "designSections": [
         "1",
         "3",
         "4",
@@ -57,8 +57,8 @@
     },
     "G1": {
       "id": "G1",
-      "name": "World of Nimbus: Floating Islands, Elevation & Storm Geysers",
-      "blueprintSections": [
+      "name": "World of Squall: Floating Islands, Elevation & Aether Vents",
+      "designSections": [
         "2.1",
         "2.2",
         "4.1",
@@ -67,7 +67,7 @@
       ],
       "testFiles": [
         "tests/g0_ecs_and_grid.test.js",
-        "tests/g1_islands_and_geysers.test.js"
+        "tests/g1_islands_and_vents.test.js"
       ],
       "requiredFiles": [
         "src/world/IslandGenerator.js",
@@ -76,8 +76,8 @@
     },
     "G2": {
       "id": "G2",
-      "name": "Tetris-Style Bridge-Building & Structural Stability System",
-      "blueprintSections": [
+      "name": "Tetromino-Style Bridge-Building & Structural Stability System",
+      "designSections": [
         "1",
         "2.1",
         "4.2",
@@ -85,7 +85,7 @@
       ],
       "testFiles": [
         "tests/g0_ecs_and_grid.test.js",
-        "tests/g1_islands_and_geysers.test.js",
+        "tests/g1_islands_and_vents.test.js",
         "tests/g2_bridge_mechanics.test.js"
       ],
       "requiredFiles": [
@@ -95,7 +95,7 @@
     "G3": {
       "id": "G3",
       "name": "Bridge-Aware A* Pathfinding & Dynamic Obstacle Navigation",
-      "blueprintSections": [
+      "designSections": [
         "6.1",
         "6.2",
         "6.3",
@@ -112,8 +112,8 @@
     },
     "G4": {
       "id": "G4",
-      "name": "High Priest, Golems/Transports & Storm Crystal Economy",
-      "blueprintSections": [
+      "name": "Warden, Haulers/Transports & Aether Shard Economy",
+      "designSections": [
         "2.1",
         "5"
       ],
@@ -128,7 +128,7 @@
     "G5": {
       "id": "G5",
       "name": "Elemental Factions, Energy Grid & Stationary Combat Structures",
-      "blueprintSections": [
+      "designSections": [
         "1",
         "2.1",
         "5"
@@ -144,8 +144,8 @@
     },
     "G6": {
       "id": "G6",
-      "name": "High Priest Capture, Altar Sacrifice & Tech Progression",
-      "blueprintSections": [
+      "name": "Warden Capture, Altar Binding & Tech Progression",
+      "designSections": [
         "1",
         "2.1",
         "2.3",
@@ -156,21 +156,21 @@
         "tests/g6_capture_and_progression.test.js"
       ],
       "requiredFiles": [
-        "src/systems/PriestCaptureSystem.js",
+        "src/systems/WardenBindingSystem.js",
         "src/systems/ProgressionSystem.js"
       ]
     },
     "G7": {
       "id": "G7",
       "name": "Web Audio Soundscape, Asset Atlas Pipeline & Multiplayer Lockstep",
-      "blueprintSections": [
+      "designSections": [
         "7",
         "8",
         "9"
       ],
       "testFiles": [
         "tests/g0_ecs_and_grid.test.js",
-        "tests/g1_islands_and_geysers.test.js",
+        "tests/g1_islands_and_vents.test.js",
         "tests/g2_bridge_mechanics.test.js",
         "tests/g3_pathfinding.test.js",
         "tests/g4_economy_and_units.test.js",
@@ -187,7 +187,7 @@
     "G8": {
       "id": "G8",
       "name": "WebGL2 GPU Shader Pipeline, Multi-Island Campaign Scenarios & Gate-Steer Studio",
-      "blueprintSections": [
+      "designSections": [
         "2.1",
         "2.2",
         "2.3",
@@ -196,7 +196,7 @@
       ],
       "testFiles": [
         "tests/g0_ecs_and_grid.test.js",
-        "tests/g1_islands_and_geysers.test.js",
+        "tests/g1_islands_and_vents.test.js",
         "tests/g2_bridge_mechanics.test.js",
         "tests/g3_pathfinding.test.js",
         "tests/g4_economy_and_units.test.js",
@@ -215,7 +215,7 @@
     "G9": {
       "id": "G9",
       "name": "Autonomous AI Bridge & Siege Planner, Interactive Tutorial Onboarding & Deterministic State Save/Replay",
-      "blueprintSections": [
+      "designSections": [
         "2.3",
         "5",
         "6.4",
@@ -223,7 +223,7 @@
       ],
       "testFiles": [
         "tests/g0_ecs_and_grid.test.js",
-        "tests/g1_islands_and_geysers.test.js",
+        "tests/g1_islands_and_vents.test.js",
         "tests/g2_bridge_mechanics.test.js",
         "tests/g3_pathfinding.test.js",
         "tests/g4_economy_and_units.test.js",
@@ -242,8 +242,8 @@
     },
     "G10": {
       "id": "G10",
-      "name": "Online Multiplayer Room Adapter, Elemental Fury Active Spells & Custom Archipelago Map Editor",
-      "blueprintSections": [
+      "name": "Online Multiplayer Room Adapter, Elemental Aspect Active Spells & Custom Archipelago Map Editor",
+      "designSections": [
         "1",
         "2.1",
         "2.2",
@@ -254,7 +254,7 @@
       ],
       "testFiles": [
         "tests/g0_ecs_and_grid.test.js",
-        "tests/g1_islands_and_geysers.test.js",
+        "tests/g1_islands_and_vents.test.js",
         "tests/g2_bridge_mechanics.test.js",
         "tests/g3_pathfinding.test.js",
         "tests/g4_economy_and_units.test.js",
@@ -266,7 +266,7 @@
         "tests/g10_spells_multiplayer_editor.test.js"
       ],
       "requiredFiles": [
-        "src/systems/FurySpellSystem.js",
+        "src/systems/AspectSpellSystem.js",
         "src/net/MultiplayerRoomAdapter.js",
         "src/world/MapEditorSystem.js",
         "src/main.js"
@@ -274,8 +274,8 @@
     },
     "G11": {
       "id": "G11",
-      "name": "Authentic NetStorm Faction Unit Roster, Outpost Bridge Relays & Mobile Aerial Siege Units",
-      "blueprintSections": [
+      "name": "Elemental Faction Unit Roster, Outpost Bridge Relays & Mobile Aerial Siege Units",
+      "designSections": [
         "1",
         "2.1",
         "5",
@@ -283,7 +283,7 @@
       ],
       "testFiles": [
         "tests/g0_ecs_and_grid.test.js",
-        "tests/g1_islands_and_geysers.test.js",
+        "tests/g1_islands_and_vents.test.js",
         "tests/g2_bridge_mechanics.test.js",
         "tests/g3_pathfinding.test.js",
         "tests/g4_economy_and_units.test.js",
@@ -305,8 +305,8 @@
     },
     "G12": {
       "id": "G12",
-      "name": "Dynamic Nimbus Weather Hazards, Island Edge Erosion & Sky Whirlwinds",
-      "blueprintSections": [
+      "name": "Dynamic Squall Weather Hazards, Island Edge Erosion & Sky Whirlwinds",
+      "designSections": [
         "2.1",
         "2.2",
         "4.2",
@@ -325,7 +325,7 @@
     "G13": {
       "id": "G13",
       "name": "Persistent Campaign World Map, Knowledge Tree & Cross-Mission Relics",
-      "blueprintSections": [
+      "designSections": [
         "2.1",
         "2.3",
         "5"
@@ -343,7 +343,7 @@
     "G14": {
       "id": "G14",
       "name": "WebRTC Signaling & Matchmaking Lobby, Spectator Replay Theater & Performance Telemetry",
-      "blueprintSections": [
+      "designSections": [
         "2.3",
         "7",
         "8",

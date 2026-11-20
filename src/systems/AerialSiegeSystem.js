@@ -1,6 +1,6 @@
-// Mobile Aerial Siege Units & Sky-Void Flight System — Blueprint §1, §2.1, §5, §6.4
-// Implements NetStorm's signature flying siege units (Sun Man O' War floating warship,
-// Wind Gargoyle sky striker, Rain Frost Wyrm cryo drake, Thunder Storm Zephyr arc cruiser).
+// Mobile Aerial Siege Units & Sky-Void Flight System — Design §1, §2.1, §5, §6.4
+// Implements Driftspire's signature flying siege units (Stone Basalt Barge floating warship,
+// Wind Kestrel Wing sky striker, Rain Sleet Drake cryo drake, Thunder Ion Kite arc cruiser).
 // Spawned from powered Workshops or Altars, aerial units fly directly across empty sky void
 // tiles (ignoring terrestrial bridge pathing constraints) to bombard enemy towers, structures,
 // and bridge segments while being targetable by anti-air defenses.
@@ -14,13 +14,13 @@ import {
   createAerialUnitComponent,
   createAttackComponent,
 } from '../ecs/components.js';
-import { spendStormCrystals } from './ResourceGatheringSystem.js';
+import { spendAetherShards } from './ResourceGatheringSystem.js';
 
 export const AERIAL_UNIT_CATALOG = {
-  man_o_war: {
-    id: 'man_o_war',
-    name: "Man O' War",
-    faction: 'sun',
+  basalt_barge: {
+    id: 'basalt_barge',
+    name: "Basalt Barge",
+    faction: 'stone',
     cost: 160,
     maxHp: 240,
     speed: 2.3,
@@ -35,11 +35,11 @@ export const AERIAL_UNIT_CATALOG = {
     chainTargets: 1,
     canTargetBridges: true,
     altitude: 2.25,
-    projectileType: 'solar_plasma',
+    projectileType: 'basalt_shot',
   },
-  gargoyle: {
-    id: 'gargoyle',
-    name: 'Gargoyle',
+  kestrel_wing: {
+    id: 'kestrel_wing',
+    name: 'Kestrel Wing',
     faction: 'wind',
     cost: 130,
     maxHp: 165,
@@ -58,9 +58,9 @@ export const AERIAL_UNIT_CATALOG = {
     altitude: 2.4,
     projectileType: 'wind_bolt',
   },
-  frost_wyrm: {
-    id: 'frost_wyrm',
-    name: 'Frost Wyrm',
+  sleet_drake: {
+    id: 'sleet_drake',
+    name: 'Sleet Drake',
     faction: 'rain',
     cost: 150,
     maxHp: 210,
@@ -78,9 +78,9 @@ export const AERIAL_UNIT_CATALOG = {
     altitude: 2.3,
     projectileType: 'frost_shard',
   },
-  storm_zephyr: {
-    id: 'storm_zephyr',
-    name: 'Storm Zephyr',
+  ion_kite: {
+    id: 'ion_kite',
+    name: 'Ion Kite',
     faction: 'thunder',
     cost: 165,
     maxHp: 195,
@@ -100,15 +100,15 @@ export const AERIAL_UNIT_CATALOG = {
   },
 };
 
-export function resolveAerialUnitSpec(factionOrUnitType = 'sun', explicitUnitType = null) {
+export function resolveAerialUnitSpec(factionOrUnitType = 'stone', explicitUnitType = null) {
   if (explicitUnitType && AERIAL_UNIT_CATALOG[explicitUnitType]) {
     return AERIAL_UNIT_CATALOG[explicitUnitType];
   }
   if (factionOrUnitType && AERIAL_UNIT_CATALOG[factionOrUnitType]) {
     return AERIAL_UNIT_CATALOG[factionOrUnitType];
   }
-  const faction = FACTIONS[factionOrUnitType] || FACTIONS.sun;
-  return AERIAL_UNIT_CATALOG[faction.aerialUnitType] || AERIAL_UNIT_CATALOG.man_o_war;
+  const faction = FACTIONS[factionOrUnitType] || FACTIONS.stone;
+  return AERIAL_UNIT_CATALOG[faction.aerialUnitType] || AERIAL_UNIT_CATALOG.basalt_barge;
 }
 
 export function isLaunchStructurePowered(world, grid, structureId, owner = 'player') {
@@ -178,7 +178,7 @@ export function findPoweredLaunchPad(world, grid, owner = 'player', options = {}
 }
 
 /**
- * Spawns a mobile aerial siege unit (e.g. Sun Man O' War or Wind Gargoyle) from a powered
+ * Spawns a mobile aerial siege unit (e.g. Stone Basalt Barge or Wind Kestrel Wing) from a powered
  * Workshop or Altar.
  */
 export function spawnAerialUnit(
@@ -199,7 +199,7 @@ export function spawnAerialUnit(
   const resolvedFaction =
     faction ||
     resolvedOptions.faction ||
-    (owner === 'player' ? (steerConfig.defaultFaction || 'sun') : 'thunder');
+    (owner === 'player' ? (steerConfig.defaultFaction || 'stone') : 'thunder');
   const spec = resolveAerialUnitSpec(resolvedFaction, resolvedUnitType);
 
   let spawnQ = resolvedOptions.q;
@@ -228,10 +228,10 @@ export function spawnAerialUnit(
   }
 
   const cost = resolvedOptions.free ? 0 : spec.cost;
-  if (cost > 0 && !spendStormCrystals(world, owner, cost)) {
+  if (cost > 0 && !spendAetherShards(world, owner, cost)) {
     return {
       ok: false,
-      reason: `Insufficient Storm Crystals for ${spec.name} (requires ${cost})`,
+      reason: `Insufficient Aether Shards for ${spec.name} (requires ${cost})`,
       entityId: null,
     };
   }
@@ -344,7 +344,7 @@ export class AerialSiegeSystem {
     if (st) return st.owner;
     const au = world.getComponent(entityId, 'AerialUnit');
     if (au) return au.owner;
-    const pr = world.getComponent(entityId, 'Priest');
+    const pr = world.getComponent(entityId, 'Warden');
     if (pr) return pr.owner;
     const rg = world.getComponent(entityId, 'ResourceGatherer');
     if (rg) return rg.owner;
@@ -363,8 +363,8 @@ export class AerialSiegeSystem {
       const owner = this._getEntityOwner(world, cid);
       if (!owner || owner === aerial.owner || owner === 'neutral') continue;
 
-      const priest = world.getComponent(cid, 'Priest');
-      if (priest && (priest.state === 'stunned' || priest.state === 'carried' || priest.state === 'sacrificed')) {
+      const warden = world.getComponent(cid, 'Warden');
+      if (warden && (warden.state === 'stunned' || warden.state === 'carried' || warden.state === 'bound')) {
         continue;
       }
 
@@ -380,7 +380,7 @@ export class AerialSiegeSystem {
         priority = 70;
       } else if (world.hasComponent(cid, 'BridgeTile') && aerial.canTargetBridges) {
         priority = 55;
-      } else if (priest) {
+      } else if (warden) {
         priority = 60;
       } else if (world.hasComponent(cid, 'ResourceGatherer')) {
         priority = 45;

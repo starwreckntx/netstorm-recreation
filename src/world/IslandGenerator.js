@@ -1,12 +1,12 @@
-// Procedural & Seeded Floating Island Generator — Blueprint §2.1, §2.2, §4.1–4.3
-// Generates the floating islands of Nimbus with multi-tier elevations, cliff rims,
-// and Storm Crystal Geysers.
+// Procedural & Seeded Floating Island Generator — Design §2.1, §2.2, §4.1–4.3
+// Generates the floating islands of Squall with multi-tier elevations, cliff rims,
+// and Aether Shard Vents.
 
 import { tileKey } from '../grid/IsometricGrid.js';
 import {
   createPositionComponent,
   createIslandTileComponent,
-  createStormGeyserComponent,
+  createAetherVentComponent,
 } from '../ecs/components.js';
 
 export function createSeededRng(seed = 1997) {
@@ -27,14 +27,14 @@ export function createSeededRng(seed = 1997) {
 export const DEFAULT_ARCHIPELAGO_SPEC = [
   {
     islandId: 1,
-    name: 'Helios Sanctuary (Player Isle)',
+    name: 'Hearth Haven (Player Isle)',
     owner: 'player',
-    faction: 'sun',
+    faction: 'stone',
     centerQ: -8,
     centerR: 3,
     radius: 3,
     baseElevation: 1,
-    geysers: [
+    vents: [
       { dq: -1, dr: 1, crystals: 1400 },
       { dq: 2, dr: -1, crystals: 1100 },
     ],
@@ -48,7 +48,7 @@ export const DEFAULT_ARCHIPELAGO_SPEC = [
     centerR: -4,
     radius: 2,
     baseElevation: 1,
-    geysers: [
+    vents: [
       { dq: 0, dr: 0, crystals: 1800 },
       { dq: 1, dr: -1, crystals: 1500 },
     ],
@@ -62,7 +62,7 @@ export const DEFAULT_ARCHIPELAGO_SPEC = [
     centerR: 4,
     radius: 2,
     baseElevation: 1,
-    geysers: [
+    vents: [
       { dq: 0, dr: 0, crystals: 1800 },
     ],
   },
@@ -75,7 +75,7 @@ export const DEFAULT_ARCHIPELAGO_SPEC = [
     centerR: -3,
     radius: 3,
     baseElevation: 1,
-    geysers: [
+    vents: [
       { dq: -2, dr: 1, crystals: 1400 },
       { dq: 1, dr: -1, crystals: 1200 },
     ],
@@ -89,7 +89,7 @@ export class IslandGenerator {
   }
 
   /**
-   * Generates a multi-island Nimbus archipelago into `world`.
+   * Generates a multi-island Squall archipelago into `world`.
    * Populates `world.getResource('tileIndex')` and `world.getResource('islands')`.
    */
   generateArchipelago(world, islandSpecs = DEFAULT_ARCHIPELAGO_SPEC) {
@@ -116,7 +116,7 @@ export class IslandGenerator {
       rawIslandTiles.set(spec.islandId, { spec, coords });
     }
 
-    // Second pass: determine rim status, elevation, and create IslandTile + StormGeyser entities
+    // Second pass: determine rim status, elevation, and create IslandTile + AetherVent entities
     const occupiedCoords = new Set();
     for (const { coords } of rawIslandTiles.values()) {
       for (const c of coords) {
@@ -125,7 +125,7 @@ export class IslandGenerator {
     }
 
     const createdTileIds = [];
-    const createdGeyserIds = [];
+    const createdVentIds = [];
     const rimCheckDirs = [
       { dq: 1, dr: 0 },
       { dq: 1, dr: -1 },
@@ -136,9 +136,9 @@ export class IslandGenerator {
     ];
 
     for (const [islandId, { spec, coords }] of rawIslandTiles.entries()) {
-      const geyserMap = new Map();
-      for (const g of spec.geysers || []) {
-        geyserMap.set(tileKey(spec.centerQ + g.dq, spec.centerR + g.dr), g);
+      const ventMap = new Map();
+      for (const g of spec.vents || []) {
+        ventMap.set(tileKey(spec.centerQ + g.dq, spec.centerR + g.dr), g);
       }
 
       const islandSummary = {
@@ -151,24 +151,24 @@ export class IslandGenerator {
         radius: spec.radius,
         tileIds: [],
         rimTileKeys: [],
-        geyserIds: [],
+        ventIds: [],
       };
 
       for (const c of coords) {
         const key = tileKey(c.q, c.r);
         const isRim = rimCheckDirs.some((d) => !occupiedCoords.has(tileKey(c.q + d.dq, c.r + d.dr)));
-        const hasGeyser = geyserMap.has(key);
+        const hasVent = ventMap.has(key);
 
-        // Inner sanctuary tiles sit slightly higher visually unless they host a geyser or rim
-        const elevation = (!isRim && c.dist === 0 && !hasGeyser)
+        // Inner haven tiles sit slightly higher visually unless they host a vent or rim
+        const elevation = (!isRim && c.dist === 0 && !hasVent)
           ? spec.baseElevation + 0.35
           : spec.baseElevation;
 
         let terrainType = 'grass';
-        if (hasGeyser) {
-          terrainType = 'geyser_pad';
+        if (hasVent) {
+          terrainType = 'vent_pad';
         } else if (c.dist === 0) {
-          terrainType = 'sanctuary';
+          terrainType = 'haven';
         } else if (isRim) {
           terrainType = 'rim';
         } else if (rng() > 0.72) {
@@ -194,7 +194,7 @@ export class IslandGenerator {
             terrainType,
             isRim,
             cliffDepth,
-            buildable: !hasGeyser,
+            buildable: !hasVent,
           })
         );
 
@@ -204,30 +204,30 @@ export class IslandGenerator {
           islandId,
           islandTileId: tileEntity,
           bridgeTileId: null,
-          geyserId: null,
+          ventId: null,
           structureId: null,
         };
 
-        if (hasGeyser) {
-          const gSpec = geyserMap.get(key);
-          const geyserEntity = world.createEntity('storm_geyser');
+        if (hasVent) {
+          const gSpec = ventMap.get(key);
+          const ventEntity = world.createEntity('aether_vent');
           world.addComponent(
-            geyserEntity,
+            ventEntity,
             'Position',
             createPositionComponent(c.q, c.r, elevation + 0.1, { layerOrder: 2 })
           );
           world.addComponent(
-            geyserEntity,
-            'StormGeyser',
-            createStormGeyserComponent({
+            ventEntity,
+            'AetherVent',
+            createAetherVentComponent({
               crystals: gSpec.crystals ?? 1200,
               maxCrystals: gSpec.crystals ?? 1200,
               pulsePhase: Math.round(rng() * 100) / 10,
             })
           );
-          indexRecord.geyserId = geyserEntity;
-          createdGeyserIds.push(geyserEntity);
-          islandSummary.geyserIds.push(geyserEntity);
+          indexRecord.ventId = ventEntity;
+          createdVentIds.push(ventEntity);
+          islandSummary.ventIds.push(ventEntity);
         }
 
         tileIndex.set(key, indexRecord);
@@ -247,7 +247,7 @@ export class IslandGenerator {
     return {
       islandCount: islandsMeta.size,
       tileCount: createdTileIds.length,
-      geyserCount: createdGeyserIds.length,
+      ventCount: createdVentIds.length,
       tileIndex,
       islandsMeta,
     };
@@ -255,22 +255,22 @@ export class IslandGenerator {
 }
 
 /**
- * Storm Geyser Animation & Crystal Regeneration System (Blueprint §2.1)
+ * Aether Vent Animation & Crystal Regeneration System (Design §2.1)
  */
-export class StormGeyserSystem {
+export class AetherVentSystem {
   constructor() {
-    this.name = 'StormGeyserSystem';
+    this.name = 'AetherVentSystem';
   }
 
   update(world, dt) {
-    const geyserIds = world.query(['Position', 'StormGeyser']);
-    for (const id of geyserIds) {
-      const geyser = world.getComponent(id, 'StormGeyser');
-      geyser.pulsePhase = (geyser.pulsePhase + dt * 2.8) % (Math.PI * 2);
-      if (geyser.crystals < geyser.maxCrystals && geyser.regenRate > 0) {
-        geyser.crystals = Math.min(
-          geyser.maxCrystals,
-          Math.round((geyser.crystals + geyser.regenRate * dt) * 100) / 100
+    const ventIds = world.query(['Position', 'AetherVent']);
+    for (const id of ventIds) {
+      const vent = world.getComponent(id, 'AetherVent');
+      vent.pulsePhase = (vent.pulsePhase + dt * 2.8) % (Math.PI * 2);
+      if (vent.crystals < vent.maxCrystals && vent.regenRate > 0) {
+        vent.crystals = Math.min(
+          vent.maxCrystals,
+          Math.round((vent.crystals + vent.regenRate * dt) * 100) / 100
         );
       }
     }

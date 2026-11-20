@@ -1,20 +1,20 @@
-// High Priest Capture & Altar Sacrifice System — Blueprint §1, §2.1, §5
-// Manages High Priest stun recovery timers, Transport/Golem dispatch to pick up
-// incapacitated enemy Priests, carrying them across bridges to a friendly Altar,
-// and completing the Altar Sacrifice ritual for victory & tech progression.
+// Warden Capture & Altar Binding System — Design §1, §2.1, §5
+// Manages Warden stun recovery timers, Transport/Hauler dispatch to pick up
+// incapacitated enemy Wardens, carrying them across bridges to a friendly Altar,
+// and completing the Altar Binding ritual for victory & tech progression.
 
-export class PriestCaptureSystem {
+export class WardenBindingSystem {
   constructor(grid, pathfinder) {
-    this.name = 'PriestCaptureSystem';
+    this.name = 'WardenBindingSystem';
     this.grid = grid;
     this.pathfinder = pathfinder;
   }
 
   init(world) {
-    world.setResource('priestCaptureSystem', this);
-    world.on('priest:stunned', (payload) => {
+    world.setResource('wardenBindingSystem', this);
+    world.on('warden:stunned', (payload) => {
       if (payload && payload.attackerOwner) {
-        this.dispatchCaptureTransport(world, payload.attackerOwner, payload.priestId);
+        this.dispatchCaptureTransport(world, payload.attackerOwner, payload.wardenId);
       }
     });
   }
@@ -58,31 +58,31 @@ export class PriestCaptureSystem {
   }
 
   /**
-   * Dispatches the closest reachable friendly Golem/Transport to pick up a stunned enemy High Priest.
+   * Dispatches the closest reachable friendly Hauler/Transport to pick up a stunned enemy Warden.
    */
-  dispatchCaptureTransport(world, captorOwner = 'player', targetPriestId = null) {
-    // Locate stunned enemy Priest if not explicitly provided
-    let priestId = targetPriestId;
-    if (!priestId) {
-      for (const pid of world.query(['Position', 'Priest'])) {
-        const pr = world.getComponent(pid, 'Priest');
+  dispatchCaptureTransport(world, captorOwner = 'player', targetWardenId = null) {
+    // Locate stunned enemy Warden if not explicitly provided
+    let wardenId = targetWardenId;
+    if (!wardenId) {
+      for (const pid of world.query(['Position', 'Warden'])) {
+        const pr = world.getComponent(pid, 'Warden');
         if (pr.owner !== captorOwner && pr.state === 'stunned') {
-          priestId = pid;
+          wardenId = pid;
           break;
         }
       }
     }
 
-    if (!priestId || !world.hasEntity(priestId)) {
-      return { ok: false, reason: 'No stunned enemy High Priest available for capture' };
+    if (!wardenId || !world.hasEntity(wardenId)) {
+      return { ok: false, reason: 'No stunned enemy Warden available for capture' };
     }
 
-    const priest = world.getComponent(priestId, 'Priest');
-    if (priest.state !== 'stunned') {
-      return { ok: false, reason: `Target High Priest is not stunned (state=${priest.state})` };
+    const warden = world.getComponent(wardenId, 'Warden');
+    if (warden.state !== 'stunned') {
+      return { ok: false, reason: `Target Warden is not stunned (state=${warden.state})` };
     }
 
-    const pPos = world.getComponent(priestId, 'Position');
+    const pPos = world.getComponent(wardenId, 'Position');
     const gatherers = world.query(['Position', 'ResourceGatherer', 'Movement']);
 
     let bestTransportId = null;
@@ -90,10 +90,10 @@ export class PriestCaptureSystem {
     let bestCost = Infinity;
 
     for (const gid of gatherers) {
-      if (world.hasComponent(gid, 'Priest')) continue;
+      if (world.hasComponent(gid, 'Warden')) continue;
       const gComp = world.getComponent(gid, 'ResourceGatherer');
       if (gComp.owner !== captorOwner) continue;
-      if (gComp.state === 'carrying_priest') continue;
+      if (gComp.state === 'carrying_warden') continue;
 
       const gPos = world.getComponent(gid, 'Position');
       if (this.grid.distance(gPos.q, gPos.r, pPos.q, pPos.r) <= 1) {
@@ -113,57 +113,57 @@ export class PriestCaptureSystem {
     if (!bestTransportId) {
       return {
         ok: false,
-        reason: 'No friendly Transport/Golem has a connected bridge path to the stunned High Priest',
+        reason: 'No friendly Transport/Hauler has a connected bridge path to the stunned Warden',
       };
     }
 
     const gComp = world.getComponent(bestTransportId, 'ResourceGatherer');
     const mov = world.getComponent(bestTransportId, 'Movement');
-    gComp.state = 'to_stunned_priest';
-    gComp.targetPriestId = priestId;
+    gComp.state = 'to_stunned_warden';
+    gComp.targetWardenId = wardenId;
     mov.path = bestPathResult.path;
     mov.pathIndex = mov.path.length > 1 ? 1 : 0;
     const last = mov.path[mov.path.length - 1];
     mov.targetQ = last.q;
     mov.targetR = last.r;
 
-    world.emit('priest:capture_dispatched', {
+    world.emit('warden:capture_dispatched', {
       transportId: bestTransportId,
-      priestId,
+      wardenId,
       captorOwner,
     });
 
     return {
       ok: true,
       transportId: bestTransportId,
-      priestId,
+      wardenId,
       path: bestPathResult.path,
     };
   }
 
   update(world, dt) {
-    // 1. Update Priest stun timers & carried positions
-    const priestIds = world.query(['Position', 'Priest', 'Health']);
-    for (const pid of priestIds) {
-      const priest = world.getComponent(pid, 'Priest');
+    // 1. Update Warden stun timers & carried positions
+    const wardenIds = world.query(['Position', 'Warden', 'Health']);
+    for (const pid of wardenIds) {
+      const warden = world.getComponent(pid, 'Warden');
       const pPos = world.getComponent(pid, 'Position');
       const health = world.getComponent(pid, 'Health');
 
-      if (priest.state === 'stunned') {
-        priest.stunTimer -= dt;
-        if (priest.stunTimer <= 0) {
-          priest.state = 'idle';
-          priest.stunTimer = 0;
+      if (warden.state === 'stunned') {
+        warden.stunTimer -= dt;
+        if (warden.stunTimer <= 0) {
+          warden.state = 'idle';
+          warden.stunTimer = 0;
           health.hp = Math.max(40, Math.round(health.maxHp * 0.45));
-          world.emit('priest:recovered', { priestId: pid, owner: priest.owner });
+          world.emit('warden:recovered', { wardenId: pid, owner: warden.owner });
         }
-      } else if (priest.state === 'carried') {
-        const carrierId = priest.carriedByEntityId;
+      } else if (warden.state === 'carried') {
+        const carrierId = warden.carriedByEntityId;
         if (!carrierId || !world.hasEntity(carrierId)) {
-          // Carrier was destroyed -> Priest drops onto current tile in stunned state
-          priest.state = 'stunned';
-          priest.stunTimer = 8.0;
-          priest.carriedByEntityId = null;
+          // Carrier was destroyed -> Warden drops onto current tile in stunned state
+          warden.state = 'stunned';
+          warden.stunTimer = 8.0;
+          warden.carriedByEntityId = null;
         } else {
           const cPos = world.getComponent(carrierId, 'Position');
           pPos.q = cPos.q;
@@ -181,26 +181,26 @@ export class PriestCaptureSystem {
       const gPos = world.getComponent(gid, 'Position');
       const mov = world.getComponent(gid, 'Movement');
 
-      if (gComp.state === 'to_stunned_priest') {
-        const pid = gComp.targetPriestId;
+      if (gComp.state === 'to_stunned_warden') {
+        const pid = gComp.targetWardenId;
         if (!pid || !world.hasEntity(pid)) {
           gComp.state = 'idle';
-          gComp.targetPriestId = null;
+          gComp.targetWardenId = null;
           continue;
         }
-        const priest = world.getComponent(pid, 'Priest');
+        const warden = world.getComponent(pid, 'Warden');
         const pPos = world.getComponent(pid, 'Position');
-        if (priest.state !== 'stunned') {
+        if (warden.state !== 'stunned') {
           gComp.state = 'idle';
-          gComp.targetPriestId = null;
+          gComp.targetWardenId = null;
           continue;
         }
 
         if (this.grid.distance(gPos.q, gPos.r, pPos.q, pPos.r) <= 1) {
-          // Pick up the incapacitated enemy High Priest!
-          priest.state = 'carried';
-          priest.carriedByEntityId = gid;
-          gComp.state = 'carrying_priest';
+          // Pick up the incapacitated enemy Warden!
+          warden.state = 'carried';
+          warden.carriedByEntityId = gid;
+          gComp.state = 'carrying_warden';
 
           const altarTarget = this.findNearestFriendlyAltar(world, gComp.owner, gPos.q, gPos.r);
           if (altarTarget) {
@@ -210,27 +210,27 @@ export class PriestCaptureSystem {
             mov.targetQ = last.q;
             mov.targetR = last.r;
           }
-          world.emit('priest:picked_up', {
+          world.emit('warden:picked_up', {
             transportId: gid,
-            priestId: pid,
+            wardenId: pid,
             captorOwner: gComp.owner,
           });
         } else if (!mov.path || mov.pathIndex >= mov.path.length) {
-          // Re-path toward stunned priest
+          // Re-path toward stunned warden
           const repath = this.pathfinder.findPathToAdjacent(world, gPos.q, gPos.r, pPos.q, pPos.r);
           if (repath.found) {
             mov.path = repath.path;
             mov.pathIndex = mov.path.length > 1 ? 1 : 0;
           } else {
             gComp.state = 'idle';
-            gComp.targetPriestId = null;
+            gComp.targetWardenId = null;
           }
         }
-      } else if (gComp.state === 'carrying_priest') {
-        const pid = gComp.targetPriestId;
+      } else if (gComp.state === 'carrying_warden') {
+        const pid = gComp.targetWardenId;
         if (!pid || !world.hasEntity(pid)) {
           gComp.state = 'idle';
-          gComp.targetPriestId = null;
+          gComp.targetWardenId = null;
           continue;
         }
 
@@ -240,13 +240,13 @@ export class PriestCaptureSystem {
         }
 
         if (this.grid.distance(gPos.q, gPos.r, altarTarget.q, altarTarget.r) <= 1) {
-          // Deliver captive High Priest to the Altar to begin the Sacrifice Ritual!
+          // Deliver captive Warden to the Altar to begin the Binding Ritual!
           const altar = world.getComponent(altarTarget.altarId, 'Altar');
           const altarPos = world.getComponent(altarTarget.altarId, 'Position');
-          const priest = world.getComponent(pid, 'Priest');
+          const warden = world.getComponent(pid, 'Warden');
           const pPos = world.getComponent(pid, 'Position');
 
-          priest.carriedByEntityId = null;
+          warden.carriedByEntityId = null;
           pPos.q = altarPos.q;
           pPos.r = altarPos.r;
           pPos.visualQ = altarPos.q;
@@ -254,16 +254,16 @@ export class PriestCaptureSystem {
 
           altar.ritualActive = true;
           altar.ritualTimer = 0;
-          altar.captivePriestId = pid;
+          altar.captiveWardenId = pid;
 
           gComp.state = 'idle';
-          gComp.targetPriestId = null;
+          gComp.targetWardenId = null;
           mov.path = [];
           mov.pathIndex = 0;
 
           world.emit('altar:ritual_started', {
             altarId: altarTarget.altarId,
-            priestId: pid,
+            wardenId: pid,
             owner: gComp.owner,
           });
         } else if (!mov.path || mov.pathIndex >= mov.path.length) {
@@ -273,50 +273,50 @@ export class PriestCaptureSystem {
       }
     }
 
-    // 3. Process Altar Sacrifice Rituals
+    // 3. Process Altar Binding Rituals
     const altarIds = world.query(['Position', 'Altar']);
     for (const aid of altarIds) {
       const altar = world.getComponent(aid, 'Altar');
-      if (!altar.ritualActive || !altar.captivePriestId) continue;
+      if (!altar.ritualActive || !altar.captiveWardenId) continue;
 
       altar.ritualTimer += dt;
       if (altar.ritualTimer >= altar.ritualDuration) {
-        const captiveId = altar.captivePriestId;
+        const captiveId = altar.captiveWardenId;
         altar.ritualActive = false;
         altar.ritualTimer = 0;
-        altar.captivePriestId = null;
-        altar.sacrificesCount += 1;
+        altar.captiveWardenId = null;
+        altar.bindingsCount += 1;
 
-        let sacrificedOwner = 'enemy';
+        let boundOwner = 'enemy';
         if (world.hasEntity(captiveId)) {
-          const pr = world.getComponent(captiveId, 'Priest');
+          const pr = world.getComponent(captiveId, 'Warden');
           if (pr) {
-            sacrificedOwner = pr.owner;
-            pr.state = 'sacrificed';
+            boundOwner = pr.owner;
+            pr.state = 'bound';
           }
         }
 
-        // Increment sacrificesCompleted on friendly Priest
-        for (const pid of world.query(['Priest'])) {
-          const pr = world.getComponent(pid, 'Priest');
+        // Increment bindingsCompleted on friendly Warden
+        for (const pid of world.query(['Warden'])) {
+          const pr = world.getComponent(pid, 'Warden');
           if (pr.owner === altar.owner) {
-            pr.sacrificesCompleted += 1;
+            pr.bindingsCompleted += 1;
           }
         }
 
         world.setResource('matchResult', {
           status: 'victory',
           winner: altar.owner,
-          loser: sacrificedOwner,
-          sacrificesCount: altar.sacrificesCount,
+          loser: boundOwner,
+          bindingsCount: altar.bindingsCount,
         });
 
-        world.emit('priest:sacrificed', {
+        world.emit('warden:bound', {
           altarId: aid,
-          priestId: captiveId,
+          wardenId: captiveId,
           victorOwner: altar.owner,
-          sacrificedOwner,
-          sacrificesCount: altar.sacrificesCount,
+          boundOwner,
+          bindingsCount: altar.bindingsCount,
         });
       }
     }

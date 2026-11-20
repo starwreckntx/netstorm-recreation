@@ -1,6 +1,6 @@
-// WebGL2 / WebGL Orthographic Shader & Elemental Particle Pipeline — Blueprint §3.2, §7.2
-// Implements hardware-accelerated GPU shaders (Nimbus storm glow, Altar/Thunder lightning arcs,
-// and Elemental Fury particle emitters for Sun, Wind, Rain, and Thunder) with an orthographic
+// WebGL2 / WebGL Orthographic Shader & Elemental Particle Pipeline — Design §3.2, §7.2
+// Implements hardware-accelerated GPU shaders (Squall storm glow, Altar/Thunder lightning arcs,
+// and Elemental Aspect particle emitters for Stone, Wind, Rain, and Thunder) with an orthographic
 // projection matrix and graceful headless/Canvas2D fallback for deterministic JSC testing.
 
 import { FACTIONS } from '../ecs/components.js';
@@ -70,7 +70,7 @@ void main() {
 `;
 
 /**
- * Computes a column-major 4x4 orthographic projection matrix (Blueprint §3.2).
+ * Computes a column-major 4x4 orthographic projection matrix (Design §3.2).
  */
 export function createOrthographicMatrix(left, right, bottom, top, near = -100, far = 100) {
   const lr = 1 / (left - right);
@@ -220,26 +220,26 @@ export class WebGLStormPipeline {
     world.setResource('webglPipeline', this);
 
     world.on('combat:fired', (p) => {
-      this.spawnParticleBurst(p.toQ, p.toR, p.faction || 'sun', 10);
+      this.spawnParticleBurst(p.toQ, p.toR, p.faction || 'stone', 10);
       if (p.faction === 'thunder') {
         this.triggerLightningBolt(p.fromQ, p.fromR, p.toQ, p.toR, '#c084fc');
       }
     });
 
-    world.on('priest:stunned', (p) => {
+    world.on('warden:stunned', (p) => {
       this.spawnParticleBurst(p.q, p.r, 'thunder', 18);
       this.triggerLightningBolt(p.q, p.r - 4, p.q, p.r, '#facc15');
     });
 
-    world.on('priest:sacrificed', (p) => {
-      this.spawnParticleBurst(0, 0, steerConfig.defaultFaction || 'sun', 28);
+    world.on('warden:bound', (p) => {
+      this.spawnParticleBurst(0, 0, steerConfig.defaultFaction || 'stone', 28);
       this.lightningFlash = 1.0;
     });
 
     world.on('bridge:placed', (p) => {
       if (p && p.coords && p.coords.length > 0) {
         const c = p.coords[0];
-        this.spawnParticleBurst(c.q, c.r, steerConfig.defaultFaction || 'sun', 6);
+        this.spawnParticleBurst(c.q, c.r, steerConfig.defaultFaction || 'stone', 6);
       }
     });
   }
@@ -255,9 +255,9 @@ export class WebGLStormPipeline {
     }
   }
 
-  spawnParticleBurst(q, r, faction = 'sun', count = 8) {
+  spawnParticleBurst(q, r, faction = 'stone', count = 8) {
     if (steerConfig.webglShadersEnabled === false) return 0;
-    const fSpec = FACTIONS[faction] || FACTIONS.sun;
+    const fSpec = FACTIONS[faction] || FACTIONS.stone;
     const rgb = hexToRgbNormalized(fSpec.primaryColor);
     let spawned = 0;
 
@@ -274,7 +274,7 @@ export class WebGLStormPipeline {
         vq: Math.cos(angle) * speed * 0.45,
         vr: Math.sin(angle) * speed * 0.45,
         vz: faction === 'rain' ? -0.35 : 0.45,
-        size: faction === 'sun' ? 6.5 : 5.0,
+        size: faction === 'stone' ? 6.5 : 5.0,
         rCol: rgb[0],
         gCol: rgb[1],
         bCol: rgb[2],
@@ -329,13 +329,13 @@ export class WebGLStormPipeline {
       return;
     }
 
-    // Emit ambient elemental motes around Storm Geysers & Powered Structures
-    const geysers = world.query(['Position', 'StormGeyser']);
-    if (geysers.length > 0 && Math.floor((this.elapsedTime - dt) * 4) !== Math.floor(this.elapsedTime * 4)) {
-      const pickId = geysers[world.tickCount % geysers.length];
+    // Emit ambient elemental motes around Aether Vents & Powered Structures
+    const vents = world.query(['Position', 'AetherVent']);
+    if (vents.length > 0 && Math.floor((this.elapsedTime - dt) * 4) !== Math.floor(this.elapsedTime * 4)) {
+      const pickId = vents[world.tickCount % vents.length];
       const gPos = world.getComponent(pickId, 'Position');
       if (gPos) {
-        this.spawnParticleBurst(gPos.q, gPos.r, steerConfig.defaultFaction || 'sun', 2);
+        this.spawnParticleBurst(gPos.q, gPos.r, steerConfig.defaultFaction || 'stone', 2);
       }
     }
 
@@ -375,7 +375,7 @@ export class WebGLStormPipeline {
       return;
     }
 
-    const activeFaction = FACTIONS[steerConfig.defaultFaction] || FACTIONS.sun;
+    const activeFaction = FACTIONS[steerConfig.defaultFaction] || FACTIONS.stone;
     const rgb = hexToRgbNormalized(activeFaction.primaryColor);
 
     if (this.gl && this.shaderCompiled) {

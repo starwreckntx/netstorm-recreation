@@ -1,5 +1,5 @@
-// Web Audio API Soundscape & Event Synthesizer — Blueprint §9.1–9.3
-// Synthesizes procedural sound effects and Nimbus atmospheric music via Web Audio API
+// Web Audio API Soundscape & Event Synthesizer — Design §9.1–9.3
+// Synthesizes procedural sound effects and Squall atmospheric music via Web Audio API
 // in the browser, while maintaining a deterministic cue log for headless JSC verification.
 
 import { steerConfig } from '../config/steerConfig.js';
@@ -9,12 +9,12 @@ export const SOUND_CUE_PRESETS = {
   bridge_crumble: { type: 'sawtooth', freqStart: 160, freqEnd: 55, duration: 0.35, gain: 0.25 },
   crystal_chime: { type: 'sine', freqStart: 587.33, freqEnd: 880, duration: 0.18, gain: 0.18 },
   structure_build: { type: 'triangle', freqStart: 220, freqEnd: 330, duration: 0.22, gain: 0.25 },
-  combat_sun: { type: 'sawtooth', freqStart: 190, freqEnd: 70, duration: 0.2, gain: 0.2 },
+  combat_stone: { type: 'sawtooth', freqStart: 190, freqEnd: 70, duration: 0.2, gain: 0.2 },
   combat_wind: { type: 'sine', freqStart: 640, freqEnd: 320, duration: 0.12, gain: 0.16 },
   combat_rain: { type: 'triangle', freqStart: 520, freqEnd: 260, duration: 0.15, gain: 0.18 },
   combat_thunder: { type: 'sawtooth', freqStart: 420, freqEnd: 95, duration: 0.24, gain: 0.24 },
-  priest_stun: { type: 'sine', freqStart: 440, freqEnd: 146.83, duration: 0.45, gain: 0.3 },
-  altar_sacrifice: { type: 'sawtooth', freqStart: 110, freqEnd: 440, duration: 0.75, gain: 0.35 },
+  warden_stun: { type: 'sine', freqStart: 440, freqEnd: 146.83, duration: 0.45, gain: 0.3 },
+  altar_binding: { type: 'sawtooth', freqStart: 110, freqEnd: 440, duration: 0.75, gain: 0.35 },
   tech_unlock: { type: 'triangle', freqStart: 330, freqEnd: 660, duration: 0.4, gain: 0.28 },
 };
 
@@ -53,16 +53,16 @@ export class WebAudioSystem {
     });
 
     world.on('combat:fired', (payload) => {
-      const cueKey = `combat_${payload.faction || 'sun'}`;
-      this.playCue(SOUND_CUE_PRESETS[cueKey] ? cueKey : 'combat_sun', payload);
+      const cueKey = `combat_${payload.faction || 'stone'}`;
+      this.playCue(SOUND_CUE_PRESETS[cueKey] ? cueKey : 'combat_stone', payload);
     });
 
-    world.on('priest:stunned', (payload) => {
-      this.playCue('priest_stun', payload);
+    world.on('warden:stunned', (payload) => {
+      this.playCue('warden_stun', payload);
     });
 
-    world.on('priest:sacrificed', (payload) => {
-      this.playCue('altar_sacrifice', payload);
+    world.on('warden:bound', (payload) => {
+      this.playCue('altar_binding', payload);
     });
 
     world.on('tech:unlocked', (payload) => {

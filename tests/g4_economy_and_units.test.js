@@ -1,4 +1,4 @@
-// Gate G4 Verification Suite: High Priest, Golems/Transports & Storm Crystal Economy
+// Gate G4 Verification Suite: Warden, Haulers/Transports & Aether Shard Economy
 import { World } from '../src/ecs/World.js';
 import { IsometricGrid } from '../src/grid/IsometricGrid.js';
 import { IslandGenerator } from '../src/world/IslandGenerator.js';
@@ -7,10 +7,10 @@ import { AStarPathfinder, NavigationSystem } from '../src/pathfinding/AStarPathf
 import {
   ResourceGatheringSystem,
   initEconomy,
-  getStormCrystals,
-  spendStormCrystals,
-  spawnHighPriest,
-  spawnResourceGolem,
+  getAetherShards,
+  spendAetherShards,
+  spawnWarden,
+  spawnResourceHauler,
 } from '../src/systems/ResourceGatheringSystem.js';
 
 function assert(condition, message) {
@@ -35,44 +35,44 @@ function runG4Tests() {
   world.addSystem(resSys, 25);
 
   initEconomy(world, { startingCrystals: 750 });
-  assert(getStormCrystals(world, 'player') === 750, 'Initial player Storm Crystals must match startingCrystals (750)');
-  assert(spendStormCrystals(world, 'player', 100) === true, 'Spending 100 crystals should succeed');
-  assert(getStormCrystals(world, 'player') === 650, 'Balance should be 650 after spending 100');
-  assert(spendStormCrystals(world, 'player', 9999) === false, 'Overspending Storm Crystals must fail safely');
+  assert(getAetherShards(world, 'player') === 750, 'Initial player Aether Shards must match startingCrystals (750)');
+  assert(spendAetherShards(world, 'player', 100) === true, 'Spending 100 crystals should succeed');
+  assert(getAetherShards(world, 'player') === 650, 'Balance should be 650 after spending 100');
+  assert(spendAetherShards(world, 'player', 9999) === false, 'Overspending Aether Shards must fail safely');
 
-  // 1. Spawn High Priest on Player Island (-8, 3) and command movement
-  const priestId = spawnHighPriest(world, -8, 3, { owner: 'player', faction: 'sun' });
-  const priestHealth = world.getComponent(priestId, 'Health');
-  assert(priestHealth.essentialPriest === true, 'High Priest must be flagged as essential unit');
+  // 1. Spawn Warden on Player Island (-8, 3) and command movement
+  const wardenId = spawnWarden(world, -8, 3, { owner: 'player', faction: 'stone' });
+  const wardenHealth = world.getComponent(wardenId, 'Health');
+  assert(wardenHealth.essentialWarden === true, 'Warden must be flagged as essential unit');
 
-  const moveRes = navSys.assignMoveTarget(world, priestId, -8, 4);
-  assert(moveRes.found === true, 'High Priest should pathfind to (-8, 4) adjacent to player geyser (-9, 4)');
+  const moveRes = navSys.assignMoveTarget(world, wardenId, -8, 4);
+  assert(moveRes.found === true, 'Warden should pathfind to (-8, 4) adjacent to player vent (-9, 4)');
 
-  // 2. Spawn automated Golem on Player Island (-8, 3) and run full harvest-and-deposit cycle
-  const golemId = spawnResourceGolem(world, -8, 3, {
+  // 2. Spawn automated Hauler on Player Island (-8, 3) and run full harvest-and-deposit cycle
+  const haulerId = spawnResourceHauler(world, -8, 3, {
     owner: 'player',
     speed: 6.0,
     capacity: 50,
     harvestDuration: 0.5,
   });
 
-  const beforeCrystals = getStormCrystals(world, 'player');
+  const beforeCrystals = getAetherShards(world, 'player');
   for (let i = 0; i < 40; i += 1) {
     world.tick(0.25);
   }
 
-  const afterCrystals = getStormCrystals(world, 'player');
-  const golemComp = world.getComponent(golemId, 'ResourceGatherer');
+  const afterCrystals = getAetherShards(world, 'player');
+  const haulerComp = world.getComponent(haulerId, 'ResourceGatherer');
   assert(
-    afterCrystals > beforeCrystals && golemComp.totalHarvested >= 50,
-    `Expected Golem to harvest & deposit crystals (before=${beforeCrystals}, after=${afterCrystals}, harvested=${golemComp.totalHarvested})`
+    afterCrystals > beforeCrystals && haulerComp.totalHarvested >= 50,
+    `Expected Hauler to harvest & deposit crystals (before=${beforeCrystals}, after=${afterCrystals}, harvested=${haulerComp.totalHarvested})`
   );
 
-  // 3. Verify Golem can cross an inter-island bridge when local geysers are depleted
-  for (const gid of world.query(['Position', 'StormGeyser'])) {
+  // 3. Verify Hauler can cross an inter-island bridge when local vents are depleted
+  for (const gid of world.query(['Position', 'AetherVent'])) {
     const gPos = world.getComponent(gid, 'Position');
-    const g = world.getComponent(gid, 'StormGeyser');
-    // Deplete geysers on Island 1 (q < -3), leave Island 2 geysers full
+    const g = world.getComponent(gid, 'AetherVent');
+    // Deplete vents on Island 1 (q < -3), leave Island 2 vents full
     if (gPos.q < -3) {
       g.crystals = 0;
     }
@@ -85,13 +85,13 @@ function runG4Tests() {
   bridgeSys.placePiece(world, -3, -1, { piece: singlePad, instantSolid: true });
   bridgeSys.placePiece(world, -2, -1, { piece: singlePad, instantSolid: true });
 
-  const remoteTarget = resSys.findBestReachableGeyser(world, -8, 3);
+  const remoteTarget = resSys.findBestReachableVent(world, -8, 3);
   assert(
     remoteTarget && remoteTarget.pathResult.found,
-    'Golem must locate reachable Storm Geyser on Island 2 across newly built bridge'
+    'Hauler must locate reachable Aether Vent on Island 2 across newly built bridge'
   );
 
-  print('✓ G4 High Priest, Golems/Transports & Storm Crystal Economy tests passed.');
+  print('✓ G4 Warden, Haulers/Transports & Aether Shard Economy tests passed.');
 }
 
 runG4Tests();

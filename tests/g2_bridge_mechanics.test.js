@@ -1,4 +1,4 @@
-// Gate G2 Verification Suite: Tetris-Style Bridge-Building & Structural Stability System
+// Gate G2 Verification Suite: Tetromino-Style Bridge-Building & Structural Stability System
 import { World } from '../src/ecs/World.js';
 import { IsometricGrid } from '../src/grid/IsometricGrid.js';
 import { steerConfig, updateSteerConfig, DEFAULT_STEER_CONFIG } from '../src/config/steerConfig.js';
@@ -91,7 +91,7 @@ function runG2Tests() {
     unconnectedBridgeDecaySeconds: DEFAULT_STEER_CONFIG.unconnectedBridgeDecaySeconds,
   });
 
-  print('✓ G2 Tetris-Style Bridge-Building & Structural Stability tests passed.');
+  print('✓ G2 Tetromino-Style Bridge-Building & Structural Stability tests passed.');
 }
 
 runG2Tests();

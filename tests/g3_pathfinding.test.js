@@ -62,7 +62,7 @@ function runG3Tests() {
   );
 
   // 5. Dynamic Path Recalculation when primary bridge tile (-3, -1) is destroyed!
-  const unitId = world.createEntity('test_golem');
+  const unitId = world.createEntity('test_hauler');
   world.addComponent(unitId, 'Position', createPositionComponent(-5, 0, 1));
   world.addComponent(unitId, 'Movement', createMovementComponent({ speed: 4.0 }));
   navSys.assignMoveTarget(world, unitId, -2, -2);
@@ -78,7 +78,7 @@ function runG3Tests() {
     'Recalculated path must use surviving parallel bridge tile (-3, 0)'
   );
 
-  // 6. Verify High-Cost Blocking Structure evaluation (Blueprint §6.5)
+  // 6. Verify High-Cost Blocking Structure evaluation (Design §6.5)
   const tileIndex = world.getResource('tileIndex');
   const dummyWallId = world.createEntity('blocking_barricade');
   tileIndex.get(tileKey(-2, -1)).structureId = dummyWallId;

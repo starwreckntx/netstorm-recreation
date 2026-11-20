@@ -1,38 +1,38 @@
-// Playable Nimbus Campaign & Skirmish Scenarios — Blueprint §1, §2.1–2.3
-// Defines Mission 1: Sun Sanctuary Awakening, Mission 2: Tempest Crossing, and
-// Mission 3: Duel of the Four Furies, with custom island layouts, AI tuning,
+// Playable Squall Campaign & Skirmish Scenarios — Design §1, §2.1–2.3
+// Defines Mission 1: Stone Haven Awakening, Mission 2: Tempest Crossing, and
+// Mission 3: Duel of the Four Aspects, with custom island layouts, AI tuning,
 // starting structures, and live objective evaluation.
 
 import { DEFAULT_ARCHIPELAGO_SPEC } from './IslandGenerator.js';
 
 export const CAMPAIGN_SCENARIOS = {
-  mission_1_sun_sanctuary: {
-    id: 'mission_1_sun_sanctuary',
-    title: 'Mission 1: Sun Sanctuary Awakening',
-    subtitle: 'Span the Nimbus Void, Harvest Storm Geysers & Perform the First Altar Sacrifice',
-    recommendedFaction: 'sun',
+  mission_1_stone_haven: {
+    id: 'mission_1_stone_haven',
+    title: 'Mission 1: Stone Haven Awakening',
+    subtitle: 'Span the Squall Void, Harvest Aether Vents & Perform the First Altar Binding',
+    recommendedFaction: 'stone',
     startingCrystals: 750,
     aiDecisionInterval: 6.5,
-    victorySacrificesRequired: 1,
-    objectiveText: 'Bridge to Tempest Caldera or Aegis Atoll, stun the Enemy High Priest, and sacrifice them at your Altar.',
+    victoryBindingsRequired: 1,
+    objectiveText: 'Bridge to Tempest Caldera or Aegis Atoll, stun the Enemy Warden, and binding them at your Altar.',
     islands: DEFAULT_ARCHIPELAGO_SPEC,
     playerStart: {
-      priestQ: -8,
-      priestR: 3,
-      golems: [{ q: -7, r: 3 }],
+      wardenQ: -8,
+      wardenR: 3,
+      haulers: [{ q: -7, r: 3 }],
       structures: [
-        { q: -8, r: 2, type: 'altar', faction: 'sun' },
-        { q: -6, r: 3, type: 'generator', faction: 'sun' },
+        { q: -8, r: 2, type: 'altar', faction: 'stone' },
+        { q: -6, r: 3, type: 'generator', faction: 'stone' },
       ],
     },
     enemyStart: {
       faction: 'thunder',
-      priestQ: 8,
-      priestR: -3,
-      golems: [{ q: 7, r: -3 }],
+      wardenQ: 8,
+      wardenR: -3,
+      haulers: [{ q: 7, r: -3 }],
       structures: [
         { q: 8, r: -2, type: 'altar', faction: 'thunder' },
-        { q: 6, r: -3, type: 'generator', faction: 'sun' },
+        { q: 6, r: -3, type: 'generator', faction: 'stone' },
         { q: 5, r: -2, type: 'tower', faction: 'thunder' },
       ],
     },
@@ -41,23 +41,23 @@ export const CAMPAIGN_SCENARIOS = {
   mission_2_tempest_crossing: {
     id: 'mission_2_tempest_crossing',
     title: 'Mission 2: Tempest Crossing',
-    subtitle: 'Five-Island Gale Archipelago with Central Eye-of-the-Storm Crystal Spire',
+    subtitle: 'Five-Island Gale Archipelago with Central Eye-of-the-Aether Shard Spire',
     recommendedFaction: 'wind',
     startingCrystals: 950,
     aiDecisionInterval: 5.0,
-    victorySacrificesRequired: 1,
-    objectiveText: 'Capture the central Eye of Nimbus (0, 0) geysers and defeat the Rain Citadel across the chasm.',
+    victoryBindingsRequired: 1,
+    objectiveText: 'Capture the central Eye of Squall (0, 0) vents and defeat the Rain Citadel across the chasm.',
     islands: [
       {
         islandId: 1,
-        name: 'Zephyr Sanctuary (Player Isle)',
+        name: 'Zephyr Haven (Player Isle)',
         owner: 'player',
         faction: 'wind',
         centerQ: -8,
         centerR: 3,
         radius: 3,
         baseElevation: 1,
-        geysers: [
+        vents: [
           { dq: -1, dr: 1, crystals: 1500 },
           { dq: 2, dr: -1, crystals: 1250 },
         ],
@@ -71,18 +71,18 @@ export const CAMPAIGN_SCENARIOS = {
         centerR: -3,
         radius: 2,
         baseElevation: 1,
-        geysers: [{ dq: 0, dr: 0, crystals: 1600 }],
+        vents: [{ dq: 0, dr: 0, crystals: 1600 }],
       },
       {
         islandId: 3,
-        name: 'Eye of Nimbus (Central Nexus)',
+        name: 'Eye of Squall (Central Nexus)',
         owner: 'neutral',
-        faction: 'sun',
+        faction: 'stone',
         centerQ: 0,
         centerR: 0,
         radius: 2,
         baseElevation: 1.2,
-        geysers: [
+        vents: [
           { dq: 0, dr: 0, crystals: 2200 },
           { dq: 1, dr: -1, crystals: 1700 },
         ],
@@ -96,7 +96,7 @@ export const CAMPAIGN_SCENARIOS = {
         centerR: 3,
         radius: 2,
         baseElevation: 1,
-        geysers: [{ dq: 0, dr: 0, crystals: 1600 }],
+        vents: [{ dq: 0, dr: 0, crystals: 1600 }],
       },
       {
         islandId: 5,
@@ -107,59 +107,59 @@ export const CAMPAIGN_SCENARIOS = {
         centerR: -3,
         radius: 3,
         baseElevation: 1,
-        geysers: [
+        vents: [
           { dq: -2, dr: 1, crystals: 1500 },
           { dq: 1, dr: -1, crystals: 1400 },
         ],
       },
     ],
     playerStart: {
-      priestQ: -8,
-      priestR: 3,
-      golems: [
+      wardenQ: -8,
+      wardenR: 3,
+      haulers: [
         { q: -7, r: 3 },
         { q: -8, r: 4 },
       ],
       structures: [
         { q: -8, r: 2, type: 'altar', faction: 'wind' },
-        { q: -6, r: 3, type: 'generator', faction: 'sun' },
+        { q: -6, r: 3, type: 'generator', faction: 'stone' },
         { q: -5, r: 2, type: 'tower', faction: 'wind' },
       ],
     },
     enemyStart: {
       faction: 'rain',
-      priestQ: 8,
-      priestR: -3,
-      golems: [{ q: 7, r: -3 }],
+      wardenQ: 8,
+      wardenR: -3,
+      haulers: [{ q: 7, r: -3 }],
       structures: [
         { q: 8, r: -2, type: 'altar', faction: 'rain' },
-        { q: 6, r: -3, type: 'generator', faction: 'sun' },
+        { q: 6, r: -3, type: 'generator', faction: 'stone' },
         { q: 5, r: -2, type: 'tower', faction: 'rain' },
         { q: 5, r: -1, type: 'barricade', faction: 'rain' },
       ],
     },
   },
 
-  mission_3_four_furies: {
-    id: 'mission_3_four_furies',
-    title: 'Mission 3: Duel of the Four Furies',
-    subtitle: 'Six-Island Nimbus Ring — High-Intensity Elemental Warfare',
+  mission_3_four_aspects: {
+    id: 'mission_3_four_aspects',
+    title: 'Mission 3: Duel of the Four Aspects',
+    subtitle: 'Six-Island Squall Ring — High-Intensity Elemental Warfare',
     recommendedFaction: 'thunder',
     startingCrystals: 1150,
     aiDecisionInterval: 4.0,
-    victorySacrificesRequired: 1,
-    objectiveText: 'Breach the dual-tower Fulmen Citadel across the 6-island ring and complete the Altar Sacrifice.',
+    victoryBindingsRequired: 1,
+    objectiveText: 'Breach the dual-tower Fulmen Citadel across the 6-island ring and complete the Altar Binding.',
     islands: [
       {
         islandId: 1,
-        name: 'Solaris Sovereign (Player Isle)',
+        name: 'Granite Sovereign (Player Isle)',
         owner: 'player',
-        faction: 'sun',
+        faction: 'stone',
         centerQ: -8,
         centerR: 3,
         radius: 3,
         baseElevation: 1,
-        geysers: [
+        vents: [
           { dq: -1, dr: 1, crystals: 1650 },
           { dq: 2, dr: -1, crystals: 1400 },
         ],
@@ -173,18 +173,18 @@ export const CAMPAIGN_SCENARIOS = {
         centerR: -2,
         radius: 2,
         baseElevation: 1,
-        geysers: [{ dq: 0, dr: 0, crystals: 1850 }],
+        vents: [{ dq: 0, dr: 0, crystals: 1850 }],
       },
       {
         islandId: 3,
-        name: 'Nimbus Crown (Heart of the Storm)',
+        name: 'Squall Crown (Heart of the Storm)',
         owner: 'neutral',
         faction: 'thunder',
         centerQ: 0,
         centerR: 0,
         radius: 2,
         baseElevation: 1.35,
-        geysers: [
+        vents: [
           { dq: 0, dr: 0, crystals: 2400 },
           { dq: -1, dr: 1, crystals: 1800 },
         ],
@@ -198,18 +198,18 @@ export const CAMPAIGN_SCENARIOS = {
         centerR: 2,
         radius: 2,
         baseElevation: 1,
-        geysers: [{ dq: 0, dr: 0, crystals: 1850 }],
+        vents: [{ dq: 0, dr: 0, crystals: 1850 }],
       },
       {
         islandId: 5,
         name: 'Pyre Watch (SW)',
         owner: 'neutral',
-        faction: 'sun',
+        faction: 'stone',
         centerQ: -2,
         centerR: 5,
         radius: 2,
         baseElevation: 1,
-        geysers: [{ dq: 0, dr: 0, crystals: 1600 }],
+        vents: [{ dq: 0, dr: 0, crystals: 1600 }],
       },
       {
         islandId: 6,
@@ -220,36 +220,36 @@ export const CAMPAIGN_SCENARIOS = {
         centerR: -3,
         radius: 3,
         baseElevation: 1,
-        geysers: [
+        vents: [
           { dq: -2, dr: 1, crystals: 1700 },
           { dq: 1, dr: -1, crystals: 1550 },
         ],
       },
     ],
     playerStart: {
-      priestQ: -8,
-      priestR: 3,
-      golems: [
+      wardenQ: -8,
+      wardenR: 3,
+      haulers: [
         { q: -7, r: 3 },
         { q: -8, r: 4 },
       ],
       structures: [
-        { q: -8, r: 2, type: 'altar', faction: 'sun' },
-        { q: -6, r: 3, type: 'generator', faction: 'sun' },
+        { q: -8, r: 2, type: 'altar', faction: 'stone' },
+        { q: -6, r: 3, type: 'generator', faction: 'stone' },
         { q: -5, r: 2, type: 'tower', faction: 'thunder' },
       ],
     },
     enemyStart: {
       faction: 'thunder',
-      priestQ: 8,
-      priestR: -3,
-      golems: [
+      wardenQ: 8,
+      wardenR: -3,
+      haulers: [
         { q: 7, r: -3 },
         { q: 8, r: -4 },
       ],
       structures: [
         { q: 8, r: -2, type: 'altar', faction: 'thunder' },
-        { q: 6, r: -3, type: 'generator', faction: 'sun' },
+        { q: 6, r: -3, type: 'generator', faction: 'stone' },
         { q: 5, r: -2, type: 'tower', faction: 'thunder' },
         { q: 6, r: -1, type: 'tower', faction: 'rain' },
       ],
@@ -257,8 +257,8 @@ export const CAMPAIGN_SCENARIOS = {
   },
 };
 
-export function getScenarioSpec(scenarioId = 'mission_1_sun_sanctuary') {
-  return CAMPAIGN_SCENARIOS[scenarioId] || CAMPAIGN_SCENARIOS.mission_1_sun_sanctuary;
+export function getScenarioSpec(scenarioId = 'mission_1_stone_haven') {
+  return CAMPAIGN_SCENARIOS[scenarioId] || CAMPAIGN_SCENARIOS.mission_1_stone_haven;
 }
 
 export function listScenarios() {
@@ -268,11 +268,11 @@ export function listScenarios() {
 /**
  * Evaluates current campaign mission objectives and progress metrics for HUD & verification.
  */
-export function evaluateScenarioObjectives(world, scenarioId = 'mission_1_sun_sanctuary') {
+export function evaluateScenarioObjectives(world, scenarioId = 'mission_1_stone_haven') {
   const spec = getScenarioSpec(scenarioId);
   const prog = world.getResource('progression');
-  const playerSacrifices = prog && prog.player ? prog.player.sacrifices : 0;
-  const enemySacrifices = prog && prog.enemy ? prog.enemy.sacrifices : 0;
+  const playerBindings = prog && prog.player ? prog.player.bindings : 0;
+  const enemyBindings = prog && prog.enemy ? prog.enemy.bindings : 0;
 
   let playerBridges = 0;
   let connectedIslandsCount = 0;
@@ -288,27 +288,27 @@ export function evaluateScenarioObjectives(world, scenarioId = 'mission_1_sun_sa
   }
   connectedIslandsCount = connectedSet.size;
 
-  let enemyPriestStunned = false;
-  for (const pid of world.query(['Priest'])) {
-    const pr = world.getComponent(pid, 'Priest');
+  let enemyWardenStunned = false;
+  for (const pid of world.query(['Warden'])) {
+    const pr = world.getComponent(pid, 'Warden');
     if (pr.owner === 'enemy' && (pr.state === 'stunned' || pr.state === 'carried')) {
-      enemyPriestStunned = true;
+      enemyWardenStunned = true;
     }
   }
 
-  const status = playerSacrifices >= spec.victorySacrificesRequired
+  const status = playerBindings >= spec.victoryBindingsRequired
     ? 'victory'
-    : (enemySacrifices >= 1 ? 'defeat' : 'in_progress');
+    : (enemyBindings >= 1 ? 'defeat' : 'in_progress');
 
   return {
     scenarioId: spec.id,
     title: spec.title,
     status,
-    playerSacrifices,
-    requiredSacrifices: spec.victorySacrificesRequired,
+    playerBindings,
+    requiredBindings: spec.victoryBindingsRequired,
     playerBridges,
     connectedIslandsCount,
-    enemyPriestStunned,
+    enemyWardenStunned,
     objectiveText: spec.objectiveText,
   };
 }

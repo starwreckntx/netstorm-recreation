@@ -1,10 +1,10 @@
-// Interactive Tutorial & Onboarding Coach System — Blueprint §2.3
-// Guides new players step-by-step through NetStorm's unique mechanics:
-// (1) Selecting & rotating a Tetris bridge piece
+// Interactive Tutorial & Onboarding Coach System — Design §2.3
+// Guides new players step-by-step through Driftspire's unique mechanics:
+// (1) Selecting & rotating a Tetromino bridge piece
 // (2) Anchoring a bridge to an island rim
-// (3) Building a Sun Generator & Fury Tower
-// (4) Harvesting Storm Crystals with High Priest/Golems
-// (5) Stunning & capturing the enemy High Priest for Altar Sacrifice
+// (3) Building an Aether Generator & Aspect Tower
+// (4) Harvesting Aether Shards with Warden/Haulers
+// (5) Stunning & capturing the enemy Warden for Altar Binding
 
 import { steerConfig } from '../config/steerConfig.js';
 
@@ -13,7 +13,7 @@ export const TUTORIAL_STEPS = [
     id: 'step_1_rotate_bridge',
     order: 1,
     shortLabel: '1. Rotate Piece',
-    title: 'Step 1: Select & Rotate a Tetris Bridge Piece',
+    title: 'Step 1: Select & Rotate a Tetromino Bridge Piece',
     instruction: 'Select the Bridge tool [1] and press [R] (or click Rotate) to orient your polyomino bridge segment.',
     hintTool: 'bridge',
   },
@@ -22,31 +22,31 @@ export const TUTORIAL_STEPS = [
     order: 2,
     shortLabel: '2. Anchor Bridge',
     title: 'Step 2: Anchor a Bridge to an Island Rim',
-    instruction: 'Click an empty sky tile adjacent to your island rim to extend a bridge toward a Storm Geyser.',
+    instruction: 'Click an empty sky tile adjacent to your island rim to extend a bridge toward an Aether Vent.',
     hintTool: 'bridge',
   },
   {
     id: 'step_3_build_power_and_tower',
     order: 3,
     shortLabel: '3. Generator & Tower',
-    title: 'Step 3: Build a Sun Generator & Fury Tower',
-    instruction: 'Construct a Sun Generator [2] and a Fury Attack Tower [4] on your island or solid bridge.',
+    title: 'Step 3: Build an Aether Generator & Aspect Tower',
+    instruction: 'Construct an Aether Generator [2] and an Aspect Attack Tower [4] on your island or solid bridge.',
     hintTool: 'tower',
   },
   {
     id: 'step_4_harvest_crystals',
     order: 4,
     shortLabel: '4. Harvest Crystals',
-    title: 'Step 4: Harvest Storm Crystals with Priest/Golems',
-    instruction: 'Collect Storm Crystals from a pulsing Storm Geyser using your High Priest [P] or autonomous Golems.',
-    hintTool: 'priest',
+    title: 'Step 4: Harvest Aether Shards with Warden/Haulers',
+    instruction: 'Collect Aether Shards from a pulsing Aether Vent using your Warden [P] or autonomous Haulers.',
+    hintTool: 'warden',
   },
   {
-    id: 'step_5_stun_and_sacrifice',
+    id: 'step_5_stun_and_bind',
     order: 5,
-    shortLabel: '5. Capture & Sacrifice',
-    title: 'Step 5: Stun & Capture Enemy Priest for Altar Sacrifice',
-    instruction: 'Stun the enemy High Priest with tower fire, dispatch a Transport [C], and sacrifice them at your Altar!',
+    shortLabel: '5. Capture & Binding',
+    title: 'Step 5: Stun & Capture Enemy Warden for Altar Binding',
+    instruction: 'Stun the enemy Warden with tower fire, dispatch a Transport [C], and binding them at your Altar!',
     hintTool: 'capture',
   },
 ];
@@ -104,24 +104,24 @@ export class TutorialCoachSystem {
       }
     });
 
-    world.on('priest:stunned', (payload) => {
+    world.on('warden:stunned', (payload) => {
       if (!this.enabled || !payload) return;
       if (payload.owner === 'enemy') {
-        this.completeStep(world, 'step_5_stun_and_sacrifice');
+        this.completeStep(world, 'step_5_stun_and_bind');
       }
     });
 
-    world.on('priest:capture_dispatched', (payload) => {
+    world.on('warden:capture_dispatched', (payload) => {
       if (!this.enabled || !payload) return;
       if (payload.captorOwner === 'player') {
-        this.completeStep(world, 'step_5_stun_and_sacrifice');
+        this.completeStep(world, 'step_5_stun_and_bind');
       }
     });
 
-    world.on('priest:sacrificed', (payload) => {
+    world.on('warden:bound', (payload) => {
       if (!this.enabled || !payload) return;
       if (payload.victorOwner === 'player') {
-        this.completeStep(world, 'step_5_stun_and_sacrifice');
+        this.completeStep(world, 'step_5_stun_and_bind');
       }
     });
   }
@@ -194,8 +194,8 @@ export class TutorialCoachSystem {
     if (actionType === 'harvest_crystals') {
       return this.completeStep(world, 'step_4_harvest_crystals');
     }
-    if (actionType === 'stun_and_sacrifice') {
-      return this.completeStep(world, 'step_5_stun_and_sacrifice');
+    if (actionType === 'stun_and_bind') {
+      return this.completeStep(world, 'step_5_stun_and_bind');
     }
     return false;
   }

@@ -1,9 +1,9 @@
-// Autonomous AI Bridge & Siege Planner System — Blueprint §6.4
+// Autonomous AI Bridge & Siege Planner System — Design §6.4
 // Gives the enemy faction spatial evaluation across both hex-isometric and
-// square-isometric topologies so it actively spans bridges toward Storm Geysers
-// and the player's sanctuary, constructs generators and offensive towers along
+// square-isometric topologies so it actively spans bridges toward Aether Vents
+// and the player's haven, constructs generators and offensive towers along
 // its advancing network, and dispatches capture transports when the player's
-// High Priest is stunned. Governed by steerConfig.aiDifficulty.
+// Warden is stunned. Governed by steerConfig.aiDifficulty.
 
 import { tileKey } from '../grid/IsometricGrid.js';
 import { steerConfig } from '../config/steerConfig.js';
@@ -13,9 +13,9 @@ import {
   constructStructure,
 } from './EnergyManagementSystem.js';
 import {
-  addStormCrystals,
-  getStormCrystals,
-  spendStormCrystals,
+  addAetherShards,
+  getAetherShards,
+  spendAetherShards,
 } from './ResourceGatheringSystem.js';
 
 export const AI_DIFFICULTY_PROFILES = {
@@ -30,7 +30,7 @@ export const AI_DIFFICULTY_PROFILES = {
   },
   standard: {
     id: 'standard',
-    label: 'Standard (Nimbus Tactician)',
+    label: 'Standard (Squall Tactician)',
     decisionInterval: 4.5,
     crystalBonusPerCycle: 35,
     minReserveCrystals: 40,
@@ -74,8 +74,8 @@ export class AISiegePlannerSystem {
     if (economy && economy[this.owner] && economy[this.owner].faction) {
       return economy[this.owner].faction;
     }
-    for (const pid of world.query(['Priest'])) {
-      const pr = world.getComponent(pid, 'Priest');
+    for (const pid of world.query(['Warden'])) {
+      const pr = world.getComponent(pid, 'Warden');
       if (pr && pr.owner === this.owner) return pr.faction || 'thunder';
     }
     return 'thunder';
@@ -83,7 +83,7 @@ export class AISiegePlannerSystem {
 
   /**
    * Collects the AI's current frontier tiles (rim island tiles + active bridge tiles)
-   * and identifies primary (player sanctuary/priest) and stepping-stone (storm geyser) targets.
+   * and identifies primary (player haven/warden) and stepping-stone (aether vent) targets.
    */
   findStrategicObjectives(world) {
     const frontierTiles = [];
@@ -118,8 +118,8 @@ export class AISiegePlannerSystem {
       }
     }
 
-    // Locate Player primary target (Altar -> High Priest -> Player Island center)
-    let primaryTarget = { q: -8, r: 3, label: 'player_sanctuary' };
+    // Locate Player primary target (Altar -> Warden -> Player Island center)
+    let primaryTarget = { q: -8, r: 3, label: 'player_haven' };
     for (const aid of world.query(['Position', 'Altar'])) {
       const altar = world.getComponent(aid, 'Altar');
       if (altar.owner !== this.owner) {
@@ -128,58 +128,58 @@ export class AISiegePlannerSystem {
         break;
       }
     }
-    for (const pid of world.query(['Position', 'Priest'])) {
-      const pr = world.getComponent(pid, 'Priest');
+    for (const pid of world.query(['Position', 'Warden'])) {
+      const pr = world.getComponent(pid, 'Warden');
       if (pr.owner !== this.owner) {
         const pos = world.getComponent(pid, 'Position');
-        primaryTarget = { q: pos.q, r: pos.r, label: 'player_priest', priestId: pid, state: pr.state };
+        primaryTarget = { q: pos.q, r: pos.r, label: 'player_warden', wardenId: pid, state: pr.state };
         break;
       }
     }
 
-    // Locate neutral/unconnected Storm Geyser islands as stepping stones
+    // Locate neutral/unconnected Aether Vent islands as stepping stones
     const tileIndex = world.getResource('tileIndex') || new Map();
-    const geyserTargets = [];
-    for (const gid of world.query(['Position', 'StormGeyser'])) {
-      const geyser = world.getComponent(gid, 'StormGeyser');
-      if (!geyser || geyser.crystals < 50) continue;
+    const ventTargets = [];
+    for (const gid of world.query(['Position', 'AetherVent'])) {
+      const vent = world.getComponent(gid, 'AetherVent');
+      if (!vent || vent.crystals < 50) continue;
       const gPos = world.getComponent(gid, 'Position');
       const rec = tileIndex.get(tileKey(gPos.q, gPos.r));
       const islandId = rec ? rec.islandId : null;
       if (islandId && !aiIslandIds.has(islandId)) {
-        geyserTargets.push({
+        ventTargets.push({
           q: gPos.q,
           r: gPos.r,
           islandId,
-          crystals: geyser.crystals,
-          label: `geyser_island_${islandId}`,
+          crystals: vent.crystals,
+          label: `vent_island_${islandId}`,
         });
       }
     }
 
-    // Pick closest stepping-stone geyser if one lies between AI frontier and player sanctuary
+    // Pick closest stepping-stone vent if one lies between AI frontier and player haven
     let activeTarget = primaryTarget;
-    if (frontierTiles.length > 0 && geyserTargets.length > 0) {
-      let bestGeyser = null;
+    if (frontierTiles.length > 0 && ventTargets.length > 0) {
+      let bestVent = null;
       let bestDist = Infinity;
-      for (const gt of geyserTargets) {
+      for (const gt of ventTargets) {
         for (const f of frontierTiles) {
           const d = this.grid.distance(f.q, f.r, gt.q, gt.r);
           if (d < bestDist) {
             bestDist = d;
-            bestGeyser = gt;
+            bestVent = gt;
           }
         }
       }
-      if (bestGeyser) {
-        activeTarget = bestGeyser;
+      if (bestVent) {
+        activeTarget = bestVent;
       }
     }
 
     return {
       frontierTiles,
       primaryTarget,
-      geyserTargets,
+      ventTargets,
       activeTarget,
       aiIslandIds: Array.from(aiIslandIds),
     };
@@ -272,8 +272,8 @@ export class AISiegePlannerSystem {
   }
 
   /**
-   * Evaluates buildable AI island and bridge tiles to place Sun Generators (to power unpowered
-   * towers or extend the bridge power grid) and Fury Offensive Towers facing the player.
+   * Evaluates buildable AI island and bridge tiles to place Aether Generators (to power unpowered
+   * towers or extend the bridge power grid) and Aspect Offensive Towers facing the player.
    */
   evaluateStructureCandidates(world) {
     const profile = this.getDifficultyProfile();
@@ -327,7 +327,7 @@ export class AISiegePlannerSystem {
 
     const candidates = [];
 
-    // Case A: An existing AI tower/barricade is unpowered -> high priority to place a Sun Generator within radius 3
+    // Case A: An existing AI tower/barricade is unpowered -> high priority to place an Aether Generator within radius 3
     if (unpoweredConsumers.length > 0) {
       const targetConsumer = unpoweredConsumers[0];
       for (const site of buildableSites) {
@@ -337,7 +337,7 @@ export class AISiegePlannerSystem {
             q: site.q,
             r: site.r,
             structureType: 'generator',
-            faction: 'sun',
+            faction: 'stone',
             onBridge: site.onBridge,
             score: 120 - dist * 5,
             reason: 'power_unpowered_structure',
@@ -379,7 +379,7 @@ export class AISiegePlannerSystem {
           q: site.q,
           r: site.r,
           structureType: 'generator',
-          faction: 'sun',
+          faction: 'stone',
           onBridge: true,
           score: Math.round((72 - distToPlayer * 2) * 100) / 100,
           reason: 'forward_bridge_generator',
@@ -397,20 +397,20 @@ export class AISiegePlannerSystem {
   executeDecisionCycle(world) {
     const profile = this.getDifficultyProfile();
     if (profile.crystalBonusPerCycle > 0) {
-      addStormCrystals(world, this.owner, profile.crystalBonusPerCycle);
+      addAetherShards(world, this.owner, profile.crystalBonusPerCycle);
     }
 
-    // 1. Check if the opposing High Priest is stunned and can be captured!
-    const captureSys = world.getResource('priestCaptureSystem');
+    // 1. Check if the opposing Warden is stunned and can be captured!
+    const captureSys = world.getResource('wardenBindingSystem');
     if (captureSys) {
-      for (const pid of world.query(['Position', 'Priest'])) {
-        const pr = world.getComponent(pid, 'Priest');
+      for (const pid of world.query(['Position', 'Warden'])) {
+        const pr = world.getComponent(pid, 'Warden');
         if (pr.owner !== this.owner && pr.state === 'stunned') {
           const capRes = captureSys.dispatchCaptureTransport(world, this.owner, pid);
           if (capRes.ok) {
             return this._recordDecision(world, {
               action: 'DISPATCH_CAPTURE',
-              priestId: pid,
+              wardenId: pid,
               transportId: capRes.transportId,
               difficulty: profile.id,
               topology: this.grid.topology,
@@ -420,7 +420,7 @@ export class AISiegePlannerSystem {
       }
     }
 
-    const crystals = getStormCrystals(world, this.owner);
+    const crystals = getAetherShards(world, this.owner);
     const bridgeSys = world.getResource('bridgeSystem');
     const bridgeCandidates = this.evaluateBridgeCandidates(world);
     const structureCandidates = this.evaluateStructureCandidates(world);
@@ -467,7 +467,7 @@ export class AISiegePlannerSystem {
       const bestBridge = bridgeCandidates[0];
       const cost = Math.max(8, (bestBridge.piece.cost || 20) - profile.bridgeCostDiscount);
       if (crystals < cost + profile.minReserveCrystals) return null;
-      if (!spendStormCrystals(world, this.owner, cost)) return null;
+      if (!spendAetherShards(world, this.owner, cost)) return null;
 
       const res = bridgeSys.placePiece(world, bestBridge.q, bestBridge.r, {
         piece: bestBridge.piece,
