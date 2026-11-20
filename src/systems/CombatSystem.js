@@ -38,14 +38,27 @@ export class CombatSystem {
 
     const armorFactor = Math.max(0.2, 1.0 - (health.armor || 0));
     let dmg = Math.max(1, Math.round(rawDamage * armorFactor));
+    let absorbedByShield = false;
 
     if (health.shield > 0) {
       const absorbed = Math.min(health.shield, dmg);
       health.shield -= absorbed;
       dmg -= absorbed;
+      absorbedByShield = absorbed > 0;
     }
 
     health.hp = Math.max(0, health.hp - dmg);
+
+    const targetType = this._resolveEntityType(world, targetId);
+    world.emit('combat:hit', {
+      targetId,
+      targetType,
+      damage: dmg,
+      absorbedByShield,
+      attackerOwner: attackerInfo.owner || null,
+      q: pos ? pos.q : 0,
+      r: pos ? pos.r : 0,
+    });
 
     const warden = world.getComponent(targetId, 'Warden');
     if (warden && health.hp <= 0) {
@@ -100,12 +113,26 @@ export class CombatSystem {
 
       world.emit('combat:destroyed', {
         targetId,
+        targetType,
         attackerOwner: attackerInfo.owner || null,
+        q: pos ? pos.q : 0,
+        r: pos ? pos.r : 0,
       });
       return { hit: true, stunnedWarden: false, destroyed: true };
     }
 
     return { hit: true, stunnedWarden: false, destroyed: false };
+  }
+
+  _resolveEntityType(world, entityId) {
+    if (world.hasComponent(entityId, 'Warden')) return 'warden';
+    const au = world.getComponent(entityId, 'AerialUnit');
+    if (au) return au.unitType || 'basalt_barge';
+    if (world.hasComponent(entityId, 'ResourceGatherer')) return 'hauler';
+    const st = world.getComponent(entityId, 'Structure');
+    if (st) return st.structureType || 'structure';
+    if (world.hasComponent(entityId, 'BridgeTile')) return 'bridge';
+    return 'unit';
   }
 
   _getEntityOwner(world, entityId) {

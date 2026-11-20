@@ -38,6 +38,19 @@ export const ASSET_MANIFEST = {
   'sfx:bridge_collapse_snap': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/bridge_collapse_snap.ogg' },
   'sfx:bridge_collapse_debris': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/bridge_collapse_debris.ogg' },
   'sfx:bridge_collapse_impact': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/bridge_collapse_impact.ogg' },
+  // Horizon G10 — Unit & Hauler selection, hit, death & idle loop OGG samples
+  'sfx:select_warden': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/select_warden.ogg' },
+  'sfx:select_hauler': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/select_hauler.ogg' },
+  'sfx:select_basalt_barge': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/select_basalt_barge.ogg' },
+  'sfx:select_kestrel_wing': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/select_kestrel_wing.ogg' },
+  'sfx:select_sleet_drake': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/select_sleet_drake.ogg' },
+  'sfx:select_ion_kite': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/select_ion_kite.ogg' },
+  'sfx:unit_hit_armor': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/unit_hit_armor.ogg' },
+  'sfx:unit_hit_shield': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/unit_hit_shield.ogg' },
+  'sfx:unit_death': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/unit_death.ogg' },
+  'sfx:loop_generator': { category: 'audio', format: 'ogg', essential: true, loop: true, url: 'assets/audio/loop_generator.ogg' },
+  'sfx:loop_barge': { category: 'audio', format: 'ogg', essential: true, loop: true, url: 'assets/audio/loop_barge.ogg' },
+  'sfx:loop_hauler': { category: 'audio', format: 'ogg', essential: true, loop: true, url: 'assets/audio/loop_hauler.ogg' },
 };
 
 export class AssetManager {

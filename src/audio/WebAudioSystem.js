@@ -26,6 +26,19 @@ export const SOUND_SAMPLE_MAP = {
   bridge_collapse_snap: { assetId: 'sfx:bridge_collapse_snap', gain: 0.88, rateJitter: 0.04 },
   bridge_collapse_debris: { assetId: 'sfx:bridge_collapse_debris', gain: 0.76, rateJitter: 0.05, delaySec: 0.06 },
   bridge_collapse_impact: { assetId: 'sfx:bridge_collapse_impact', gain: 0.90, rateJitter: 0.03, delaySec: 0.14 },
+  // Horizon G10 — Unit & Hauler selection, hit, death & idle loops
+  select_warden: { assetId: 'sfx:select_warden', gain: 0.72, rateJitter: 0.02 },
+  select_hauler: { assetId: 'sfx:select_hauler', gain: 0.68, rateJitter: 0.04 },
+  select_basalt_barge: { assetId: 'sfx:select_basalt_barge', gain: 0.76, rateJitter: 0.03 },
+  select_kestrel_wing: { assetId: 'sfx:select_kestrel_wing', gain: 0.70, rateJitter: 0.05 },
+  select_sleet_drake: { assetId: 'sfx:select_sleet_drake', gain: 0.72, rateJitter: 0.04 },
+  select_ion_kite: { assetId: 'sfx:select_ion_kite', gain: 0.74, rateJitter: 0.05 },
+  unit_hit_armor: { assetId: 'sfx:unit_hit_armor', gain: 0.62, rateJitter: 0.07 },
+  unit_hit_shield: { assetId: 'sfx:unit_hit_shield', gain: 0.65, rateJitter: 0.06 },
+  unit_death: { assetId: 'sfx:unit_death', gain: 0.84, rateJitter: 0.04 },
+  loop_generator: { assetId: 'sfx:loop_generator', gain: 0.16, loop: true },
+  loop_barge: { assetId: 'sfx:loop_barge', gain: 0.18, loop: true },
+  loop_hauler: { assetId: 'sfx:loop_hauler', gain: 0.14, loop: true },
 };
 
 // Backwards-compatible alias for existing introspection/tests
@@ -43,6 +56,7 @@ export class WebAudioSystem {
     this.masterSfxGain = null;
     this.assetManager = options.assetManager || null;
     this.samplePreloadRequested = false;
+    this.activeLoops = new Map(); // loopKey -> { loopKey, assetId, source, gainNode, active }
   }
 
   init(world) {
@@ -114,6 +128,24 @@ export class WebAudioSystem {
 
     world.on('aerial:spawned', (payload) => {
       this.playCue('aerial_launch', payload);
+    });
+
+    world.on('unit:selected', (payload) => {
+      if (steerConfig.audioUnitLayers === false) return;
+      const uType = (payload && payload.unitType) || 'warden';
+      const cueName = SOUND_SAMPLE_MAP[`select_${uType}`] ? `select_${uType}` : 'select_warden';
+      this.playCue(cueName, payload);
+    });
+
+    world.on('combat:hit', (payload) => {
+      if (steerConfig.audioUnitLayers === false) return;
+      const cueName = payload && payload.absorbedByShield ? 'unit_hit_shield' : 'unit_hit_armor';
+      this.playCue(cueName, payload);
+    });
+
+    world.on('combat:destroyed', (payload) => {
+      if (steerConfig.audioUnitLayers === false) return;
+      this.playCue('unit_death', payload);
     });
   }
 
@@ -282,7 +314,113 @@ export class WebAudioSystem {
     return this.playedCues.slice();
   }
 
-  update(_world, _dt) {
+  /**
+   * Starts a looping ambient/idle OGG sample (generator, barge, hauler) if not already active.
+   */
+  startLoop(loopKey) {
+    const spec = SOUND_SAMPLE_MAP[loopKey];
+    if (!spec || !spec.loop) return false;
+    if (this.getEffectiveSfxVolume() <= 0 || steerConfig.audioIdleLoops === false) return false;
+    if (this.activeLoops.has(loopKey)) return true;
+
+    const entry = {
+      loopKey,
+      assetId: spec.assetId,
+      gain: spec.gain,
+      source: null,
+      gainNode: null,
+      active: true,
+    };
+    this.activeLoops.set(loopKey, entry);
+
+    const ctx = this._ensureAudioContext();
+    if (ctx && ctx.state === 'running' && typeof ctx.createBufferSource === 'function') {
+      const buffer = this.assetManager ? this.assetManager.getDecodedAudioBuffer(spec.assetId) : null;
+      if (buffer) {
+        this._attachLoopSource(ctx, entry, buffer, spec);
+      } else if (this.assetManager && typeof this.assetManager.loadAudioSample === 'function') {
+        this.assetManager.loadAudioSample(spec.assetId, ctx).then((decoded) => {
+          if (decoded && this.activeLoops.has(loopKey) && this.getEffectiveSfxVolume() > 0) {
+            this._attachLoopSource(ctx, entry, decoded, spec);
+          }
+        });
+      }
+    }
+    return true;
+  }
+
+  _attachLoopSource(ctx, entry, buffer, spec) {
+    if (!entry.active || entry.source) return;
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+      const g = ctx.createGain();
+      if (g.gain) g.gain.value = spec.gain;
+      src.connect(g);
+      if (this.masterSfxGain) {
+        g.connect(this.masterSfxGain);
+      } else if (ctx.destination) {
+        g.connect(ctx.destination);
+      }
+      src.start(0);
+      entry.source = src;
+      entry.gainNode = g;
+    } catch (_err) {
+      // Ignore audio node errors
+    }
+  }
+
+  stopLoop(loopKey) {
+    const entry = this.activeLoops.get(loopKey);
+    if (!entry) return false;
+    entry.active = false;
+    if (entry.source && typeof entry.source.stop === 'function') {
+      try {
+        entry.source.stop();
+      } catch (_err) {
+        // Ignore already-stopped source
+      }
+    }
+    this.activeLoops.delete(loopKey);
+    return true;
+  }
+
+  stopAllLoops() {
+    for (const key of Array.from(this.activeLoops.keys())) {
+      this.stopLoop(key);
+    }
+  }
+
+  getActiveLoops() {
+    return Array.from(this.activeLoops.keys());
+  }
+
+  /**
+   * Synchronizes active idle loops (generator, barge, hauler) with live ECS entities & Steer toggles.
+   */
+  syncIdleLoops(world) {
+    if (!world || this.getEffectiveSfxVolume() <= 0 || steerConfig.audioIdleLoops === false) {
+      this.stopAllLoops();
+      return;
+    }
+
+    const hasGenerator = world.query(['EnergySource']).length > 0;
+    const hasBarge = world.query(['AerialUnit']).length > 0;
+    const hasHauler = world.query(['ResourceGatherer']).length > 0;
+
+    if (hasGenerator) this.startLoop('loop_generator');
+    else this.stopLoop('loop_generator');
+
+    if (hasBarge) this.startLoop('loop_barge');
+    else this.stopLoop('loop_barge');
+
+    if (hasHauler) this.startLoop('loop_hauler');
+    else this.stopLoop('loop_hauler');
+  }
+
+  update(world, _dt) {
     this._syncMasterGain();
+    this.syncIdleLoops(world);
   }
 }

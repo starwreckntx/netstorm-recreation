@@ -538,6 +538,8 @@ const DEFAULT_STEER_CONFIG = {
   "audioEnabled": true,
   "sfxVolume": 0.75,
   "audioBridgeStress": true,
+  "audioUnitLayers": true,
+  "audioIdleLoops": true,
   "webglShadersEnabled": true,
   "stormIntensity": 1.0,
   "activeScenario": "mission_1_stone_haven",
@@ -546,7 +548,7 @@ const DEFAULT_STEER_CONFIG = {
   "roomCode": "squall-room-1"
 };
 const GATE_META = {
-  "currentGate": "H9",
+  "currentGate": "H10",
   "gateStatus": "in_progress",
   "completedGates": [
     "G0",
@@ -564,9 +566,10 @@ const GATE_META = {
     "G12",
     "G13",
     "G14",
-    "H8"
+    "H8",
+    "H9"
   ],
-  "gateName": "Horizon G9 \u2014 Bridge Stress & Collapse Audio"
+  "gateName": "Horizon G10 \u2014 Unit & Hauler Audio"
 };
 const steerConfig = {
   ...DEFAULT_STEER_CONFIG
@@ -3989,14 +3992,27 @@ class CombatSystem {
 
     const armorFactor = Math.max(0.2, 1.0 - (health.armor || 0));
     let dmg = Math.max(1, Math.round(rawDamage * armorFactor));
+    let absorbedByShield = false;
 
     if (health.shield > 0) {
       const absorbed = Math.min(health.shield, dmg);
       health.shield -= absorbed;
       dmg -= absorbed;
+      absorbedByShield = absorbed > 0;
     }
 
     health.hp = Math.max(0, health.hp - dmg);
+
+    const targetType = this._resolveEntityType(world, targetId);
+    world.emit('combat:hit', {
+      targetId,
+      targetType,
+      damage: dmg,
+      absorbedByShield,
+      attackerOwner: attackerInfo.owner || null,
+      q: pos ? pos.q : 0,
+      r: pos ? pos.r : 0,
+    });
 
     const warden = world.getComponent(targetId, 'Warden');
     if (warden && health.hp <= 0) {
@@ -4051,12 +4067,26 @@ class CombatSystem {
 
       world.emit('combat:destroyed', {
         targetId,
+        targetType,
         attackerOwner: attackerInfo.owner || null,
+        q: pos ? pos.q : 0,
+        r: pos ? pos.r : 0,
       });
       return { hit: true, stunnedWarden: false, destroyed: true };
     }
 
     return { hit: true, stunnedWarden: false, destroyed: false };
+  }
+
+  _resolveEntityType(world, entityId) {
+    if (world.hasComponent(entityId, 'Warden')) return 'warden';
+    const au = world.getComponent(entityId, 'AerialUnit');
+    if (au) return au.unitType || 'basalt_barge';
+    if (world.hasComponent(entityId, 'ResourceGatherer')) return 'hauler';
+    const st = world.getComponent(entityId, 'Structure');
+    if (st) return st.structureType || 'structure';
+    if (world.hasComponent(entityId, 'BridgeTile')) return 'bridge';
+    return 'unit';
   }
 
   _getEntityOwner(world, entityId) {
@@ -8116,6 +8146,19 @@ const SOUND_SAMPLE_MAP = {
   bridge_collapse_snap: { assetId: 'sfx:bridge_collapse_snap', gain: 0.88, rateJitter: 0.04 },
   bridge_collapse_debris: { assetId: 'sfx:bridge_collapse_debris', gain: 0.76, rateJitter: 0.05, delaySec: 0.06 },
   bridge_collapse_impact: { assetId: 'sfx:bridge_collapse_impact', gain: 0.90, rateJitter: 0.03, delaySec: 0.14 },
+  // Horizon G10 — Unit & Hauler selection, hit, death & idle loops
+  select_warden: { assetId: 'sfx:select_warden', gain: 0.72, rateJitter: 0.02 },
+  select_hauler: { assetId: 'sfx:select_hauler', gain: 0.68, rateJitter: 0.04 },
+  select_basalt_barge: { assetId: 'sfx:select_basalt_barge', gain: 0.76, rateJitter: 0.03 },
+  select_kestrel_wing: { assetId: 'sfx:select_kestrel_wing', gain: 0.70, rateJitter: 0.05 },
+  select_sleet_drake: { assetId: 'sfx:select_sleet_drake', gain: 0.72, rateJitter: 0.04 },
+  select_ion_kite: { assetId: 'sfx:select_ion_kite', gain: 0.74, rateJitter: 0.05 },
+  unit_hit_armor: { assetId: 'sfx:unit_hit_armor', gain: 0.62, rateJitter: 0.07 },
+  unit_hit_shield: { assetId: 'sfx:unit_hit_shield', gain: 0.65, rateJitter: 0.06 },
+  unit_death: { assetId: 'sfx:unit_death', gain: 0.84, rateJitter: 0.04 },
+  loop_generator: { assetId: 'sfx:loop_generator', gain: 0.16, loop: true },
+  loop_barge: { assetId: 'sfx:loop_barge', gain: 0.18, loop: true },
+  loop_hauler: { assetId: 'sfx:loop_hauler', gain: 0.14, loop: true },
 };
 
 // Backwards-compatible alias for existing introspection/tests
@@ -8132,6 +8175,7 @@ class WebAudioSystem {
     this.masterSfxGain = null;
     this.assetManager = options.assetManager || null;
     this.samplePreloadRequested = false;
+    this.activeLoops = new Map(); // loopKey -> { loopKey, assetId, source, gainNode, active }
   }
 
   init(world) {
@@ -8203,6 +8247,24 @@ class WebAudioSystem {
 
     world.on('aerial:spawned', (payload) => {
       this.playCue('aerial_launch', payload);
+    });
+
+    world.on('unit:selected', (payload) => {
+      if (steerConfig.audioUnitLayers === false) return;
+      const uType = (payload && payload.unitType) || 'warden';
+      const cueName = SOUND_SAMPLE_MAP[`select_${uType}`] ? `select_${uType}` : 'select_warden';
+      this.playCue(cueName, payload);
+    });
+
+    world.on('combat:hit', (payload) => {
+      if (steerConfig.audioUnitLayers === false) return;
+      const cueName = payload && payload.absorbedByShield ? 'unit_hit_shield' : 'unit_hit_armor';
+      this.playCue(cueName, payload);
+    });
+
+    world.on('combat:destroyed', (payload) => {
+      if (steerConfig.audioUnitLayers === false) return;
+      this.playCue('unit_death', payload);
     });
   }
 
@@ -8371,8 +8433,114 @@ class WebAudioSystem {
     return this.playedCues.slice();
   }
 
-  update(_world, _dt) {
+  /**
+   * Starts a looping ambient/idle OGG sample (generator, barge, hauler) if not already active.
+   */
+  startLoop(loopKey) {
+    const spec = SOUND_SAMPLE_MAP[loopKey];
+    if (!spec || !spec.loop) return false;
+    if (this.getEffectiveSfxVolume() <= 0 || steerConfig.audioIdleLoops === false) return false;
+    if (this.activeLoops.has(loopKey)) return true;
+
+    const entry = {
+      loopKey,
+      assetId: spec.assetId,
+      gain: spec.gain,
+      source: null,
+      gainNode: null,
+      active: true,
+    };
+    this.activeLoops.set(loopKey, entry);
+
+    const ctx = this._ensureAudioContext();
+    if (ctx && ctx.state === 'running' && typeof ctx.createBufferSource === 'function') {
+      const buffer = this.assetManager ? this.assetManager.getDecodedAudioBuffer(spec.assetId) : null;
+      if (buffer) {
+        this._attachLoopSource(ctx, entry, buffer, spec);
+      } else if (this.assetManager && typeof this.assetManager.loadAudioSample === 'function') {
+        this.assetManager.loadAudioSample(spec.assetId, ctx).then((decoded) => {
+          if (decoded && this.activeLoops.has(loopKey) && this.getEffectiveSfxVolume() > 0) {
+            this._attachLoopSource(ctx, entry, decoded, spec);
+          }
+        });
+      }
+    }
+    return true;
+  }
+
+  _attachLoopSource(ctx, entry, buffer, spec) {
+    if (!entry.active || entry.source) return;
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+      const g = ctx.createGain();
+      if (g.gain) g.gain.value = spec.gain;
+      src.connect(g);
+      if (this.masterSfxGain) {
+        g.connect(this.masterSfxGain);
+      } else if (ctx.destination) {
+        g.connect(ctx.destination);
+      }
+      src.start(0);
+      entry.source = src;
+      entry.gainNode = g;
+    } catch (_err) {
+      // Ignore audio node errors
+    }
+  }
+
+  stopLoop(loopKey) {
+    const entry = this.activeLoops.get(loopKey);
+    if (!entry) return false;
+    entry.active = false;
+    if (entry.source && typeof entry.source.stop === 'function') {
+      try {
+        entry.source.stop();
+      } catch (_err) {
+        // Ignore already-stopped source
+      }
+    }
+    this.activeLoops.delete(loopKey);
+    return true;
+  }
+
+  stopAllLoops() {
+    for (const key of Array.from(this.activeLoops.keys())) {
+      this.stopLoop(key);
+    }
+  }
+
+  getActiveLoops() {
+    return Array.from(this.activeLoops.keys());
+  }
+
+  /**
+   * Synchronizes active idle loops (generator, barge, hauler) with live ECS entities & Steer toggles.
+   */
+  syncIdleLoops(world) {
+    if (!world || this.getEffectiveSfxVolume() <= 0 || steerConfig.audioIdleLoops === false) {
+      this.stopAllLoops();
+      return;
+    }
+
+    const hasGenerator = world.query(['EnergySource']).length > 0;
+    const hasBarge = world.query(['AerialUnit']).length > 0;
+    const hasHauler = world.query(['ResourceGatherer']).length > 0;
+
+    if (hasGenerator) this.startLoop('loop_generator');
+    else this.stopLoop('loop_generator');
+
+    if (hasBarge) this.startLoop('loop_barge');
+    else this.stopLoop('loop_barge');
+
+    if (hasHauler) this.startLoop('loop_hauler');
+    else this.stopLoop('loop_hauler');
+  }
+
+  update(world, _dt) {
     this._syncMasterGain();
+    this.syncIdleLoops(world);
   }
 }
 
@@ -8415,6 +8583,19 @@ const ASSET_MANIFEST = {
   'sfx:bridge_collapse_snap': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/bridge_collapse_snap.ogg' },
   'sfx:bridge_collapse_debris': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/bridge_collapse_debris.ogg' },
   'sfx:bridge_collapse_impact': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/bridge_collapse_impact.ogg' },
+  // Horizon G10 — Unit & Hauler selection, hit, death & idle loop OGG samples
+  'sfx:select_warden': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/select_warden.ogg' },
+  'sfx:select_hauler': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/select_hauler.ogg' },
+  'sfx:select_basalt_barge': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/select_basalt_barge.ogg' },
+  'sfx:select_kestrel_wing': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/select_kestrel_wing.ogg' },
+  'sfx:select_sleet_drake': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/select_sleet_drake.ogg' },
+  'sfx:select_ion_kite': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/select_ion_kite.ogg' },
+  'sfx:unit_hit_armor': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/unit_hit_armor.ogg' },
+  'sfx:unit_hit_shield': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/unit_hit_shield.ogg' },
+  'sfx:unit_death': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/unit_death.ogg' },
+  'sfx:loop_generator': { category: 'audio', format: 'ogg', essential: true, loop: true, url: 'assets/audio/loop_generator.ogg' },
+  'sfx:loop_barge': { category: 'audio', format: 'ogg', essential: true, loop: true, url: 'assets/audio/loop_barge.ogg' },
+  'sfx:loop_hauler': { category: 'audio', format: 'ogg', essential: true, loop: true, url: 'assets/audio/loop_hauler.ogg' },
 };
 class AssetManager {
   constructor() {
@@ -12051,6 +12232,10 @@ function mountBrowserUI(session) {
     if (audioCheck) audioCheck.checked = steerConfig.audioEnabled !== false;
     const bridgeStressCheck = document.getElementById('steer-audio-bridge-stress');
     if (bridgeStressCheck) bridgeStressCheck.checked = steerConfig.audioBridgeStress !== false;
+    const unitLayersCheck = document.getElementById('steer-audio-unit-layers');
+    if (unitLayersCheck) unitLayersCheck.checked = steerConfig.audioUnitLayers !== false;
+    const idleLoopsCheck = document.getElementById('steer-audio-idle-loops');
+    if (idleLoopsCheck) idleLoopsCheck.checked = steerConfig.audioIdleLoops !== false;
     const sfxVolInput = document.getElementById('steer-sfx-volume');
     const sfxVolLbl = document.getElementById('lbl-sfx-volume');
     const curSfxVol = steerConfig.sfxVolume !== undefined ? Number(steerConfig.sfxVolume) : 0.75;
@@ -12150,6 +12335,23 @@ function mountBrowserUI(session) {
     showBanner(`🌉 Bridge Stress & Collapse Audio: ${enabled ? 'ENABLED' : 'DISABLED'}`);
   });
 
+  document.getElementById('steer-audio-unit-layers')?.addEventListener('change', (e) => {
+    const enabled = Boolean(e.target.checked);
+    updateSteerConfig({ audioUnitLayers: enabled });
+    syncSteerHud();
+    showBanner(`⚔️ Unit Select / Hit / Death Audio: ${enabled ? 'ENABLED' : 'DISABLED'}`);
+  });
+
+  document.getElementById('steer-audio-idle-loops')?.addEventListener('change', (e) => {
+    const enabled = Boolean(e.target.checked);
+    updateSteerConfig({ audioIdleLoops: enabled });
+    if (activeSession?.audioSystem) {
+      activeSession.audioSystem.syncIdleLoops(activeSession.world);
+    }
+    syncSteerHud();
+    showBanner(`🔁 Ambient Idle Loops (Generator/Barge/Hauler): ${enabled ? 'ENABLED' : 'DISABLED'}`);
+  });
+
   document.getElementById('btn-save-checkpoint')?.addEventListener('click', () => {
     const snap = activeSession.snapshotManager.createSnapshot('user_checkpoint');
     showBanner(`💾 Saved Checkpoint @ Tick ${snap.tick} (Hash #${snap.checksum})`);
@@ -12244,6 +12446,34 @@ function mountBrowserUI(session) {
     const localX = e.clientX - rect.left;
     const localY = e.clientY - rect.top;
     const tile = activeSession.grid.screenToGrid(localX, localY, 1, renderer.camera);
+
+    // Horizon G10: emit unit:selected acknowledgment when clicking a tile with a friendly unit
+    const clickWorld = activeSession.world;
+    for (const uid of clickWorld.query(['Position', 'Warden'])) {
+      const p = clickWorld.getComponent(uid, 'Position');
+      const wd = clickWorld.getComponent(uid, 'Warden');
+      if (p.q === tile.q && p.r === tile.r) {
+        clickWorld.emit('unit:selected', { entityId: uid, unitType: 'warden', owner: wd.owner, q: p.q, r: p.r });
+        break;
+      }
+    }
+    for (const uid of clickWorld.query(['Position', 'ResourceGatherer'])) {
+      const p = clickWorld.getComponent(uid, 'Position');
+      const rg = clickWorld.getComponent(uid, 'ResourceGatherer');
+      if (p.q === tile.q && p.r === tile.r) {
+        clickWorld.emit('unit:selected', { entityId: uid, unitType: 'hauler', owner: rg.owner, q: p.q, r: p.r });
+        break;
+      }
+    }
+    for (const uid of clickWorld.query(['Position', 'AerialUnit'])) {
+      const p = clickWorld.getComponent(uid, 'Position');
+      const au = clickWorld.getComponent(uid, 'AerialUnit');
+      if (activeSession.grid.distance(p.q, p.r, tile.q, tile.r) <= 1) {
+        clickWorld.emit('unit:selected', { entityId: uid, unitType: au.unitType, owner: au.owner, q: p.q, r: p.r });
+        break;
+      }
+    }
+
     if (uiState.activeTool === 'bridge') {
       const { result } = activeSession.lockstep.issueCommand('PLACE_BRIDGE', {
         q: tile.q,

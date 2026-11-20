@@ -332,6 +332,165 @@ def build_all():
         ),
     )
 
+    # --- Horizon G10: Unit & Hauler Select, Hit, Death & Idle Loops ---
+    # 20. select_warden: noble resonant chime
+    write_ogg(
+        "select_warden",
+        synth_samples(
+            0.26,
+            lambda t, d, r: (
+                0.55 * math.sin(2 * math.pi * 523.25 * t) * env_ad(t, d, 0.005, 2.0)
+                + 0.40 * math.sin(2 * math.pi * 783.99 * t) * env_ad(t, d * 0.9, 0.012, 2.2)
+            ),
+            seed=30,
+        ),
+    )
+
+    # 21. select_hauler: heavy stone-servo clunk + ready hum
+    write_ogg(
+        "select_hauler",
+        synth_samples(
+            0.24,
+            lambda t, d, r: (
+                0.65 * math.sin(2 * math.pi * (135 + 45 * t) * t) * env_ad(t, d, 0.006, 1.8)
+                + 0.30 * (r.uniform(-1, 1)) * env_ad(t, 0.05, 0.002, 3.0)
+            ),
+            seed=31,
+        ),
+    )
+
+    # 22. select_basalt_barge: deep basalt hull horn + lift pulse
+    write_ogg(
+        "select_basalt_barge",
+        synth_samples(
+            0.32,
+            lambda t, d, r: (
+                0.70 * math.sin(2 * math.pi * 98.0 * t) * env_ad(t, d, 0.02, 1.5)
+                + 0.35 * math.sin(2 * math.pi * 146.83 * t) * env_ad(t, d, 0.03, 1.7)
+            ),
+            seed=32,
+        ),
+    )
+
+    # 23. select_kestrel_wing: crisp wind-wing snap + high whistle
+    write_ogg(
+        "select_kestrel_wing",
+        synth_samples(
+            0.22,
+            lambda t, d, r: (
+                0.50 * math.sin(2 * math.pi * (680 + 360 * t) * t) * env_ad(t, d, 0.004, 2.2)
+                + 0.35 * (r.uniform(-1, 1)) * env_ad(t, 0.14, 0.005, 2.2)
+            ),
+            seed=33,
+        ),
+    )
+
+    # 24. select_sleet_drake: icy crystalline trill
+    write_ogg(
+        "select_sleet_drake",
+        synth_samples(
+            0.26,
+            lambda t, d, r: (
+                0.50 * math.sin(2 * math.pi * (940 + 120 * math.sin(2 * math.pi * 22 * t)) * t) * env_ad(t, d, 0.006, 2.0)
+                + 0.30 * math.sin(2 * math.pi * 1410 * t) * env_ad(t, 0.16, 0.004, 2.5)
+            ),
+            seed=34,
+        ),
+    )
+
+    # 25. select_ion_kite: electric arc chirp
+    write_ogg(
+        "select_ion_kite",
+        synth_samples(
+            0.24,
+            lambda t, d, r: (
+                0.50 * math.sin(2 * math.pi * (420 + 620 * t) * t) * env_ad(t, d, 0.003, 2.0)
+                + 0.35 * (r.uniform(-1, 1)) * env_ad(t, 0.12, 0.002, 2.4)
+            ),
+            seed=35,
+        ),
+    )
+
+    # 26. unit_hit_armor: heavy kinetic armor thud
+    write_ogg(
+        "unit_hit_armor",
+        synth_samples(
+            0.16,
+            lambda t, d, r: (
+                0.75 * math.sin(2 * math.pi * (180 * math.exp(-t * 14) + 55) * t) * env_ad(t, d, 0.002, 2.4)
+                + 0.45 * (r.uniform(-1, 1)) * env_ad(t, 0.07, 0.001, 2.8)
+            ),
+            seed=36,
+        ),
+    )
+
+    # 27. unit_hit_shield: crystalline Aether ward deflection ping
+    write_ogg(
+        "unit_hit_shield",
+        synth_samples(
+            0.20,
+            lambda t, d, r: (
+                0.55 * math.sin(2 * math.pi * (1120 - 240 * t) * t) * env_ad(t, d, 0.002, 2.5)
+                + 0.35 * math.sin(2 * math.pi * 1680 * t) * env_ad(t, 0.12, 0.002, 3.0)
+            ),
+            seed=37,
+        ),
+    )
+
+    # 28. unit_death: descending power-down + shatter
+    write_ogg(
+        "unit_death",
+        synth_samples(
+            0.44,
+            lambda t, d, r: (
+                0.70 * math.sin(2 * math.pi * (240 * math.exp(-t * 4.5) + 42) * t) * env_ad(t, d, 0.004, 1.6)
+                + 0.55 * (r.uniform(-1, 1)) * env_ad(t, 0.28, 0.003, 1.9)
+            ),
+            seed=38,
+        ),
+    )
+
+    # 29. loop_generator: seamless 1.0s warm Aether harmonic hum (integer cycles at 60/120/180 Hz)
+    write_ogg(
+        "loop_generator",
+        synth_samples(
+            1.0,
+            lambda t, d, r: (
+                0.42 * math.sin(2 * math.pi * 60.0 * t)
+                + 0.25 * math.sin(2 * math.pi * 120.0 * t)
+                + 0.14 * math.sin(2 * math.pi * 180.0 * t) * (0.7 + 0.3 * math.sin(2 * math.pi * 2.0 * t))
+            ),
+            seed=39,
+        ),
+    )
+
+    # 30. loop_barge: seamless 1.0s deep sky-barge thruster lift drone (integer cycles at 48/96 Hz)
+    write_ogg(
+        "loop_barge",
+        synth_samples(
+            1.0,
+            lambda t, d, r: (
+                0.48 * math.sin(2 * math.pi * 48.0 * t)
+                + 0.26 * math.sin(2 * math.pi * 96.0 * t) * (0.75 + 0.25 * math.sin(2 * math.pi * 3.0 * t))
+                + 0.08 * (r.uniform(-1, 1))
+            ),
+            seed=40,
+        ),
+    )
+
+    # 31. loop_hauler: seamless 1.0s rhythmic mechanical-stone locomotion hum (integer cycles at 72/144 Hz)
+    write_ogg(
+        "loop_hauler",
+        synth_samples(
+            1.0,
+            lambda t, d, r: (
+                0.38 * math.sin(2 * math.pi * 72.0 * t) * (0.65 + 0.35 * math.sin(2 * math.pi * 4.0 * t))
+                + 0.18 * math.sin(2 * math.pi * 144.0 * t)
+            ),
+            seed=41,
+        ),
+    )
+
 
 if __name__ == "__main__":
     build_all()

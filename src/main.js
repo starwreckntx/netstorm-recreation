@@ -532,6 +532,10 @@ function mountBrowserUI(session) {
     if (audioCheck) audioCheck.checked = steerConfig.audioEnabled !== false;
     const bridgeStressCheck = document.getElementById('steer-audio-bridge-stress');
     if (bridgeStressCheck) bridgeStressCheck.checked = steerConfig.audioBridgeStress !== false;
+    const unitLayersCheck = document.getElementById('steer-audio-unit-layers');
+    if (unitLayersCheck) unitLayersCheck.checked = steerConfig.audioUnitLayers !== false;
+    const idleLoopsCheck = document.getElementById('steer-audio-idle-loops');
+    if (idleLoopsCheck) idleLoopsCheck.checked = steerConfig.audioIdleLoops !== false;
     const sfxVolInput = document.getElementById('steer-sfx-volume');
     const sfxVolLbl = document.getElementById('lbl-sfx-volume');
     const curSfxVol = steerConfig.sfxVolume !== undefined ? Number(steerConfig.sfxVolume) : 0.75;
@@ -631,6 +635,23 @@ function mountBrowserUI(session) {
     showBanner(`🌉 Bridge Stress & Collapse Audio: ${enabled ? 'ENABLED' : 'DISABLED'}`);
   });
 
+  document.getElementById('steer-audio-unit-layers')?.addEventListener('change', (e) => {
+    const enabled = Boolean(e.target.checked);
+    updateSteerConfig({ audioUnitLayers: enabled });
+    syncSteerHud();
+    showBanner(`⚔️ Unit Select / Hit / Death Audio: ${enabled ? 'ENABLED' : 'DISABLED'}`);
+  });
+
+  document.getElementById('steer-audio-idle-loops')?.addEventListener('change', (e) => {
+    const enabled = Boolean(e.target.checked);
+    updateSteerConfig({ audioIdleLoops: enabled });
+    if (activeSession?.audioSystem) {
+      activeSession.audioSystem.syncIdleLoops(activeSession.world);
+    }
+    syncSteerHud();
+    showBanner(`🔁 Ambient Idle Loops (Generator/Barge/Hauler): ${enabled ? 'ENABLED' : 'DISABLED'}`);
+  });
+
   document.getElementById('btn-save-checkpoint')?.addEventListener('click', () => {
     const snap = activeSession.snapshotManager.createSnapshot('user_checkpoint');
     showBanner(`💾 Saved Checkpoint @ Tick ${snap.tick} (Hash #${snap.checksum})`);
@@ -725,6 +746,34 @@ function mountBrowserUI(session) {
     const localX = e.clientX - rect.left;
     const localY = e.clientY - rect.top;
     const tile = activeSession.grid.screenToGrid(localX, localY, 1, renderer.camera);
+
+    // Horizon G10: emit unit:selected acknowledgment when clicking a tile with a friendly unit
+    const clickWorld = activeSession.world;
+    for (const uid of clickWorld.query(['Position', 'Warden'])) {
+      const p = clickWorld.getComponent(uid, 'Position');
+      const wd = clickWorld.getComponent(uid, 'Warden');
+      if (p.q === tile.q && p.r === tile.r) {
+        clickWorld.emit('unit:selected', { entityId: uid, unitType: 'warden', owner: wd.owner, q: p.q, r: p.r });
+        break;
+      }
+    }
+    for (const uid of clickWorld.query(['Position', 'ResourceGatherer'])) {
+      const p = clickWorld.getComponent(uid, 'Position');
+      const rg = clickWorld.getComponent(uid, 'ResourceGatherer');
+      if (p.q === tile.q && p.r === tile.r) {
+        clickWorld.emit('unit:selected', { entityId: uid, unitType: 'hauler', owner: rg.owner, q: p.q, r: p.r });
+        break;
+      }
+    }
+    for (const uid of clickWorld.query(['Position', 'AerialUnit'])) {
+      const p = clickWorld.getComponent(uid, 'Position');
+      const au = clickWorld.getComponent(uid, 'AerialUnit');
+      if (activeSession.grid.distance(p.q, p.r, tile.q, tile.r) <= 1) {
+        clickWorld.emit('unit:selected', { entityId: uid, unitType: au.unitType, owner: au.owner, q: p.q, r: p.r });
+        break;
+      }
+    }
+
     if (uiState.activeTool === 'bridge') {
       const { result } = activeSession.lockstep.issueCommand('PLACE_BRIDGE', {
         q: tile.q,

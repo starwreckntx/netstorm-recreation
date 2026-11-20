@@ -35,6 +35,8 @@
     "audioEnabled": true,
     "sfxVolume": 0.75,
     "audioBridgeStress": true,
+    "audioUnitLayers": true,
+    "audioIdleLoops": true,
     "webglShadersEnabled": true,
     "stormIntensity": 1.0,
     "activeScenario": "mission_1_stone_haven",
@@ -439,7 +441,16 @@
       ],
       "requiredFiles": [
         "src/audio/WebAudioSystem.js",
-        "src/main.js"
+        "src/systems/CombatSystem.js",
+        "src/main.js",
+        "assets/audio/select_warden.ogg",
+        "assets/audio/select_hauler.ogg",
+        "assets/audio/select_basalt_barge.ogg",
+        "assets/audio/unit_hit_armor.ogg",
+        "assets/audio/unit_death.ogg",
+        "assets/audio/loop_generator.ogg",
+        "assets/audio/loop_barge.ogg",
+        "assets/audio/loop_hauler.ogg"
       ]
     },
     "H11": {
