@@ -22,8 +22,8 @@ export const DEFAULT_STEER_CONFIG = {
 };
 
 export const GATE_META = {
-  "currentGate": "H8",
-  "gateStatus": "awaiting_user_approval",
+  "currentGate": "H9",
+  "gateStatus": "in_progress",
   "completedGates": [
     "G0",
     "G1",
@@ -39,9 +39,10 @@ export const GATE_META = {
     "G11",
     "G12",
     "G13",
-    "G14"
+    "G14",
+    "H8"
   ],
-  "gateName": "Horizon G8 \u2014 Audio Foundation (Sample-Based OGG Playback & Master SFX Controls)"
+  "gateName": "Horizon G9 \u2014 Bridge Stress & Collapse Audio"
 };
 
 export const steerConfig = {

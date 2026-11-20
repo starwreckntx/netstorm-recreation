@@ -1,8 +1,8 @@
 {
   "project": "Driftspire",
   "version": "2.0.0",
-  "currentGate": "H8",
-  "gateStatus": "awaiting_user_approval",
+  "currentGate": "H9",
+  "gateStatus": "in_progress",
   "completedGates": [
     "G0",
     "G1",
@@ -18,7 +18,8 @@
     "G11",
     "G12",
     "G13",
-    "G14"
+    "G14",
+    "H8"
   ],
   "steer": {
     "gridTopology": "hex-isometric",
@@ -378,7 +379,7 @@
     },
     "H8": {
       "id": "H8",
-      "name": "Horizon G8 — Audio Foundation (Sample-Based OGG Playback & Master SFX Controls)",
+      "name": "Horizon G8 \u2014 Audio Foundation (Sample-Based OGG Playback & Master SFX Controls)",
       "designSections": [
         "9.1",
         "9.2",
@@ -402,7 +403,7 @@
     },
     "H9": {
       "id": "H9",
-      "name": "Horizon G9 — Bridge Stress & Collapse Audio",
+      "name": "Horizon G9 \u2014 Bridge Stress & Collapse Audio",
       "designSections": [
         "2.1",
         "9.2"
@@ -419,7 +420,7 @@
     },
     "H10": {
       "id": "H10",
-      "name": "Horizon G10 — Unit & Hauler Audio",
+      "name": "Horizon G10 \u2014 Unit & Hauler Audio",
       "designSections": [
         "5",
         "9.2"
@@ -435,7 +436,7 @@
     },
     "H11": {
       "id": "H11",
-      "name": "Horizon G11 — Spatial Audio (Stereo Pan & Distance Attenuation)",
+      "name": "Horizon G11 \u2014 Spatial Audio (Stereo Pan & Distance Attenuation)",
       "designSections": [
         "9.2",
         "9.3"
@@ -451,7 +452,7 @@
     },
     "H12": {
       "id": "H12",
-      "name": "Horizon G12 — WebGL Particle Upgrade (Transform Feedback 10k-50k GPU Particles)",
+      "name": "Horizon G12 \u2014 WebGL Particle Upgrade (Transform Feedback 10k-50k GPU Particles)",
       "designSections": [
         "3.2",
         "7.2"
@@ -466,7 +467,7 @@
     },
     "H13": {
       "id": "H13",
-      "name": "Horizon G13 — Storm & Lightning Fidelity (Multi-Pass Shader & Segmented Bolts)",
+      "name": "Horizon G13 \u2014 Storm & Lightning Fidelity (Multi-Pass Shader & Segmented Bolts)",
       "designSections": [
         "3.2",
         "7.2"
@@ -482,7 +483,7 @@
     },
     "H14": {
       "id": "H14",
-      "name": "Horizon G14 — Visual Polish Pass (Island/Bridge Detail, Soft AO & UI Glass Polish)",
+      "name": "Horizon G14 \u2014 Visual Polish Pass (Island/Bridge Detail, Soft AO & UI Glass Polish)",
       "designSections": [
         "3.2",
         "4.2",

@@ -187,3 +187,10 @@
 - **Approved Gate**: `G14` — WebRTC Signaling & Matchmaking Lobby, Spectator Replay Theater & Performance Telemetry
 - **Milestone**: All 15 Gates (`G0`–`G14`, Gate Sets I & II) verified in JSC across `hex-isometric` & `square-isometric`, passed `lint-names` (`docs/NAMING.md`), and approved by user on live render (`docs/driftspire_live_gate_approval.html`).
 - **Final Steer Snapshot**: `{"gridTopology": "hex-isometric", "rendererMode": "layered-canvas-webgl-ready", "defaultFaction": "stone", "tileWidth": 64, "tileHeight": 32, "bridgeStabilizeSeconds": 4.0, "unconnectedBridgeDecaySeconds": 16.0, "startingAetherShards": 750, "cameraZoomDefault": 1.0, "audioEnabled": true, "webglShadersEnabled": true, "stormIntensity": 1.0, "activeScenario": "mission_1_stone_haven", "aiDifficulty": "standard", "tutorialEnabled": true, "roomCode": "squall-room-1"}`
+
+### [Gate H8 -> H9] Handoff Snapshot (2026-11-20)
+- **Completed Gate**: `H8` — Horizon G8 — Audio Foundation (Sample-Based OGG Playback & Master SFX Controls)
+- **Verification**: All required files & JSC suites (`tests/g0_ecs_and_grid.test.js, tests/g7_audio_and_netcode.test.js, tests/h8_audio_foundation.test.js`) passed.
+- **Summary**: Approved Horizon G8 (H8) Audio Foundation (sample-based OGG playback via AssetManager & Master SFX controls); advancing to Horizon G9 (H9) Bridge Stress & Collapse Audio.
+- **Active Steer Snapshot**: `{"gridTopology": "hex-isometric", "rendererMode": "layered-canvas-webgl-ready", "defaultFaction": "stone", "tileWidth": 64, "tileHeight": 32, "bridgeStabilizeSeconds": 4.0, "unconnectedBridgeDecaySeconds": 16.0, "startingAetherShards": 750, "cameraZoomDefault": 1.0, "audioEnabled": true, "sfxVolume": 0.75, "webglShadersEnabled": true, "stormIntensity": 1.0, "activeScenario": "mission_1_stone_haven", "aiDifficulty": "standard", "tutorialEnabled": true, "roomCode": "squall-room-1"}`
+- **Now Entering**: `H9` — Horizon G9 — Bridge Stress & Collapse Audio
