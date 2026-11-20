@@ -149,3 +149,10 @@
 - **Removed**: the external recreation design source (`docs/blueprint-source/`), archived outside the repo.
 - **Verification**: G0–G11 JSC suites pass in both `hex-isometric` and `square-isometric`.
 
+
+### [Gate G11 -> G12] Handoff Snapshot (2026-11-19)
+- **Completed Gate**: `G11` — Elemental Faction Unit Roster, Outpost Bridge Relays & Mobile Aerial Siege Units
+- **Verification**: All required files & JSC suites (`tests/g0_ecs_and_grid.test.js, tests/g1_islands_and_vents.test.js, tests/g2_bridge_mechanics.test.js, tests/g3_pathfinding.test.js, tests/g4_economy_and_units.test.js, tests/g5_factions_and_combat.test.js, tests/g6_capture_and_progression.test.js, tests/g7_audio_and_netcode.test.js, tests/g8_webgl_and_campaign.test.js, tests/g9_ai_tutorial_snapshot.test.js, tests/g10_spells_multiplayer_editor.test.js, tests/g11_faction_units_and_aerial.test.js`) passed.
+- **Summary**: Approved Gate G11 (Driftspire 4-Aspect Unit Roster, Outpost Bridge Relays & Mobile Aerial Siege Units) and advancing to Gate G12.
+- **Active Steer Snapshot**: `{"gridTopology": "hex-isometric", "rendererMode": "layered-canvas-webgl-ready", "defaultFaction": "stone", "tileWidth": 64, "tileHeight": 32, "bridgeStabilizeSeconds": 4.0, "unconnectedBridgeDecaySeconds": 16.0, "startingAetherShards": 750, "cameraZoomDefault": 1.0, "audioEnabled": true, "webglShadersEnabled": true, "stormIntensity": 1.0, "activeScenario": "mission_1_stone_haven", "aiDifficulty": "standard", "tutorialEnabled": true, "roomCode": "squall-room-1"}`
+- **Now Entering**: `G12` — Dynamic Squall Weather Hazards, Island Edge Erosion & Sky Whirlwinds

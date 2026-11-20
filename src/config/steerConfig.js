@@ -21,8 +21,8 @@ export const DEFAULT_STEER_CONFIG = {
 };
 
 export const GATE_META = {
-  "currentGate": "G11",
-  "gateStatus": "awaiting_user_approval",
+  "currentGate": "G12",
+  "gateStatus": "in_progress",
   "completedGates": [
     "G0",
     "G1",
@@ -34,9 +34,10 @@ export const GATE_META = {
     "G7",
     "G8",
     "G9",
-    "G10"
+    "G10",
+    "G11"
   ],
-  "gateName": "Elemental Faction Unit Roster, Outpost Bridge Relays & Mobile Aerial Siege Units"
+  "gateName": "Dynamic Squall Weather Hazards, Island Edge Erosion & Sky Whirlwinds"
 };
 
 export const steerConfig = {
