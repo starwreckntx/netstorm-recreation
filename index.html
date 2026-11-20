@@ -376,13 +376,17 @@
           <span class="stat-value" id="hud-golems">1</span>
         </div>
         <div class="stat-pill">
+          <span class="stat-label">Aerial</span>
+          <span class="stat-value" id="hud-aerial">0</span>
+        </div>
+        <div class="stat-pill">
           <span class="stat-label">Sacrifices</span>
           <span class="stat-value" id="hud-sacrifices">0</span>
         </div>
       </div>
 
       <div class="hud-actions">
-        <span id="gate-status-pill" style="font-size:11px;font-weight:700;padding:4px 8px;border-radius:6px;background:rgba(245,158,11,0.2);color:#fbbf24;border:1px solid rgba(245,158,11,0.4);">⏸ AWAITING GATE G10 APPROVAL</span>
+        <span id="gate-status-pill" style="font-size:11px;font-weight:700;padding:4px 8px;border-radius:6px;background:rgba(245,158,11,0.2);color:#fbbf24;border:1px solid rgba(245,158,11,0.4);">⏸ AWAITING GATE G11 APPROVAL</span>
         <button class="hud-btn" id="btn-approve-gate" style="border-color:#34d399;color:#34d399;" title="Approve Current Gate">✓ Approve Gate</button>
         <button class="hud-btn" id="btn-steer-rebuild" style="border-color:#38bdf8;color:#38bdf8;" title="Apply Steer &amp; Rebuild Active Scenario">↻ Steer &amp; Rebuild</button>
         <button class="hud-btn" id="room-sync-pill" style="border-color:#38bdf8;color:#7dd3fc;" title="BroadcastChannel &amp; Lockstep Room Sync Status">🌐 Room Sync</button>
@@ -390,7 +394,7 @@
         <button class="hud-btn" id="btn-restore-checkpoint" style="border-color:#f472b6;color:#f9a8d4;" title="Restore Saved World Snapshot Checkpoint">⏪ Restore Checkpoint</button>
         <button class="hud-btn" id="btn-center-camera" title="Center Camera on High Priest [Space]">Center [Space]</button>
         <button class="hud-btn" id="btn-capture-priest" title="Dispatch Transport to Capture Stunned Enemy Priest [C]">Capture Priest [C]</button>
-        <button class="hud-btn active" id="btn-toggle-steer-drawer">🧭 Gate &amp; Steer [<span id="hud-gate-badge">G10</span>]</button>
+        <button class="hud-btn active" id="btn-toggle-steer-drawer">🧭 Gate &amp; Steer [<span id="hud-gate-badge">G11</span>]</button>
       </div>
     </header>
 
@@ -454,6 +458,14 @@
             <span>[6] Altar of Sacrifice</span>
             <span class="tool-cost">220 💎</span>
           </button>
+          <button class="tool-btn" data-tool="outpost">
+            <span>[7] Outpost Relay</span>
+            <span class="tool-cost">80 💎</span>
+          </button>
+          <button class="tool-btn" data-tool="aerial" id="btn-spawn-aerial">
+            <span>🦅 [8] Man O' War</span>
+            <span class="tool-cost">160 💎</span>
+          </button>
           <button class="tool-btn" data-tool="priest">
             <span>[P] Move High Priest</span>
             <span class="tool-cost">CMD</span>
@@ -506,7 +518,7 @@
       </div>
 
       <div style="font-size:12px;line-height:1.4;color:var(--text-dim);">
-        <div><strong style="color:#fff;">Active Gate:</strong> <span id="drawer-gate-name">G10</span></div>
+        <div><strong style="color:#fff;">Active Gate:</strong> <span id="drawer-gate-name">G11</span></div>
         <div><strong style="color:#fff;">Completed Gates:</strong> <span id="drawer-completed-gates">None</span></div>
       </div>
 

@@ -10,11 +10,20 @@ export const FACTIONS = {
     primaryColor: '#f7b955',
     secondaryColor: '#fde047',
     towerName: 'Sun Cannon',
-    defenseName: 'Solar Bastion',
+    defenseName: 'Sun Disc Shield',
+    aerialUnitType: 'man_o_war',
+    aerialUnitName: "Man O' War",
     projectileType: 'solar_plasma',
     baseDamage: 34,
     baseRange: 4,
     fireCooldown: 1.25,
+    splashRadius: 1,
+    splashDamageFactor: 0.55,
+    burstCount: 1,
+    slowFactor: 1.0,
+    freezeDuration: 0,
+    chainTargets: 1,
+    antiAirMultiplier: 1.0,
   },
   wind: {
     id: 'wind',
@@ -23,12 +32,21 @@ export const FACTIONS = {
     universalPower: false,
     primaryColor: '#5eead4',
     secondaryColor: '#99f6e4',
-    towerName: 'Whirlwind Crossbow',
-    defenseName: 'Gale Vane Shield',
+    towerName: 'Wind Crossbow',
+    defenseName: 'Whirlwind Barrier',
+    aerialUnitType: 'gargoyle',
+    aerialUnitName: 'Gargoyle',
     projectileType: 'wind_bolt',
     baseDamage: 20,
     baseRange: 5,
     fireCooldown: 0.75,
+    splashRadius: 0,
+    splashDamageFactor: 0,
+    burstCount: 2,
+    slowFactor: 1.0,
+    freezeDuration: 0,
+    chainTargets: 1,
+    antiAirMultiplier: 1.35,
   },
   rain: {
     id: 'rain',
@@ -37,12 +55,21 @@ export const FACTIONS = {
     universalPower: false,
     primaryColor: '#60a5fa',
     secondaryColor: '#bae6fd',
-    towerName: 'Hail Frost Cannon',
-    defenseName: 'Glacial Ice Tower',
+    towerName: 'Rain Ice Tower',
+    defenseName: 'Glacier Wall',
+    aerialUnitType: 'frost_wyrm',
+    aerialUnitName: 'Frost Wyrm',
     projectileType: 'frost_shard',
     baseDamage: 24,
     baseRange: 4,
     fireCooldown: 1.0,
+    splashRadius: 0,
+    splashDamageFactor: 0,
+    burstCount: 1,
+    slowFactor: 0.5,
+    freezeDuration: 2.5,
+    chainTargets: 1,
+    antiAirMultiplier: 1.0,
   },
   thunder: {
     id: 'thunder',
@@ -52,11 +79,20 @@ export const FACTIONS = {
     primaryColor: '#c084fc',
     secondaryColor: '#e9d5ff',
     towerName: 'Thunder Spire',
-    defenseName: 'Capacitor Ward',
+    defenseName: 'Static Pylon',
+    aerialUnitType: 'storm_zephyr',
+    aerialUnitName: 'Storm Zephyr',
     projectileType: 'chain_lightning',
     baseDamage: 42,
     baseRange: 4,
     fireCooldown: 1.5,
+    splashRadius: 0,
+    splashDamageFactor: 0,
+    burstCount: 1,
+    slowFactor: 1.0,
+    freezeDuration: 0,
+    chainTargets: 3,
+    antiAirMultiplier: 1.15,
   },
 };
 
@@ -67,6 +103,7 @@ export const STRUCTURE_CATALOG = {
     cost: 100,
     maxHp: 220,
     canBuildOnBridge: true, // Blueprint §2.1: power generators and turrets can be built on bridges
+    requiresEnergy: false,
   },
   workshop: {
     type: 'workshop',
@@ -74,6 +111,7 @@ export const STRUCTURE_CATALOG = {
     cost: 150,
     maxHp: 260,
     canBuildOnBridge: false,
+    requiresEnergy: false,
   },
   tower: {
     type: 'tower',
@@ -81,6 +119,7 @@ export const STRUCTURE_CATALOG = {
     cost: 140,
     maxHp: 200,
     canBuildOnBridge: true, // Blueprint §2.1: turrets can be built on bridges
+    requiresEnergy: true,
   },
   barricade: {
     type: 'barricade',
@@ -88,6 +127,7 @@ export const STRUCTURE_CATALOG = {
     cost: 90,
     maxHp: 340,
     canBuildOnBridge: true,
+    requiresEnergy: true,
   },
   altar: {
     type: 'altar',
@@ -95,6 +135,15 @@ export const STRUCTURE_CATALOG = {
     cost: 220,
     maxHp: 450,
     canBuildOnBridge: false,
+    requiresEnergy: false,
+  },
+  outpost: {
+    type: 'outpost',
+    name: 'Outpost Relay',
+    cost: 80,
+    maxHp: 280,
+    canBuildOnBridge: true, // Buildable on bridge endpoints or island rims without preexisting energy
+    requiresEnergy: false,
   },
 };
 
@@ -144,6 +193,7 @@ export function createBridgeTileComponent(options = {}) {
     decayTimer: options.decayTimer ?? 0,
     decayDuration: options.decayDuration ?? 16.0,
     anchoredToIsland: options.anchoredToIsland !== undefined ? Boolean(options.anchoredToIsland) : true,
+    anchoredByOutpost: Boolean(options.anchoredByOutpost),
     connectedIslandIds: Array.isArray(options.connectedIslandIds) ? options.connectedIslandIds.slice() : [],
     traversalCost: options.traversalCost ?? 1.25,
     buildable: options.buildable !== undefined ? Boolean(options.buildable) : true,
@@ -230,15 +280,24 @@ export function createAttackComponent(options = {}) {
   return {
     owner: options.owner || 'player',
     faction: faction.id,
-    range: options.range ?? faction.baseDamage ? (options.range ?? faction.baseRange) : 4,
+    range: options.range ?? faction.baseRange ?? 4,
     minRange: options.minRange ?? 1,
     damage: options.damage ?? faction.baseDamage,
     cooldown: options.cooldown ?? faction.fireCooldown,
     timer: options.timer ?? 0,
     canStunPriest: options.canStunPriest !== undefined ? Boolean(options.canStunPriest) : true,
-    splashRadius: options.splashRadius ?? (faction.id === 'sun' ? 1 : 0),
-    slowFactor: options.slowFactor ?? (faction.id === 'rain' ? 0.5 : 1.0),
-    chainTargets: options.chainTargets ?? (faction.id === 'thunder' ? 2 : 1),
+    splashRadius: options.splashRadius ?? (faction.splashRadius ?? (faction.id === 'sun' ? 1 : 0)),
+    splashDamageFactor: options.splashDamageFactor ?? (faction.splashDamageFactor ?? 0.55),
+    burstCount: options.burstCount ?? (faction.burstCount ?? (faction.id === 'wind' ? 2 : 1)),
+    antiAirMultiplier: options.antiAirMultiplier ?? (faction.antiAirMultiplier ?? (faction.id === 'wind' ? 1.35 : 1.0)),
+    slowFactor: options.slowFactor ?? (faction.slowFactor ?? (faction.id === 'rain' ? 0.5 : 1.0)),
+    freezeDuration: options.freezeDuration ?? (faction.freezeDuration ?? (faction.id === 'rain' ? 2.5 : 0)),
+    chainTargets: options.chainTargets ?? (faction.chainTargets ?? (faction.id === 'thunder' ? 3 : 1)),
+    chainRadius: options.chainRadius ?? 2,
+    canTargetAerial: options.canTargetAerial !== undefined ? Boolean(options.canTargetAerial) : true,
+    canTargetBridges: Boolean(options.canTargetBridges),
+    isAerial: Boolean(options.isAerial),
+    frozenTimer: options.frozenTimer ?? 0,
     projectileType: options.projectileType || faction.projectileType,
     lastTargetId: null,
     shotsFired: 0,
@@ -246,12 +305,49 @@ export function createAttackComponent(options = {}) {
 }
 
 export function createDefenseComponent(options = {}) {
+  const factionId = options.faction || 'sun';
+  const defaultShield = factionId === 'rain' ? 90 : (factionId === 'sun' ? 75 : (factionId === 'thunder' ? 65 : 60));
+  const defaultReduction = factionId === 'rain' ? 0.35 : (factionId === 'sun' ? 0.30 : 0.25);
+  return {
+    owner: options.owner || 'player',
+    faction: factionId,
+    defenseName: (FACTIONS[factionId] || FACTIONS.sun).defenseName,
+    shieldRadius: options.shieldRadius ?? (factionId === 'wind' ? 3 : 2),
+    shieldAmount: options.shieldAmount ?? defaultShield,
+    damageReduction: options.damageReduction ?? defaultReduction,
+  };
+}
+
+export function createOutpostComponent(options = {}) {
   return {
     owner: options.owner || 'player',
     faction: options.faction || 'sun',
-    shieldRadius: options.shieldRadius ?? 2,
-    shieldAmount: options.shieldAmount ?? 60,
-    damageReduction: options.damageReduction ?? 0.25,
+    anchorRadius: options.anchorRadius ?? 1,
+    territoryRadius: options.territoryRadius ?? 2,
+    relayRadius: options.relayRadius ?? 3,
+    stabilizeBoost: options.stabilizeBoost ?? 2.0,
+    active: options.active !== undefined ? Boolean(options.active) : true,
+  };
+}
+
+export function createAerialUnitComponent(options = {}) {
+  const factionId = options.faction || 'sun';
+  const faction = FACTIONS[factionId] || FACTIONS.sun;
+  return {
+    owner: options.owner || 'player',
+    faction: faction.id,
+    unitType: options.unitType || faction.aerialUnitType || 'man_o_war',
+    name: options.name || faction.aerialUnitName || "Man O' War",
+    speed: options.speed ?? (faction.id === 'wind' ? 3.4 : 2.4),
+    baseSpeed: options.baseSpeed ?? options.speed ?? (faction.id === 'wind' ? 3.4 : 2.4),
+    altitude: options.altitude ?? 2.25,
+    state: options.state || 'flying', // 'flying' | 'bombarding' | 'holding'
+    targetQ: options.targetQ ?? null,
+    targetR: options.targetR ?? null,
+    targetEntityId: options.targetEntityId ?? null,
+    canTargetBridges: options.canTargetBridges !== undefined ? Boolean(options.canTargetBridges) : true,
+    flewOverVoid: Boolean(options.flewOverVoid),
+    slowTimer: options.slowTimer ?? 0,
   };
 }
 

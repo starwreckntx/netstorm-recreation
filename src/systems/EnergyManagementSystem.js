@@ -15,6 +15,7 @@ import {
   createAttackComponent,
   createDefenseComponent,
   createAltarComponent,
+  createOutpostComponent,
 } from '../ecs/components.js';
 import { spendStormCrystals, spawnResourceGolem } from './ResourceGatheringSystem.js';
 
@@ -98,6 +99,8 @@ export function constructStructure(world, grid, q, r, structureType, options = {
     displayName = faction.defenseName;
   } else if (structureType === 'generator') {
     displayName = `${faction.name} Temple Generator`;
+  } else if (structureType === 'outpost') {
+    displayName = 'Outpost Relay';
   }
 
   world.addComponent(
@@ -171,6 +174,30 @@ export function constructStructure(world, grid, q, r, structureType, options = {
         faction: faction.id,
       })
     );
+  } else if (structureType === 'outpost') {
+    const outpostComp = createOutpostComponent({
+      owner,
+      faction: faction.id,
+      anchorRadius: options.anchorRadius ?? 1,
+      territoryRadius: options.territoryRadius ?? 2,
+      relayRadius: options.relayRadius ?? 3,
+    });
+    world.addComponent(entityId, 'Outpost', outpostComp);
+
+    // Extend buildable territory on nearby neutral island tiles within territoryRadius
+    for (const tid of world.query(['Position', 'IslandTile'])) {
+      const tPos = world.getComponent(tid, 'Position');
+      const it = world.getComponent(tid, 'IslandTile');
+      if (grid.distance(q, r, tPos.q, tPos.r) <= outpostComp.territoryRadius) {
+        if (it.owner === 'neutral') {
+          it.owner = owner;
+          it.faction = faction.id;
+        }
+        if (it.terrainType !== 'geyser_pad') {
+          it.buildable = true;
+        }
+      }
+    }
   } else if (structureType === 'workshop') {
     // Spawn an automated Golem on an adjacent walkable tile when a Workshop is constructed
     if (options.spawnGolem !== false) {
@@ -191,9 +218,22 @@ export function constructStructure(world, grid, q, r, structureType, options = {
   const rec = tileIndex.get(tileKey(q, r));
   rec.structureId = entityId;
 
-  // If built on a bridge, recompute bridge connectivity so the bridge knows a structure anchors it
+  // If an Outpost Relay is built on a bridge tile, immediately stabilize that bridge tile
+  if (structureType === 'outpost' && rec.bridgeTileId && world.hasEntity(rec.bridgeTileId)) {
+    const bt = world.getComponent(rec.bridgeTileId, 'BridgeTile');
+    if (bt) {
+      bt.state = 'solid';
+      bt.stabilityTimer = bt.stabilizeDuration || 4.0;
+      bt.decayTimer = 0;
+      bt.traversalCost = 1.0;
+      bt.anchoredByOutpost = true;
+      bt.anchoredToIsland = true;
+    }
+  }
+
+  // Recompute bridge connectivity if built on a bridge OR if an Outpost Relay was built on an island rim
   const bridgeSys = world.getResource('bridgeSystem');
-  if (check.builtOnBridge && bridgeSys) {
+  if ((check.builtOnBridge || structureType === 'outpost') && bridgeSys) {
     bridgeSys.recomputeConnectivity(world);
   }
 
@@ -236,6 +276,7 @@ export class EnergyManagementSystem {
   update(world) {
     const sourceIds = world.query(['Position', 'EnergySource']);
     const consumerIds = world.query(['Position', 'EnergyConsumer']);
+    const outpostIds = world.query(['Position', 'Outpost']);
 
     // Reset consumer power states
     for (const cid of consumerIds) {
@@ -250,7 +291,7 @@ export class EnergyManagementSystem {
       source.poweredConsumers = [];
     }
 
-    // Assign power from sources within radius (preferring exact faction match over universal Sun fallback)
+    // Assign power from sources within radius (or relayed via a friendly Outpost Relay)
     for (const cid of consumerIds) {
       const cPos = world.getComponent(cid, 'Position');
       const consumer = world.getComponent(cid, 'EnergyConsumer');
@@ -265,7 +306,23 @@ export class EnergyManagementSystem {
         if (source.poweredConsumers.length >= source.output) continue;
 
         const dist = this.grid.distance(sPos.q, sPos.r, cPos.q, cPos.r);
-        if (dist <= source.radius) {
+        let inRange = dist <= source.radius;
+
+        if (!inRange && outpostIds.length > 0) {
+          for (const oid of outpostIds) {
+            const oPos = world.getComponent(oid, 'Position');
+            const outpost = world.getComponent(oid, 'Outpost');
+            if (!outpost || !outpost.active || outpost.owner !== consumer.owner) continue;
+            const distSourceToOutpost = this.grid.distance(sPos.q, sPos.r, oPos.q, oPos.r);
+            const distOutpostToConsumer = this.grid.distance(oPos.q, oPos.r, cPos.q, cPos.r);
+            if (distSourceToOutpost <= source.radius + 1 && distOutpostToConsumer <= (outpost.relayRadius || 3)) {
+              inRange = true;
+              break;
+            }
+          }
+        }
+
+        if (inRange) {
           const eff = source.energyType === consumer.requiredType ? 1.15 : 1.0;
           if (eff > bestEfficiency) {
             bestEfficiency = eff;

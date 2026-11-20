@@ -35,6 +35,12 @@ import {
   constructStructure,
 } from './systems/EnergyManagementSystem.js';
 import { CombatSystem } from './systems/CombatSystem.js';
+import {
+  AerialSiegeSystem,
+  AERIAL_UNIT_CATALOG,
+  resolveAerialUnitSpec,
+  spawnAerialUnit,
+} from './systems/AerialSiegeSystem.js';
 import { PriestCaptureSystem } from './systems/PriestCaptureSystem.js';
 import { ProgressionSystem } from './systems/ProgressionSystem.js';
 import { AISiegePlannerSystem } from './systems/AISiegePlannerSystem.js';
@@ -70,6 +76,7 @@ export function createNetStormSession(options = {}) {
   const navigationSystem = new NavigationSystem(pathfinder);
   const resourceSystem = new ResourceGatheringSystem(grid, pathfinder);
   const energySystem = new EnergyManagementSystem(grid);
+  const aerialSystem = new AerialSiegeSystem(grid);
   const combatSystem = new CombatSystem(grid);
   const furySpellSystem = new FurySpellSystem(grid);
   const priestCaptureSystem = new PriestCaptureSystem(grid, pathfinder);
@@ -105,6 +112,7 @@ export function createNetStormSession(options = {}) {
   world.addSystem(navigationSystem, 20);
   world.addSystem(resourceSystem, 25);
   world.addSystem(energySystem, 30);
+  world.addSystem(aerialSystem, 32);
   world.addSystem(combatSystem, 35);
   world.addSystem(furySpellSystem, 38);
   world.addSystem(priestCaptureSystem, 40);
@@ -176,6 +184,9 @@ export function createNetStormSession(options = {}) {
     navigationSystem,
     resourceSystem,
     energySystem,
+    aerialSystem,
+    spawnAerialUnit: (owner, faction, unitType, opts) =>
+      spawnAerialUnit(world, grid, owner, faction, unitType, opts),
     combatSystem,
     furySpellSystem,
     castFurySpell: (owner, spellId, targetQ, targetR, opts) =>
@@ -303,6 +314,10 @@ function mountBrowserUI(session) {
       showBanner(`⚡ Cast ${p.spellName} at (${p.targetQ}, ${p.targetR})!`);
     });
 
+    sess.world.on('aerial:spawned', (p) => {
+      showBanner(`🦅 Launched ${p.name} [${p.faction.toUpperCase()}] from (${p.q}, ${p.r}) across the Sky Void!`);
+    });
+
     sess.world.on('multiplayer:command_synced', (p) => {
       showBanner(`🌐 Synced Peer Command [${p.command.type}] • Hash #${p.localChecksum}`);
     });
@@ -351,6 +366,18 @@ function mountBrowserUI(session) {
 
   document.querySelectorAll('#tool-palette .tool-btn').forEach((btn) => {
     btn.addEventListener('click', () => setActiveTool(btn.dataset.tool));
+  });
+
+  document.getElementById('btn-spawn-aerial')?.addEventListener('click', () => {
+    setActiveTool('aerial');
+    const spec = resolveAerialUnitSpec(steerConfig.defaultFaction);
+    const { result } = activeSession.lockstep.issueCommand('SPAWN_AERIAL', {
+      faction: steerConfig.defaultFaction,
+      unitType: spec.id,
+    }, 'player');
+    if (!result.ok) {
+      showBanner(`⚠️ ${result.reason}`);
+    }
   });
 
   document.getElementById('btn-cast-spell')?.addEventListener('click', () => {
@@ -619,6 +646,25 @@ function mountBrowserUI(session) {
     } else if (uiState.activeTool === 'priest') {
       const { result } = activeSession.lockstep.issueCommand('MOVE_PRIEST', { q: tile.q, r: tile.r }, 'player');
       if (!result.found) showBanner('⚠️ Destination unreachable without connecting bridges!');
+    } else if (uiState.activeTool === 'aerial') {
+      const playerAerials = activeSession.world.query(['AerialUnit']).filter(
+        (id) => activeSession.world.getComponent(id, 'AerialUnit').owner === 'player'
+      );
+      if (playerAerials.length > 0) {
+        for (const aid of playerAerials) {
+          activeSession.aerialSystem.assignFlightTarget(activeSession.world, aid, tile.q, tile.r);
+        }
+        showBanner(`🦅 Directed ${playerAerials.length} Aerial Siege Unit(s) across Sky Void to (${tile.q}, ${tile.r})!`);
+      } else {
+        const spec = resolveAerialUnitSpec(steerConfig.defaultFaction);
+        const { result } = activeSession.lockstep.issueCommand('SPAWN_AERIAL', {
+          faction: steerConfig.defaultFaction,
+          unitType: spec.id,
+          targetQ: tile.q,
+          targetR: tile.r,
+        }, 'player');
+        if (!result.ok) showBanner(`⚠️ ${result.reason}`);
+      }
     } else if (uiState.activeTool === 'spell') {
       const spellId = resolveSpellId(steerConfig.defaultFaction);
       const ignoreCooldown = Boolean(uiState.allowCanvasRecast);
@@ -674,7 +720,16 @@ function mountBrowserUI(session) {
     else if (e.key === '4') setActiveTool('tower');
     else if (e.key === '5') setActiveTool('barricade');
     else if (e.key === '6') setActiveTool('altar');
-    else if (e.key.toLowerCase() === 'p') setActiveTool('priest');
+    else if (e.key === '7') setActiveTool('outpost');
+    else if (e.key === '8') {
+      setActiveTool('aerial');
+      const spec = resolveAerialUnitSpec(steerConfig.defaultFaction);
+      const { result } = activeSession.lockstep.issueCommand('SPAWN_AERIAL', {
+        faction: steerConfig.defaultFaction,
+        unitType: spec.id,
+      }, 'player');
+      if (!result.ok) showBanner(`⚠️ ${result.reason}`);
+    } else if (e.key.toLowerCase() === 'p') setActiveTool('priest');
     else if (e.key.toLowerCase() === 'f') setActiveTool('spell');
     else if (e.key.toLowerCase() === 'm') setActiveTool('sculpt');
     else if (e.key.toLowerCase() === 'r') {
@@ -725,6 +780,20 @@ function mountBrowserUI(session) {
       factionEl.style.color = f.primaryColor;
     }
 
+    const aerialBtn = document.getElementById('btn-spawn-aerial') || document.querySelector('[data-tool="aerial"]');
+    if (aerialBtn) {
+      const aSpec = resolveAerialUnitSpec(steerConfig.defaultFaction);
+      const labelText = `🦅 [8] ${aSpec.name}`;
+      const costSpan = aerialBtn.querySelector('.tool-cost');
+      const labelSpan = aerialBtn.querySelector('span:first-child');
+      if (costSpan && labelSpan && labelSpan !== costSpan) {
+        labelSpan.textContent = labelText;
+        costSpan.textContent = `${aSpec.cost} 💎`;
+      } else {
+        aerialBtn.textContent = `${labelText} (${aSpec.cost}💎)`;
+      }
+    }
+
     if (furySpellSystem) {
       const spellBtn = document.getElementById('btn-cast-spell') || document.querySelector('[data-tool="spell"]');
       if (spellBtn) {
@@ -767,6 +836,13 @@ function mountBrowserUI(session) {
     }).length;
     const golemsEl = document.getElementById('hud-golems');
     if (golemsEl) golemsEl.textContent = String(golemCount);
+
+    const aerialCount = world.query(['AerialUnit']).filter((id) => {
+      const au = world.getComponent(id, 'AerialUnit');
+      return au.owner === 'player';
+    }).length;
+    const aerialEl = document.getElementById('hud-aerial');
+    if (aerialEl) aerialEl.textContent = String(aerialCount);
 
     const prog = progressionSystem.getProgression(world, 'player');
     if (prog) {

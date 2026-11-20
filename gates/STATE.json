@@ -1,8 +1,8 @@
 {
   "project": "NetStorm: Islands at War \u2014 Browser Recreation",
   "version": "1.0.0",
-  "currentGate": "G10",
-  "gateStatus": "approved",
+  "currentGate": "G11",
+  "gateStatus": "awaiting_user_approval",
   "completedGates": [
     "G0",
     "G1",
@@ -269,6 +269,93 @@
         "src/systems/FurySpellSystem.js",
         "src/net/MultiplayerRoomAdapter.js",
         "src/world/MapEditorSystem.js",
+        "src/main.js"
+      ]
+    },
+    "G11": {
+      "id": "G11",
+      "name": "Authentic NetStorm Faction Unit Roster, Outpost Bridge Relays & Mobile Aerial Siege Units",
+      "blueprintSections": [
+        "1",
+        "2.1",
+        "5",
+        "6.4"
+      ],
+      "testFiles": [
+        "tests/g0_ecs_and_grid.test.js",
+        "tests/g1_islands_and_geysers.test.js",
+        "tests/g2_bridge_mechanics.test.js",
+        "tests/g3_pathfinding.test.js",
+        "tests/g4_economy_and_units.test.js",
+        "tests/g5_factions_and_combat.test.js",
+        "tests/g6_capture_and_progression.test.js",
+        "tests/g7_audio_and_netcode.test.js",
+        "tests/g8_webgl_and_campaign.test.js",
+        "tests/g9_ai_tutorial_snapshot.test.js",
+        "tests/g10_spells_multiplayer_editor.test.js",
+        "tests/g11_faction_units_and_aerial.test.js"
+      ],
+      "requiredFiles": [
+        "src/systems/AerialSiegeSystem.js",
+        "src/ecs/components.js",
+        "src/systems/CombatSystem.js",
+        "src/systems/EnergyManagementSystem.js",
+        "src/main.js"
+      ]
+    },
+    "G12": {
+      "id": "G12",
+      "name": "Dynamic Nimbus Weather Hazards, Island Edge Erosion & Sky Whirlwinds",
+      "blueprintSections": [
+        "2.1",
+        "2.2",
+        "4.2",
+        "7.2"
+      ],
+      "testFiles": [
+        "tests/g0_ecs_and_grid.test.js",
+        "tests/g11_faction_units_and_aerial.test.js",
+        "tests/g12_weather_hazards.test.js"
+      ],
+      "requiredFiles": [
+        "src/systems/WeatherHazardSystem.js",
+        "src/main.js"
+      ]
+    },
+    "G13": {
+      "id": "G13",
+      "name": "Persistent Campaign World Map, Knowledge Tree & Cross-Mission Relics",
+      "blueprintSections": [
+        "2.1",
+        "2.3",
+        "5"
+      ],
+      "testFiles": [
+        "tests/g0_ecs_and_grid.test.js",
+        "tests/g11_faction_units_and_aerial.test.js",
+        "tests/g13_campaign_persistence.test.js"
+      ],
+      "requiredFiles": [
+        "src/world/CampaignWorldMap.js",
+        "src/main.js"
+      ]
+    },
+    "G14": {
+      "id": "G14",
+      "name": "WebRTC Signaling & Matchmaking Lobby, Spectator Replay Theater & Performance Telemetry",
+      "blueprintSections": [
+        "2.3",
+        "7",
+        "8",
+        "9"
+      ],
+      "testFiles": [
+        "tests/g0_ecs_and_grid.test.js",
+        "tests/g11_faction_units_and_aerial.test.js",
+        "tests/g14_matchmaking_and_telemetry.test.js"
+      ],
+      "requiredFiles": [
+        "src/net/MatchmakingLobbySystem.js",
         "src/main.js"
       ]
     }

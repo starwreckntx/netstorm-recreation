@@ -375,6 +375,7 @@ export class BridgeBuildingSystem {
       const componentEntityIds = [];
       const connectedIslands = new Set();
       let hasStructureOnBridge = false;
+      let hasOutpostAnchor = false;
       const queue = [startId];
       visited.add(startId);
 
@@ -383,14 +384,20 @@ export class BridgeBuildingSystem {
         componentEntityIds.push(curId);
         const pos = world.getComponent(curId, 'Position');
         const curRec = tileIndex.get(tileKey(pos.q, pos.r));
-        if (curRec && curRec.structureId) {
+        if (curRec && curRec.structureId && world.hasEntity(curRec.structureId)) {
           hasStructureOnBridge = true;
+          if (world.hasComponent(curRec.structureId, 'Outpost')) {
+            hasOutpostAnchor = true;
+          }
         }
 
         const neighbors = this.grid.getNeighbors(pos.q, pos.r);
         for (const n of neighbors) {
           const nRec = tileIndex.get(tileKey(n.q, n.r));
           if (!nRec) continue;
+          if (nRec.structureId && world.hasEntity(nRec.structureId) && world.hasComponent(nRec.structureId, 'Outpost')) {
+            hasOutpostAnchor = true;
+          }
           if (nRec.islandTileId && nRec.islandId) {
             connectedIslands.add(nRec.islandId);
           }
@@ -405,19 +412,20 @@ export class BridgeBuildingSystem {
       }
 
       const islandList = Array.from(connectedIslands).sort((a, b) => a - b);
-      const anchored = islandList.length > 0;
-      const spanned = islandList.length >= 2 || hasStructureOnBridge;
+      const anchored = islandList.length > 0 || hasOutpostAnchor;
+      const spanned = islandList.length >= 2 || hasStructureOnBridge || hasOutpostAnchor;
 
       for (const bid of componentEntityIds) {
         const bComp = world.getComponent(bid, 'BridgeTile');
         bComp.anchoredToIsland = anchored;
+        bComp.anchoredByOutpost = hasOutpostAnchor;
         bComp.connectedIslandIds = islandList;
         if (!anchored) {
-          // Completely severed from any island -> immediately start crumbling!
+          // Completely severed from any island or Outpost Relay -> immediately start crumbling!
           bComp.state = 'crumbling';
           bComp.decayTimer = 0;
         } else if (spanned) {
-          // Connects >= 2 islands (or supports an active structure) -> reset decay timer
+          // Connects >= 2 islands (or anchored by an Outpost Relay / structure) -> reset decay timer
           bComp.decayTimer = 0;
         }
       }
@@ -480,8 +488,10 @@ export class BridgeBuildingSystem {
       }
 
       // 1. Structural stabilization progression: cracked -> stabilizing -> solid
+      // Outpost Relays accelerate stabilization of connected bridge chains by 2x
       if (bridge.state !== 'solid') {
-        bridge.stabilityTimer += dt;
+        const stabilizeBoost = bridge.anchoredByOutpost ? 2.0 : 1.0;
+        bridge.stabilityTimer += dt * stabilizeBoost;
         if (bridge.stabilityTimer >= bridge.stabilizeDuration) {
           bridge.state = 'solid';
           bridge.traversalCost = 1.0;
@@ -495,7 +505,10 @@ export class BridgeBuildingSystem {
       }
 
       // 2. Unconnected bridge decay (Blueprint §2.1: "Unconnected bridges would eventually crumble")
-      const isFullyConnected = bridge.connectedIslandIds && bridge.connectedIslandIds.length >= 2;
+      // Bridge chains anchored by an Outpost Relay count as stabilized and do not decay.
+      const isFullyConnected =
+        (bridge.connectedIslandIds && bridge.connectedIslandIds.length >= 2) ||
+        Boolean(bridge.anchoredByOutpost);
       if (!bridge.anchoredToIsland) {
         bridge.state = 'crumbling';
         bridge.decayTimer = 0;

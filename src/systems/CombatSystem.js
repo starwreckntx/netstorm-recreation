@@ -1,6 +1,7 @@
-// Stationary Combat & Elemental Defense System — Blueprint §1, §2.1, §5
-// Processes autonomous attacks from powered offensive structures (Sun Cannon, Wind Crossbow,
-// Rain Hail Cannon, Thunder Spire), defensive shield projection, and Priest stunning.
+// Stationary & Aerial Combat + Elemental Defense System — Blueprint §1, §2.1, §5
+// Processes autonomous attacks from powered offensive structures (Sun Cannon splash artillery,
+// Wind Crossbow multi-bolt repeater, Rain Ice Tower cryo-beam & tower freeze,
+// Thunder Spire 3-jump chain lightning), aerial siege bombardment, defensive shields, and Priest stunning.
 
 import { tileKey } from '../grid/IsometricGrid.js';
 
@@ -9,6 +10,7 @@ export class CombatSystem {
     this.name = 'CombatSystem';
     this.grid = grid;
     this.activeProjectiles = [];
+    this.activeEffects = [];
   }
 
   init(world) {
@@ -17,6 +19,10 @@ export class CombatSystem {
 
   getActiveProjectiles() {
     return this.activeProjectiles;
+  }
+
+  getActiveEffects() {
+    return this.activeEffects;
   }
 
   /**
@@ -68,6 +74,8 @@ export class CombatSystem {
       // Clean up tileIndex if a structure or bridge tile was destroyed
       const tileIndex = world.getResource('tileIndex');
       const bridgeComp = world.getComponent(targetId, 'BridgeTile');
+      const wasOutpost = world.hasComponent(targetId, 'Outpost');
+      const stComp = world.getComponent(targetId, 'Structure');
       if (bridgeComp && pos) {
         const bridgeSys = world.getResource('bridgeSystem');
         if (bridgeSys) {
@@ -82,6 +90,14 @@ export class CombatSystem {
         }
       }
       world.destroyEntity(targetId);
+
+      if (wasOutpost || (stComp && stComp.builtOnBridge)) {
+        const bridgeSys = world.getResource('bridgeSystem');
+        if (bridgeSys) {
+          bridgeSys.recomputeConnectivity(world);
+        }
+      }
+
       world.emit('combat:destroyed', {
         targetId,
         attackerOwner: attackerInfo.owner || null,
@@ -95,12 +111,16 @@ export class CombatSystem {
   _getEntityOwner(world, entityId) {
     const st = world.getComponent(entityId, 'Structure');
     if (st) return st.owner;
+    const au = world.getComponent(entityId, 'AerialUnit');
+    if (au) return au.owner;
     const pr = world.getComponent(entityId, 'Priest');
     if (pr) return pr.owner;
     const rg = world.getComponent(entityId, 'ResourceGatherer');
     if (rg) return rg.owner;
     const bt = world.getComponent(entityId, 'BridgeTile');
     if (bt) return bt.owner;
+    const op = world.getComponent(entityId, 'Outpost');
+    if (op) return op.owner;
     return null;
   }
 
@@ -108,16 +128,21 @@ export class CombatSystem {
    * Selects the highest-priority enemy target in range [minRange, range].
    * Priority:
    *   1. Active (non-stunned) enemy High Priest
-   *   2. Enemy offensive towers (`Attack`)
+   *   2. Enemy Aerial Siege Units (`AerialUnit`) & offensive towers (`Attack`)
    *   3. Enemy mobile units (`ResourceGatherer`) & support structures (`Structure`)
+   *   4. Enemy bridges (`BridgeTile`, when `attack.canTargetBridges` is true)
    */
-  findTargetInRange(world, attackerId, pos, attack) {
+  findTargetInRange(world, attackerId, pos, attack, excludeIds = null) {
     const candidates = world.query(['Position', 'Health']);
     let bestTargetId = null;
     let bestScore = -Infinity;
+    const minRange = attack.minRange !== undefined ? attack.minRange : 1;
+    const attackerAerial = world.getComponent(attackerId, 'AerialUnit');
+    const preferredTargetId = attackerAerial ? attackerAerial.targetEntityId : null;
 
     for (const tid of candidates) {
       if (tid === attackerId) continue;
+      if (excludeIds && excludeIds.has(tid)) continue;
       const tOwner = this._getEntityOwner(world, tid);
       if (!tOwner || tOwner === attack.owner || tOwner === 'neutral') continue;
 
@@ -127,23 +152,36 @@ export class CombatSystem {
         continue;
       }
 
-      // Only target bridge tiles if explicitly allowed
+      const isAerialTarget = world.hasComponent(tid, 'AerialUnit');
+      if (isAerialTarget && attack.canTargetAerial === false) {
+        continue;
+      }
+
+      // Only target bridge tiles if explicitly allowed (e.g. Aerial Siege Units)
       const isBridge = world.hasComponent(tid, 'BridgeTile');
-      if (isBridge) continue;
+      if (isBridge && !attack.canTargetBridges) continue;
 
       const tPos = world.getComponent(tid, 'Position');
       const dist = this.grid.distance(pos.q, pos.r, tPos.q, tPos.r);
-      if (dist < (attack.minRange || 1) || dist > attack.range) continue;
+      if (dist < minRange || dist > attack.range) continue;
 
       let priority = 10;
       if (priest) {
         priority = 100;
+      } else if (isAerialTarget) {
+        priority = attack.faction === 'wind' ? 85 : 68;
       } else if (world.hasComponent(tid, 'Attack')) {
         priority = 70;
       } else if (world.hasComponent(tid, 'ResourceGatherer')) {
         priority = 50;
       } else if (world.hasComponent(tid, 'Structure')) {
         priority = 40;
+      } else if (isBridge) {
+        priority = 25;
+      }
+
+      if (preferredTargetId !== null && tid === preferredTargetId) {
+        priority += 120;
       }
 
       const score = priority - dist * 2;
@@ -156,13 +194,51 @@ export class CombatSystem {
     return bestTargetId;
   }
 
+  _applyCryoEffects(world, targetId, attack) {
+    if (!world.hasEntity(targetId)) return { slowed: false, frozenTower: false };
+    let slowed = false;
+    let frozenTower = false;
+
+    if (attack.slowFactor && attack.slowFactor < 1.0) {
+      const mov = world.getComponent(targetId, 'Movement');
+      if (mov) {
+        mov.speed = Math.max(1.1, mov.speed * attack.slowFactor);
+        slowed = true;
+      }
+      const aerial = world.getComponent(targetId, 'AerialUnit');
+      if (aerial) {
+        aerial.speed = Math.max(1.1, (aerial.baseSpeed || aerial.speed) * attack.slowFactor);
+        aerial.slowTimer = Math.max(aerial.slowTimer || 0, 3.5);
+        slowed = true;
+      }
+    }
+
+    if (attack.freezeDuration && attack.freezeDuration > 0) {
+      const targetAttack = world.getComponent(targetId, 'Attack');
+      const isStructure = world.hasComponent(targetId, 'Structure');
+      if (targetAttack && isStructure) {
+        targetAttack.frozenTimer = Math.max(targetAttack.frozenTimer || 0, attack.freezeDuration);
+        frozenTower = true;
+      }
+    }
+
+    return { slowed, frozenTower };
+  }
+
   update(world, dt) {
-    // 1. Update visual projectiles
+    // 1. Update visual projectiles & transient combat effects
     for (let i = this.activeProjectiles.length - 1; i >= 0; i -= 1) {
       const p = this.activeProjectiles[i];
       p.progress += dt * p.speed;
       if (p.progress >= 1.0) {
         this.activeProjectiles.splice(i, 1);
+      }
+    }
+    for (let i = this.activeEffects.length - 1; i >= 0; i -= 1) {
+      const fx = this.activeEffects[i];
+      fx.progress += dt * (fx.speed || 3.0);
+      if (fx.progress >= 1.0) {
+        this.activeEffects.splice(i, 1);
       }
     }
 
@@ -195,14 +271,15 @@ export class CombatSystem {
       }
     }
 
-    // 3. Process Powered Offensive Towers
+    // 3. Process Powered Offensive Towers & Aerial Siege Units
     const attackerIds = world.query(['Position', 'Attack']);
     for (const aid of attackerIds) {
+      if (!world.hasEntity(aid)) continue;
       const pos = world.getComponent(aid, 'Position');
       const attack = world.getComponent(aid, 'Attack');
       const consumer = world.getComponent(aid, 'EnergyConsumer');
 
-      // Unpowered offensive structures cannot fire (Blueprint §2.1)
+      // Unpowered stationary offensive structures cannot fire (Blueprint §2.1)
       if (consumer && !consumer.powered) {
         continue;
       }
@@ -219,52 +296,201 @@ export class CombatSystem {
       const targetId = this.findTargetInRange(world, aid, pos, attack);
       if (!targetId) continue;
 
-      const targetPos = world.getComponent(targetId, 'Position');
+      const targetPosSnapshot = world.getComponent(targetId, 'Position');
+      if (!targetPosSnapshot) continue;
+      const targetCoords = { q: targetPosSnapshot.q, r: targetPosSnapshot.r };
+
       attack.timer = attack.cooldown;
       attack.lastTargetId = targetId;
       attack.shotsFired += 1;
 
+      const isTargetAerial = world.hasComponent(targetId, 'AerialUnit');
+      const antiAirMult = isTargetAerial ? (attack.antiAirMultiplier || 1.0) : 1.0;
+      const primaryDamage = Math.max(1, Math.round(attack.damage * antiAirMult));
+
       this.activeProjectiles.push({
         fromQ: pos.q,
         fromR: pos.r,
-        toQ: targetPos.q,
-        toR: targetPos.r,
+        toQ: targetCoords.q,
+        toR: targetCoords.r,
         faction: attack.faction,
         projectileType: attack.projectileType,
         progress: 0,
-        speed: 4.5,
+        speed: attack.faction === 'wind' ? 6.0 : 4.5,
       });
 
-      this.applyDamage(world, targetId, attack.damage, {
+      this.applyDamage(world, targetId, primaryDamage, {
         attackerId: aid,
         owner: attack.owner,
         faction: attack.faction,
       });
 
-      // Rain faction Frost Slow effect on hit mobile units
-      if (attack.slowFactor && attack.slowFactor < 1.0 && world.hasEntity(targetId)) {
-        const mov = world.getComponent(targetId, 'Movement');
-        if (mov) {
-          mov.speed = Math.max(1.2, mov.speed * attack.slowFactor);
-        }
-      }
+      const splashHitIds = [];
+      const chainHitIds = [];
+      let repeaterTargetId = null;
 
-      // Thunder faction Chain Lightning secondary target
-      if (attack.chainTargets > 1 && targetPos) {
-        const allTargets = world.query(['Position', 'Health']);
-        for (const cid of allTargets) {
-          if (cid === targetId || cid === aid) continue;
-          const cOwner = this._getEntityOwner(world, cid);
-          if (!cOwner || cOwner === attack.owner || cOwner === 'neutral') continue;
-          const cPos = world.getComponent(cid, 'Position');
-          if (this.grid.distance(targetPos.q, targetPos.r, cPos.q, cPos.r) <= 2) {
-            this.applyDamage(world, cid, Math.round(attack.damage * 0.5), {
+      // A. Sun Cannon / Solar Artillery Splash Damage (splashRadius > 0)
+      if (attack.splashRadius && attack.splashRadius > 0) {
+        const splashDamage = Math.max(
+          1,
+          Math.round(attack.damage * (attack.splashDamageFactor || 0.55))
+        );
+        const allCandidates = world.query(['Position', 'Health']);
+        for (const sid of allCandidates) {
+          if (sid === targetId || sid === aid || !world.hasEntity(sid)) continue;
+          const sOwner = this._getEntityOwner(world, sid);
+          if (!sOwner || sOwner === attack.owner || sOwner === 'neutral') continue;
+          const sPriest = world.getComponent(sid, 'Priest');
+          if (sPriest && (sPriest.state === 'stunned' || sPriest.state === 'carried' || sPriest.state === 'sacrificed')) {
+            continue;
+          }
+          if (world.hasComponent(sid, 'BridgeTile') && !attack.canTargetBridges) continue;
+
+          const sPos = world.getComponent(sid, 'Position');
+          if (this.grid.distance(targetCoords.q, targetCoords.r, sPos.q, sPos.r) <= attack.splashRadius) {
+            this.applyDamage(world, sid, splashDamage, {
               attackerId: aid,
               owner: attack.owner,
               faction: attack.faction,
             });
-            break;
+            splashHitIds.push(sid);
           }
+        }
+        this.activeEffects.push({
+          kind: 'splash',
+          q: targetCoords.q,
+          r: targetCoords.r,
+          radius: attack.splashRadius,
+          faction: attack.faction,
+          progress: 0,
+          speed: 2.8,
+        });
+      }
+
+      // B. Wind Crossbow Multi-Bolt Repeater (burstCount > 1)
+      if (attack.burstCount && attack.burstCount > 1) {
+        const excludeSet = new Set([targetId]);
+        const secondTargetId = this.findTargetInRange(world, aid, pos, attack, excludeSet);
+        if (secondTargetId && world.hasEntity(secondTargetId)) {
+          const secPos = world.getComponent(secondTargetId, 'Position');
+          const secCoords = { q: secPos.q, r: secPos.r };
+          const secAerial = world.hasComponent(secondTargetId, 'AerialUnit');
+          const secDmg = Math.max(
+            1,
+            Math.round(attack.damage * 0.7 * (secAerial ? (attack.antiAirMultiplier || 1.35) : 1.0))
+          );
+          this.applyDamage(world, secondTargetId, secDmg, {
+            attackerId: aid,
+            owner: attack.owner,
+            faction: attack.faction,
+          });
+          repeaterTargetId = secondTargetId;
+          this.activeProjectiles.push({
+            fromQ: pos.q,
+            fromR: pos.r,
+            toQ: secCoords.q,
+            toR: secCoords.r,
+            faction: attack.faction,
+            projectileType: attack.projectileType,
+            progress: -0.15,
+            speed: 6.0,
+          });
+        } else if (world.hasEntity(targetId) && !world.hasComponent(targetId, 'Priest')) {
+          // Follow-up repeater bolt on primary non-Priest target
+          const followUpDmg = Math.max(1, Math.round(primaryDamage * 0.5));
+          this.applyDamage(world, targetId, followUpDmg, {
+            attackerId: aid,
+            owner: attack.owner,
+            faction: attack.faction,
+          });
+          repeaterTargetId = targetId;
+          this.activeProjectiles.push({
+            fromQ: pos.q,
+            fromR: pos.r,
+            toQ: targetCoords.q,
+            toR: targetCoords.r,
+            faction: attack.faction,
+            projectileType: attack.projectileType,
+            progress: -0.15,
+            speed: 6.0,
+          });
+        }
+      }
+
+      // C. Rain Ice Tower Cryo-Beam Slow & Enemy Tower Freeze
+      const cryoRes = this._applyCryoEffects(world, targetId, attack);
+      if (cryoRes.slowed || cryoRes.frozenTower || attack.faction === 'rain') {
+        this.activeEffects.push({
+          kind: 'cryo_beam',
+          fromQ: pos.q,
+          fromR: pos.r,
+          toQ: targetCoords.q,
+          toR: targetCoords.r,
+          faction: attack.faction,
+          progress: 0,
+          speed: 3.2,
+        });
+      }
+
+      // D. Thunder Spire Multi-Target Chain Lightning (jumps up to attack.chainTargets nearby enemy targets)
+      if (attack.chainTargets && attack.chainTargets > 1) {
+        const hitSet = new Set([targetId, aid]);
+        let arcOrigin = { q: targetCoords.q, r: targetCoords.r };
+        const maxJumps = attack.chainTargets;
+        const chainRadius = attack.chainRadius || 2;
+        const webgl = world.getResource('webglPipeline');
+
+        for (let jump = 0; jump < maxJumps; jump += 1) {
+          let bestChainId = null;
+          let bestDist = Infinity;
+          const allTargets = world.query(['Position', 'Health']);
+
+          for (const cid of allTargets) {
+            if (hitSet.has(cid) || !world.hasEntity(cid)) continue;
+            const cOwner = this._getEntityOwner(world, cid);
+            if (!cOwner || cOwner === attack.owner || cOwner === 'neutral') continue;
+            const cPriest = world.getComponent(cid, 'Priest');
+            if (cPriest && (cPriest.state === 'stunned' || cPriest.state === 'carried' || cPriest.state === 'sacrificed')) {
+              continue;
+            }
+            if (world.hasComponent(cid, 'BridgeTile') && !attack.canTargetBridges) continue;
+
+            const cPos = world.getComponent(cid, 'Position');
+            const d = this.grid.distance(arcOrigin.q, arcOrigin.r, cPos.q, cPos.r);
+            if (d <= chainRadius && d < bestDist) {
+              bestDist = d;
+              bestChainId = cid;
+            }
+          }
+
+          if (!bestChainId) break;
+          hitSet.add(bestChainId);
+          const nextPos = world.getComponent(bestChainId, 'Position');
+          const nextCoords = { q: nextPos.q, r: nextPos.r };
+          const arcDamage = Math.max(1, Math.round(attack.damage * Math.pow(0.65, jump + 1)));
+
+          this.applyDamage(world, bestChainId, arcDamage, {
+            attackerId: aid,
+            owner: attack.owner,
+            faction: attack.faction,
+          });
+          chainHitIds.push(bestChainId);
+
+          this.activeEffects.push({
+            kind: 'chain_arc',
+            fromQ: arcOrigin.q,
+            fromR: arcOrigin.r,
+            toQ: nextCoords.q,
+            toR: nextCoords.r,
+            faction: attack.faction,
+            progress: 0,
+            speed: 3.5,
+          });
+          if (webgl && typeof webgl.triggerLightningBolt === 'function') {
+            webgl.triggerLightningBolt(arcOrigin.q, arcOrigin.r, nextCoords.q, nextCoords.r, '#c084fc');
+          }
+
+          arcOrigin = nextCoords;
         }
       }
 
@@ -275,8 +501,12 @@ export class CombatSystem {
         faction: attack.faction,
         fromQ: pos.q,
         fromR: pos.r,
-        toQ: targetPos.q,
-        toR: targetPos.r,
+        toQ: targetCoords.q,
+        toR: targetCoords.r,
+        splashHitIds,
+        chainHitIds,
+        repeaterTargetId,
+        frozenTower: cryoRes.frozenTower,
       });
     }
   }

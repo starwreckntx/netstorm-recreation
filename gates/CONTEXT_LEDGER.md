@@ -135,3 +135,9 @@
 - **Approved Gate**: `G10` — Online Multiplayer Room Adapter, Elemental Fury Active Spells & Custom Archipelago Map Editor
 - **Milestone**: All 11 Gates (`G0` through `G10`) verified in JSC and approved by user via Live Render Artifact.
 - **Final Steer Snapshot**: `{"gridTopology": "hex-isometric", "rendererMode": "layered-canvas-webgl-ready", "defaultFaction": "sun", "tileWidth": 64, "tileHeight": 32, "bridgeStabilizeSeconds": 4.0, "unconnectedBridgeDecaySeconds": 16.0, "startingStormCrystals": 750, "cameraZoomDefault": 1.0, "audioEnabled": true, "webglShadersEnabled": true, "stormIntensity": 1.0, "activeScenario": "mission_1_sun_sanctuary", "aiDifficulty": "standard", "tutorialEnabled": true, "roomCode": "nimbus-room-1"}`
+
+### [Gate G10 -> G11] Gate Set II Registration & Gate G11 Implementation (2026-11-19)
+- **Registered Gate Set II**: `G11`, `G12`, `G13`, `G14` in `gates/STATE.json`, `gates/ROADMAP.md`, and `scripts/gate.py`.
+- **Active Gate**: `G11` — Authentic NetStorm Faction Unit Roster, Outpost Bridge Relays & Mobile Aerial Siege Units (`awaiting_user_approval`).
+- **Verification**: All required files & JSC suites (`tests/g0_ecs_and_grid.test.js` through `tests/g11_faction_units_and_aerial.test.js`) passed across both `hex-isometric` and `square-isometric` topologies.
+- **Summary**: Implemented authentic 4-Fury offensive specialization (Sun Cannon AoE splash artillery, Wind Crossbow multi-bolt anti-air repeater, Rain Ice Tower cryo-beam & enemy tower freeze, Thunder Spire 3-target chain lightning), `Outpost` bridge relays (`[7]`, stabilizing unconnected bridges, relaying Generator energy, and extending buildable territory), and `AerialSiegeSystem` (`[8]`, Sun *Man O' War*, Wind *Gargoyle*, Rain *Frost Wyrm*, Thunder *Storm Zephyr* flying directly over empty sky void).

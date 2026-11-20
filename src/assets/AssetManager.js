@@ -233,6 +233,27 @@ export class LockstepCommandManager {
       );
     }
 
+    if (type === 'SPAWN_AERIAL') {
+      const aerialSys = this.world.getResource('aerialSystem');
+      if (!aerialSys) return { ok: false, reason: 'No AerialSiegeSystem registered' };
+      return aerialSys.spawnAerialUnit(
+        this.world,
+        this.grid,
+        owner,
+        payload.faction,
+        payload.unitType || null,
+        {
+          q: payload.q,
+          r: payload.r,
+          targetQ: payload.targetQ,
+          targetR: payload.targetR,
+          targetEntityId: payload.targetEntityId ?? null,
+          free: Boolean(payload.free),
+          ignorePower: Boolean(payload.ignorePower),
+        }
+      );
+    }
+
     return { ok: false, reason: `Unknown command type: ${type}` };
   }
 
@@ -242,8 +263,8 @@ export class LockstepCommandManager {
 
   /**
    * Computes a deterministic FNV-1a 32-bit state hash across all entity positions,
-   * bridge states, crystal balances, structure health, Priest states, and spell buffs
-   * for multiplayer sync checks.
+   * bridge states, crystal balances, structure health, Priest states, aerial units,
+   * and spell buffs for multiplayer sync checks.
    */
   computeStateChecksum() {
     let hash = 0x811c9dc5;
@@ -267,7 +288,7 @@ export class LockstepCommandManager {
       }
       const bt = this.world.getComponent(id, 'BridgeTile');
       if (bt) {
-        feed(`B:${bt.state};`);
+        feed(`B:${bt.state}:${bt.anchoredByOutpost ? 1 : 0};`);
       }
       const hp = this.world.getComponent(id, 'Health');
       if (hp) {
@@ -276,6 +297,14 @@ export class LockstepCommandManager {
       const pr = this.world.getComponent(id, 'Priest');
       if (pr) {
         feed(`P:${pr.state};`);
+      }
+      const au = this.world.getComponent(id, 'AerialUnit');
+      if (au) {
+        feed(`AU:${au.unitType}:${au.state}:${Math.round((au.speed || 0) * 100)};`);
+      }
+      const op = this.world.getComponent(id, 'Outpost');
+      if (op) {
+        feed(`OP:${op.owner}:${op.active ? 1 : 0};`);
       }
       const es = this.world.getComponent(id, 'EnergySource');
       if (es) {

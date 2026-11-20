@@ -253,6 +253,21 @@ export class IsometricRenderer {
       });
     }
 
+    for (const id of world.query(['Position', 'AerialUnit'])) {
+      const pos = world.getComponent(id, 'Position');
+      const aerial = world.getComponent(id, 'AerialUnit');
+      drawList.push({
+        kind: 'aerial_unit',
+        id,
+        q: pos.visualQ ?? pos.q,
+        r: pos.visualR ?? pos.r,
+        elevation: pos.elevation || aerial.altitude || 2.25,
+        layerOrder: 6,
+        pos,
+        aerial,
+      });
+    }
+
     drawList.sort((a, b) => this.grid.compareDepth(a, b));
 
     // 2. Render sorted entities
@@ -269,13 +284,16 @@ export class IsometricRenderer {
         this._renderGolem(ctx, world, item);
       } else if (item.kind === 'priest') {
         this._renderPriest(ctx, world, item);
+      } else if (item.kind === 'aerial_unit') {
+        this._renderAerialUnit(ctx, world, item);
       }
     }
 
-    // 3. Render active combat projectiles
+    // 3. Render active combat projectiles & signature tower effects (splash, cryo beam, chain lightning)
     const combatSys = world.getResource('combatSystem');
     if (combatSys) {
       for (const proj of combatSys.getActiveProjectiles()) {
+        if (proj.progress < 0) continue;
         const curQ = proj.fromQ + (proj.toQ - proj.fromQ) * proj.progress;
         const curR = proj.fromR + (proj.toR - proj.fromR) * proj.progress;
         const scr = this.grid.gridToScreen(curQ, curR, 1.5, this.camera);
@@ -286,6 +304,46 @@ export class IsometricRenderer {
         ctx.arc(scr.x, scr.y - Math.round(Math.sin(proj.progress * Math.PI) * 18), 5, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
+      }
+
+      if (typeof combatSys.getActiveEffects === 'function') {
+        for (const fx of combatSys.getActiveEffects()) {
+          const alpha = Math.max(0.1, 1.0 - fx.progress);
+          ctx.save();
+          if (fx.kind === 'splash') {
+            const scr = this.grid.gridToScreen(fx.q, fx.r, 1.2, this.camera);
+            ctx.strokeStyle = `rgba(251, 191, 36, ${alpha})`;
+            ctx.fillStyle = `rgba(245, 158, 11, ${alpha * 0.25})`;
+            ctx.lineWidth = 2;
+            const rPx = Math.round((14 + fx.progress * 26) * this.camera.zoom);
+            ctx.beginPath();
+            ctx.ellipse(scr.x, scr.y, rPx, Math.round(rPx * 0.55), 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          } else if (fx.kind === 'cryo_beam') {
+            const p0 = this.grid.gridToScreen(fx.fromQ, fx.fromR, 1.4, this.camera);
+            const p1 = this.grid.gridToScreen(fx.toQ, fx.toR, 1.3, this.camera);
+            ctx.strokeStyle = `rgba(125, 211, 252, ${alpha})`;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(p0.x, p0.y - 10);
+            ctx.lineTo(p1.x, p1.y - 6);
+            ctx.stroke();
+          } else if (fx.kind === 'chain_arc') {
+            const p0 = this.grid.gridToScreen(fx.fromQ, fx.fromR, 1.4, this.camera);
+            const p1 = this.grid.gridToScreen(fx.toQ, fx.toR, 1.4, this.camera);
+            const midX = (p0.x + p1.x) * 0.5 + Math.sin(fx.progress * 18) * 6;
+            const midY = (p0.y + p1.y) * 0.5 - 10;
+            ctx.strokeStyle = `rgba(216, 180, 254, ${alpha})`;
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(p0.x, p0.y - 8);
+            ctx.lineTo(midX, midY);
+            ctx.lineTo(p1.x, p1.y - 8);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
       }
     }
 
@@ -512,6 +570,22 @@ export class IsometricRenderer {
         ctx.lineTo(center.x, center.y - 10);
         ctx.stroke();
       }
+    } else if (structure.structureType === 'outpost') {
+      // Outpost Relay anchor pylon + stabilizing ring
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.42)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(center.x, center.y - 2, Math.round(32 * z), Math.round(16 * z), 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#34d399';
+      ctx.beginPath();
+      ctx.moveTo(center.x, center.y - Math.round(23 * z));
+      ctx.lineTo(center.x + Math.round(9 * z), center.y - Math.round(11 * z));
+      ctx.lineTo(center.x, center.y - Math.round(3 * z));
+      ctx.lineTo(center.x - Math.round(9 * z), center.y - Math.round(11 * z));
+      ctx.closePath();
+      ctx.fill();
     } else {
       ctx.fillRect(
         center.x - Math.round(8 * z),
@@ -521,6 +595,70 @@ export class IsometricRenderer {
       );
     }
 
+    ctx.restore();
+  }
+
+  _renderAerialUnit(ctx, world, item) {
+    const { id, q, r, elevation, aerial } = item;
+    const groundPt = this.grid.gridToScreen(q, r, 1.0, this.camera);
+    const skyPt = this.grid.gridToScreen(q, r, elevation || 2.25, this.camera);
+    const faction = FACTIONS[aerial.faction] || FACTIONS.sun;
+    const health = world.getComponent(id, 'Health');
+    const z = this.camera.zoom;
+
+    ctx.save();
+    // 1. Sky shadow on surface / void plane
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.45)';
+    ctx.beginPath();
+    ctx.ellipse(groundPt.x, groundPt.y, Math.round(12 * z), Math.round(6 * z), 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2. Winged / Warship silhouette at sky altitude
+    const x = skyPt.x;
+    const y = skyPt.y - Math.round(6 * z);
+    ctx.fillStyle = faction.primaryColor;
+    ctx.strokeStyle = aerial.owner === 'enemy' ? '#f43f5e' : '#ffffff';
+    ctx.lineWidth = 1.75;
+
+    if (aerial.unitType === 'gargoyle') {
+      // Swept-wing Gargoyle striker silhouette
+      ctx.beginPath();
+      ctx.moveTo(x, y - Math.round(12 * z));
+      ctx.lineTo(x + Math.round(15 * z), y - Math.round(3 * z));
+      ctx.lineTo(x + Math.round(5 * z), y + Math.round(6 * z));
+      ctx.lineTo(x, y + Math.round(2 * z));
+      ctx.lineTo(x - Math.round(5 * z), y + Math.round(6 * z));
+      ctx.lineTo(x - Math.round(15 * z), y - Math.round(3 * z));
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      // Man O' War / Floating Warship hull + solar sail silhouette
+      ctx.beginPath();
+      ctx.moveTo(x, y - Math.round(14 * z));
+      ctx.lineTo(x + Math.round(13 * z), y - Math.round(2 * z));
+      ctx.lineTo(x + Math.round(9 * z), y + Math.round(6 * z));
+      ctx.lineTo(x - Math.round(9 * z), y + Math.round(6 * z));
+      ctx.lineTo(x - Math.round(13 * z), y - Math.round(2 * z));
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // 3. Health bar & unit name label
+    if (health) {
+      const pct = Math.max(0, Math.min(1, health.hp / Math.max(1, health.maxHp)));
+      const bw = Math.round(24 * z);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.fillRect(x - Math.round(bw / 2), y - Math.round(19 * z), bw, 3);
+      ctx.fillStyle = aerial.owner === 'enemy' ? '#f43f5e' : '#34d399';
+      ctx.fillRect(x - Math.round(bw / 2), y - Math.round(19 * z), Math.round(bw * pct), 3);
+    }
+
+    ctx.font = 'bold 10px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fef08a';
+    ctx.fillText(`🦅 ${aerial.name}`, x, y - Math.round(22 * z));
     ctx.restore();
   }
 
@@ -606,12 +744,18 @@ export class IsometricRenderer {
       return;
     }
 
-    if (['generator', 'workshop', 'tower', 'barricade', 'altar'].includes(activeTool)) {
+    if (['generator', 'workshop', 'tower', 'barricade', 'altar', 'outpost'].includes(activeTool)) {
       const check = canConstructStructure(world, this.grid, q, r, activeTool, 'player');
       const poly = this.grid.getTilePolygon(q, r, 1, this.camera, 0.92);
       const fill = check.valid ? 'rgba(56, 189, 248, 0.35)' : 'rgba(248, 113, 113, 0.35)';
       const stroke = check.valid ? '#38bdf8' : '#f87171';
       this._drawPolygon(ctx, poly, fill, stroke, 2);
+      return;
+    }
+
+    if (activeTool === 'aerial') {
+      const poly = this.grid.getTilePolygon(q, r, 2.25, this.camera, 0.94);
+      this._drawPolygon(ctx, poly, 'rgba(250, 204, 21, 0.32)', '#facc15', 2);
       return;
     }
 
@@ -692,6 +836,15 @@ export class IsometricRenderer {
       const y = Math.round(cy + pos.r * scale * 0.75);
       ctx.fillStyle = '#38bdf8';
       ctx.fillRect(x - 1, y - 1, 3, 3);
+    }
+
+    for (const id of world.query(['Position', 'AerialUnit'])) {
+      const pos = world.getComponent(id, 'Position');
+      const au = world.getComponent(id, 'AerialUnit');
+      const x = Math.round(cx + (pos.q + pos.r * 0.5) * scale);
+      const y = Math.round(cy + pos.r * scale * 0.75);
+      ctx.fillStyle = au.owner === 'enemy' ? '#fb7185' : '#fde047';
+      ctx.fillRect(x - 2, y - 2, 5, 5);
     }
 
     for (const id of world.query(['Position', 'Priest'])) {

@@ -21,8 +21,8 @@ export const DEFAULT_STEER_CONFIG = {
 };
 
 export const GATE_META = {
-  "currentGate": "G10",
-  "gateStatus": "approved",
+  "currentGate": "G11",
+  "gateStatus": "awaiting_user_approval",
   "completedGates": [
     "G0",
     "G1",
@@ -36,7 +36,7 @@ export const GATE_META = {
     "G9",
     "G10"
   ],
-  "gateName": "Online Multiplayer Room Adapter, Elemental Fury Active Spells & Custom Archipelago Map Editor"
+  "gateName": "Authentic NetStorm Faction Unit Roster, Outpost Bridge Relays & Mobile Aerial Siege Units"
 };
 
 export const steerConfig = {

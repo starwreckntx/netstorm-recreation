@@ -16,7 +16,7 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NetStorm: Islands at War — Live Gate G10 Approval &amp; Steer Render</title>
+  <title>NetStorm: Islands at War — Live Gate G11 Approval &amp; Steer Render</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
 </head>
 <body class="bg-transparent text-[var(--foreground)] antialiased p-2 select-none">
@@ -25,9 +25,9 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
     <div class="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-[var(--border)]">
       <div class="flex flex-wrap items-center gap-1.5">
         <span id="gate-status-pill" class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-amber-500/20 text-amber-400 border border-amber-500/40">
-          ⏸ AWAITING GATE G10 APPROVAL
+          ⏸ AWAITING GATE G11 APPROVAL
         </span>
-        <button id="btn-approve-gate" class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 hover:bg-emerald-500/30 cursor-pointer" title="Mark Gate G10 Approved">
+        <button id="btn-approve-gate" class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 hover:bg-emerald-500/30 cursor-pointer" title="Mark Gate G11 Approved">
           ✓ Approve Gate
         </button>
         <button id="btn-steer-rebuild" class="px-2 py-0.5 rounded text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/50 hover:bg-sky-500/30 cursor-pointer" title="Apply Steer &amp; Rebuild Active Scenario">
@@ -43,7 +43,7 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
           ⏪ Restore Checkpoint
         </button>
         <span class="text-xs text-[var(--muted-foreground)] hidden sm:inline" id="gate-focus-desc">
-          All 11 Gates (G0–G10) Live
+          Gates G0–G11 Live (Gate Set II Open)
         </span>
       </div>
 
@@ -61,7 +61,8 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
         </select>
 
         <select id="gate-Preset-select" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded px-2 py-1 text-xs" title="Inspect Gate">
-          <option value="ALL">G0–G10: Full Build</option>
+          <option value="ALL">G0–G11: Full Build</option>
+          <option value="G11">G11: Aerial Siege Units, Outpost Relays &amp; 4-Fury Roster</option>
           <option value="G10">G10: Fury Spells, Room Sync &amp; Map Sculptor</option>
           <option value="G9">G9: AI Siege, Tutorial &amp; Snapshots</option>
           <option value="G8">G8: WebGL2 &amp; Campaigns</option>
@@ -121,6 +122,8 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
         <button class="tool-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-medium text-xs" data-tool="tower">[4] Tower</button>
         <button class="tool-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-medium text-xs" data-tool="barricade">[5] Barrier</button>
         <button class="tool-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-medium text-xs" data-tool="altar">[6] Altar</button>
+        <button class="tool-btn px-2 py-1 rounded border border-teal-500/40 bg-teal-500/10 font-medium text-xs" data-tool="outpost" title="Build Outpost Relay (Stabilizes Bridges &amp; Extends Territory without Preexisting Energy) [7]">[7] Outpost Relay (80💎)</button>
+        <button id="btn-spawn-aerial" class="tool-btn px-2 py-1 rounded border border-yellow-500/40 bg-yellow-500/10 font-medium text-xs" data-tool="aerial" title="Launch Aerial Siege Unit (Man O' War / Gargoyle) across Sky Void [8]">🦅 [8] Man O' War (160💎)</button>
         <button class="tool-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-medium text-xs" data-tool="priest">[P] Move Priest</button>
         <button id="btn-cast-spell" class="tool-btn px-2 py-1 rounded border border-amber-500/40 bg-amber-500/10 font-medium text-xs" data-tool="spell" title="Cast Active Elemental Fury Spell [F]">⚡ Cast Fury Spell [F]</button>
         <button id="btn-cycle-sculpt" class="tool-btn px-2 py-1 rounded border border-emerald-500/40 bg-emerald-500/10 font-medium text-xs" data-tool="sculpt" title="Sculpt Custom Floating Island Terrain, Rim Anchors &amp; Storm Geysers [M]">🗺️ Sculpt Island (<span id="sculpt-brush-label">paint</span>)</button>
@@ -136,6 +139,9 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
         </span>
         <span class="px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">
           🤖 Golems: <strong id="hud-golems">1</strong>
+        </span>
+        <span class="px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">
+          🦅 Aerial: <strong id="hud-aerial">0</strong>
         </span>
         <span class="px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">
           🏆 <strong id="hud-sacrifices">0</strong>
@@ -177,6 +183,9 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
         <button id="btn-demo-bridge" style="background: rgba(14,116,144,0.88); color: #fff; border: 1px solid rgba(56,189,248,0.5); border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: 600; cursor: pointer;">
           🌉 Auto-Span Bridge Demo
         </button>
+        <button id="btn-demo-aerial" style="background: rgba(16,185,129,0.88); color: #fff; border: 1px solid rgba(52,211,153,0.5); border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: 600; cursor: pointer;">
+          🦅 Launch Aerial &amp; Outpost
+        </button>
         <button id="btn-demo-ai-step" style="background: rgba(180,83,9,0.88); color: #fff; border: 1px solid rgba(251,191,36,0.5); border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: 600; cursor: pointer;">
           🤖 Step AI Siege Planner
         </button>
@@ -190,10 +199,10 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
     <div class="flex flex-wrap items-center justify-between gap-2 mt-2 pt-1.5 border-t border-[var(--border)] text-xs text-[var(--muted-foreground)]">
       <div class="truncate">
         <strong class="text-[var(--foreground)]" id="cursor-coords">(0, 0)</strong> —
-        <span id="tile-inspector">Cast Elemental Fury Spells [F], Sculpt Custom Islands [M], or Sync Rooms across tabs!</span>
+        <span id="tile-inspector">Build Outpost Relays [7], Launch Aerial Siege Units (Man O' War / Gargoyle) [8], or Cast Fury Spells [F]!</span>
       </div>
       <div class="font-mono text-xs text-sky-400 truncate" id="lockstep-log-preview">
-        [Tick 0] Gate G10 Ready for Approval
+        [Tick 0] Gate G11 Ready for Approval
       </div>
     </div>
   </div>
@@ -206,7 +215,8 @@ HTML_TEMPLATE_TAIL = """
 if (typeof window !== "undefined" && window.netstormSession) {
   const descEl = document.getElementById("gate-focus-desc");
   const gateDescriptions = {
-    ALL: "All 11 Gates (G0–G10) Live",
+    ALL: "Gates G0–G11 Live (Gate Set II Open)",
+    G11: "G11: Aerial Siege Units (Man O' War / Gargoyle), Outpost Relays & 4-Fury Roster",
     G10: "G10: Elemental Fury Active Spells, Room Sync & Custom Map Sculptor",
     G9: "G9: AI Bridge & Siege Planner, 5-Step Tutorial & State Snapshots",
     G8: "G8: WebGL2 GPU Storm Shaders, 3 Campaign Missions & 4-Fury VFX",
@@ -236,6 +246,33 @@ if (typeof window !== "undefined" && window.netstormSession) {
     const banner = document.getElementById("event-banner");
     if (banner) {
       banner.textContent = "🌉 Placed Tetris Bridge Span & Advanced Tutorial Steps 1–2!";
+      banner.classList.remove("hidden");
+    }
+  });
+
+  document.getElementById("btn-demo-aerial")?.addEventListener("click", () => {
+    const s = window.netstormSession;
+    s.bridgeSystem.placePiece(s.world, -4, 3, { owner: "player", free: true, instantSolid: false });
+    s.lockstep.issueCommand("BUILD_STRUCTURE", {
+      q: -4,
+      r: 3,
+      structureType: "outpost",
+      faction: s.steerConfig.defaultFaction || "sun",
+      free: true,
+    }, "player");
+    s.lockstep.issueCommand("SPAWN_AERIAL", {
+      faction: "sun",
+      unitType: "man_o_war",
+      free: true,
+    }, "player");
+    s.lockstep.issueCommand("SPAWN_AERIAL", {
+      faction: "wind",
+      unitType: "gargoyle",
+      free: true,
+    }, "player");
+    const banner = document.getElementById("event-banner");
+    if (banner) {
+      banner.textContent = "🦅 Built Outpost Relay at (-4,3) & Launched Sun Man O' War + Wind Gargoyle Squadron!";
       banner.classList.remove("hidden");
     }
   });
