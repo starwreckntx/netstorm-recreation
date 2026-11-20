@@ -17,6 +17,20 @@ export const ASSET_MANIFEST = {
   'atlas:structures_wind': { category: 'structure', essential: false, width: 64, height: 64 },
   'atlas:structures_rain': { category: 'structure', essential: false, width: 64, height: 64 },
   'atlas:structures_thunder': { category: 'structure', essential: false, width: 64, height: 64 },
+  // Horizon G8 — Sample-based OGG audio assets
+  'sfx:bridge_place': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/bridge_place.ogg' },
+  'sfx:bridge_crumble': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/bridge_crumble.ogg' },
+  'sfx:structure_build': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/structure_build.ogg' },
+  'sfx:shard_chime': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/shard_chime.ogg' },
+  'sfx:combat_stone': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/combat_stone.ogg' },
+  'sfx:combat_wind': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/combat_wind.ogg' },
+  'sfx:combat_rain': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/combat_rain.ogg' },
+  'sfx:combat_thunder': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/combat_thunder.ogg' },
+  'sfx:warden_stun': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/warden_stun.ogg' },
+  'sfx:altar_binding': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/altar_binding.ogg' },
+  'sfx:tech_unlock': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/tech_unlock.ogg' },
+  'sfx:spell_cast': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/spell_cast.ogg' },
+  'sfx:aerial_launch': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/aerial_launch.ogg' },
 };
 
 export class AssetManager {
@@ -24,15 +38,102 @@ export class AssetManager {
     this.manifest = { ...ASSET_MANIFEST };
     this.cache = new Map();
     this.atlasRegions = new Map();
+    this.audioBuffers = new Map();
+    this.audioLoadPromises = new Map();
     this.loadStats = {
       preloaded: 0,
       lazyLoaded: 0,
       cacheHits: 0,
+      audioDecoded: 0,
+      audioCacheHits: 0,
+      audioFailed: 0,
     };
   }
 
   /**
-   * Preloads all essential assets and builds offscreen sprite atlas descriptors (Design §8.1).
+   * Returns an audio sample descriptor from the manifest/cache (synchronous).
+   */
+  getAudioSampleDescriptor(assetId) {
+    const spec = this.manifest[assetId];
+    if (!spec || spec.category !== 'audio') return null;
+    if (this.cache.has(assetId)) {
+      this.loadStats.audioCacheHits += 1;
+      return this.cache.get(assetId);
+    }
+    const entry = this._createAudioEntry(assetId, spec);
+    this.cache.set(assetId, entry);
+    this.loadStats.lazyLoaded += 1;
+    return entry;
+  }
+
+  getDecodedAudioBuffer(assetId) {
+    return this.audioBuffers.get(assetId) || null;
+  }
+
+  setDecodedAudioBuffer(assetId, audioBuffer) {
+    if (!assetId || !audioBuffer) return false;
+    this.audioBuffers.set(assetId, audioBuffer);
+    const entry = this.cache.get(assetId);
+    if (entry) {
+      entry.decoded = true;
+    }
+    this.loadStats.audioDecoded += 1;
+    return true;
+  }
+
+  /**
+   * Fetches and decodes an OGG audio sample into an AudioBuffer via Web Audio API.
+   * Safe in headless JSC (returns descriptor without throwing when fetch/AudioContext are absent).
+   */
+  async loadAudioSample(assetId, audioCtx = null) {
+    const entry = this.getAudioSampleDescriptor(assetId);
+    if (!entry) return null;
+
+    if (this.audioBuffers.has(assetId)) {
+      this.loadStats.audioCacheHits += 1;
+      return this.audioBuffers.get(assetId);
+    }
+    if (!audioCtx || typeof fetch !== 'function' || typeof audioCtx.decodeAudioData !== 'function') {
+      return entry;
+    }
+    if (this.audioLoadPromises.has(assetId)) {
+      return this.audioLoadPromises.get(assetId);
+    }
+
+    const promise = (async () => {
+      try {
+        const resp = await fetch(entry.url);
+        if (!resp || !resp.ok) {
+          throw new Error(`HTTP ${resp ? resp.status : 'error'} loading ${entry.url}`);
+        }
+        const arrBuf = await resp.arrayBuffer();
+        const decoded = await audioCtx.decodeAudioData(arrBuf);
+        this.setDecodedAudioBuffer(assetId, decoded);
+        return decoded;
+      } catch (_err) {
+        this.loadStats.audioFailed += 1;
+        return null;
+      } finally {
+        this.audioLoadPromises.delete(assetId);
+      }
+    })();
+
+    this.audioLoadPromises.set(assetId, promise);
+    return promise;
+  }
+
+  /**
+   * Preloads and decodes all essential OGG audio samples in parallel.
+   */
+  preloadAudioSamples(audioCtx = null) {
+    const audioIds = Object.entries(this.manifest)
+      .filter(([, spec]) => spec.category === 'audio' && spec.essential)
+      .map(([id]) => id);
+    return Promise.all(audioIds.map((id) => this.loadAudioSample(id, audioCtx)));
+  }
+
+  /**
+   * Preloads all essential assets and builds offscreen sprite atlas & audio descriptors (Design §8.1).
    */
   preloadEssential() {
     const loadedIds = [];
@@ -41,15 +142,30 @@ export class AssetManager {
     for (const [id, spec] of Object.entries(this.manifest)) {
       if (!spec.essential) continue;
       if (!this.cache.has(id)) {
-        const assetRecord = this._createAtlasEntry(id, spec, offsetX);
-        offsetX += spec.width;
-        this.cache.set(id, assetRecord);
+        if (spec.category === 'audio') {
+          this.cache.set(id, this._createAudioEntry(id, spec));
+        } else {
+          const assetRecord = this._createAtlasEntry(id, spec, offsetX);
+          offsetX += spec.width;
+          this.cache.set(id, assetRecord);
+        }
         this.loadStats.preloaded += 1;
       }
       loadedIds.push(id);
     }
 
     return loadedIds;
+  }
+
+  _createAudioEntry(id, spec) {
+    return {
+      id,
+      category: 'audio',
+      format: spec.format || 'ogg',
+      url: spec.url,
+      decoded: this.audioBuffers.has(id),
+      loadedAt: Date.now(),
+    };
   }
 
   /**

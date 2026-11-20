@@ -112,7 +112,7 @@ export function createDriftspireSession(options = {}) {
   });
   const mapEditor = new MapEditorSystem(grid);
   mapEditor.init(world);
-  const audioSystem = new WebAudioSystem();
+  const audioSystem = new WebAudioSystem({ assetManager });
   const webglPipeline = new WebGLStormPipeline(grid, {
     canvas: options.fxCanvas || null,
   });
@@ -528,6 +528,13 @@ function mountBrowserUI(session) {
       const deg = activeSession.grid.topology === 'hex-isometric' ? step * 60 : step * 90;
       rotLbl.textContent = `Rot: ${deg}°`;
     }
+    const audioCheck = document.getElementById('steer-audio');
+    if (audioCheck) audioCheck.checked = steerConfig.audioEnabled !== false;
+    const sfxVolInput = document.getElementById('steer-sfx-volume');
+    const sfxVolLbl = document.getElementById('lbl-sfx-volume');
+    const curSfxVol = steerConfig.sfxVolume !== undefined ? Number(steerConfig.sfxVolume) : 0.75;
+    if (sfxVolInput) sfxVolInput.value = String(curSfxVol);
+    if (sfxVolLbl) sfxVolLbl.textContent = String(Math.round(curSfxVol * 100));
     const cliBox = document.getElementById('steer-cli-preview');
     if (cliBox) {
       cliBox.textContent = `python3 scripts/gate.py steer --set gridTopology=${steerConfig.gridTopology} --set defaultFaction=${steerConfig.defaultFaction} --set aiDifficulty=${steerConfig.aiDifficulty || 'standard'} --set activeScenario=${steerConfig.activeScenario || 'mission_1_stone_haven'}`;
@@ -586,8 +593,33 @@ function mountBrowserUI(session) {
     syncSteerHud();
   });
 
+  const unlockAudioOnce = () => {
+    if (activeSession?.audioSystem) {
+      activeSession.audioSystem.unlock(activeSession.assetManager);
+    }
+  };
+  window.addEventListener('pointerdown', unlockAudioOnce, { once: true });
+  window.addEventListener('keydown', unlockAudioOnce, { once: true });
+
   document.getElementById('steer-audio')?.addEventListener('change', (e) => {
-    updateSteerConfig({ audioEnabled: Boolean(e.target.checked) });
+    const enabled = Boolean(e.target.checked);
+    updateSteerConfig({ audioEnabled: enabled });
+    if (activeSession?.audioSystem) {
+      activeSession.audioSystem.setMuted(!enabled);
+      if (enabled) activeSession.audioSystem.unlock(activeSession.assetManager);
+    }
+    syncSteerHud();
+    showBanner(`🔊 Sampled OGG Audio: ${enabled ? 'UNMUTED' : 'MUTED'}`);
+  });
+
+  document.getElementById('steer-sfx-volume')?.addEventListener('input', (e) => {
+    const v = Math.max(0, Math.min(1, Number(e.target.value)));
+    updateSteerConfig({ sfxVolume: v });
+    if (activeSession?.audioSystem) {
+      activeSession.audioSystem.setSfxVolume(v);
+      activeSession.audioSystem.unlock(activeSession.assetManager);
+    }
+    syncSteerHud();
   });
 
   document.getElementById('btn-save-checkpoint')?.addEventListener('click', () => {

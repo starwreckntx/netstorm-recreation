@@ -12,6 +12,7 @@ export const DEFAULT_STEER_CONFIG = {
   "startingAetherShards": 750,
   "cameraZoomDefault": 1.0,
   "audioEnabled": true,
+  "sfxVolume": 0.75,
   "webglShadersEnabled": true,
   "stormIntensity": 1.0,
   "activeScenario": "mission_1_stone_haven",
@@ -21,8 +22,8 @@ export const DEFAULT_STEER_CONFIG = {
 };
 
 export const GATE_META = {
-  "currentGate": "G14",
-  "gateStatus": "approved",
+  "currentGate": "H8",
+  "gateStatus": "awaiting_user_approval",
   "completedGates": [
     "G0",
     "G1",
@@ -40,7 +41,7 @@ export const GATE_META = {
     "G13",
     "G14"
   ],
-  "gateName": "WebRTC Signaling & Matchmaking Lobby, Spectator Replay Theater & Performance Telemetry"
+  "gateName": "Horizon G8 \u2014 Audio Foundation (Sample-Based OGG Playback & Master SFX Controls)"
 };
 
 export const steerConfig = {

@@ -1,42 +1,54 @@
-// Web Audio API Soundscape & Event Synthesizer — Design §9.1–9.3
-// Synthesizes procedural sound effects and Squall atmospheric music via Web Audio API
-// in the browser, while maintaining a deterministic cue log for headless JSC verification.
+// Web Audio API Sample-Based Soundscape — Horizon G8 Audio Foundation (Design §9.1–9.3)
+// Plays decoded OGG audio samples via AssetManager + AudioBufferSourceNode routed through
+// a master SFX GainNode controlled by steerConfig.sfxVolume and steerConfig.audioEnabled.
+// Maintains a deterministic cue log for headless JavaScriptCore (jsc) verification.
 
 import { steerConfig } from '../config/steerConfig.js';
 
-export const SOUND_CUE_PRESETS = {
-  bridge_place: { type: 'triangle', freqStart: 280, freqEnd: 420, duration: 0.14, gain: 0.22 },
-  bridge_crumble: { type: 'sawtooth', freqStart: 160, freqEnd: 55, duration: 0.35, gain: 0.25 },
-  crystal_chime: { type: 'sine', freqStart: 587.33, freqEnd: 880, duration: 0.18, gain: 0.18 },
-  structure_build: { type: 'triangle', freqStart: 220, freqEnd: 330, duration: 0.22, gain: 0.25 },
-  combat_stone: { type: 'sawtooth', freqStart: 190, freqEnd: 70, duration: 0.2, gain: 0.2 },
-  combat_wind: { type: 'sine', freqStart: 640, freqEnd: 320, duration: 0.12, gain: 0.16 },
-  combat_rain: { type: 'triangle', freqStart: 520, freqEnd: 260, duration: 0.15, gain: 0.18 },
-  combat_thunder: { type: 'sawtooth', freqStart: 420, freqEnd: 95, duration: 0.24, gain: 0.24 },
-  warden_stun: { type: 'sine', freqStart: 440, freqEnd: 146.83, duration: 0.45, gain: 0.3 },
-  altar_binding: { type: 'sawtooth', freqStart: 110, freqEnd: 440, duration: 0.75, gain: 0.35 },
-  tech_unlock: { type: 'triangle', freqStart: 330, freqEnd: 660, duration: 0.4, gain: 0.28 },
+export const SOUND_SAMPLE_MAP = {
+  bridge_place: { assetId: 'sfx:bridge_place', gain: 0.72, rateJitter: 0.04 },
+  bridge_crumble: { assetId: 'sfx:bridge_crumble', gain: 0.80, rateJitter: 0.05 },
+  crystal_chime: { assetId: 'sfx:shard_chime', gain: 0.62, rateJitter: 0.06 },
+  structure_build: { assetId: 'sfx:structure_build', gain: 0.76, rateJitter: 0.03 },
+  combat_stone: { assetId: 'sfx:combat_stone', gain: 0.78, rateJitter: 0.05 },
+  combat_wind: { assetId: 'sfx:combat_wind', gain: 0.68, rateJitter: 0.06 },
+  combat_rain: { assetId: 'sfx:combat_rain', gain: 0.70, rateJitter: 0.05 },
+  combat_thunder: { assetId: 'sfx:combat_thunder', gain: 0.82, rateJitter: 0.06 },
+  warden_stun: { assetId: 'sfx:warden_stun', gain: 0.86, rateJitter: 0.02 },
+  altar_binding: { assetId: 'sfx:altar_binding', gain: 0.92, rateJitter: 0.0 },
+  tech_unlock: { assetId: 'sfx:tech_unlock', gain: 0.78, rateJitter: 0.0 },
+  spell_cast: { assetId: 'sfx:spell_cast', gain: 0.84, rateJitter: 0.04 },
+  aerial_launch: { assetId: 'sfx:aerial_launch', gain: 0.74, rateJitter: 0.04 },
 };
+
+// Backwards-compatible alias for existing introspection/tests
+export const SOUND_CUE_PRESETS = SOUND_SAMPLE_MAP;
 
 export class WebAudioSystem {
   constructor(options = {}) {
     this.name = 'WebAudioSystem';
-    this.sfxVolume = options.sfxVolume ?? 0.75;
+    this.sfxVolume = options.sfxVolume ?? (steerConfig.sfxVolume ?? 0.75);
     this.musicVolume = options.musicVolume ?? 0.4;
-    this.maxSimultaneousSounds = options.maxSimultaneousSounds ?? 8;
+    this.maxSimultaneousSounds = options.maxSimultaneousSounds ?? 12;
     this.activeSoundCount = 0;
     this.playedCues = [];
-    this.audioCtx = null;
+    this.audioCtx = options.audioCtx || null;
+    this.masterSfxGain = null;
+    this.assetManager = options.assetManager || null;
+    this.samplePreloadRequested = false;
   }
 
   init(world) {
     world.setResource('audioSystem', this);
+    if (!this.assetManager) {
+      this.assetManager = world.getResource('assetManager') || null;
+    }
 
     world.on('bridge:changed', (payload) => {
       if (payload.type === 'placed') {
-        this.playCue('bridge_place', { owner: payload.owner });
+        this.playCue('bridge_place', { owner: payload.owner, coords: payload.coords });
       } else if (payload.type === 'destroyed') {
-        this.playCue('bridge_crumble', { reason: payload.reason });
+        this.playCue('bridge_crumble', { reason: payload.reason, q: payload.q, r: payload.r });
       }
     });
 
@@ -48,13 +60,17 @@ export class WebAudioSystem {
 
     world.on('structure:changed', (payload) => {
       if (payload.type === 'constructed') {
-        this.playCue('structure_build', { structureType: payload.structureType });
+        this.playCue('structure_build', {
+          structureType: payload.structureType,
+          q: payload.q,
+          r: payload.r,
+        });
       }
     });
 
     world.on('combat:fired', (payload) => {
       const cueKey = `combat_${payload.faction || 'stone'}`;
-      this.playCue(SOUND_CUE_PRESETS[cueKey] ? cueKey : 'combat_stone', payload);
+      this.playCue(SOUND_SAMPLE_MAP[cueKey] ? cueKey : 'combat_stone', payload);
     });
 
     world.on('warden:stunned', (payload) => {
@@ -68,11 +84,35 @@ export class WebAudioSystem {
     world.on('tech:unlocked', (payload) => {
       this.playCue('tech_unlock', payload);
     });
+
+    world.on('spell:cast', (payload) => {
+      this.playCue('spell_cast', payload);
+    });
+
+    world.on('aerial:spawned', (payload) => {
+      this.playCue('aerial_launch', payload);
+    });
+  }
+
+  getEffectiveSfxVolume() {
+    if (!steerConfig.audioEnabled) return 0;
+    const cfgVol = steerConfig.sfxVolume !== undefined ? Number(steerConfig.sfxVolume) : this.sfxVolume;
+    if (!Number.isFinite(cfgVol)) return this.sfxVolume;
+    return Math.max(0, Math.min(1, cfgVol));
   }
 
   setSfxVolume(volume) {
-    this.sfxVolume = Math.max(0, Math.min(1, Number(volume)));
+    const clamped = Math.max(0, Math.min(1, Number(volume)));
+    this.sfxVolume = clamped;
+    steerConfig.sfxVolume = clamped;
+    this._syncMasterGain();
     return this.sfxVolume;
+  }
+
+  setMuted(muted) {
+    steerConfig.audioEnabled = !muted;
+    this._syncMasterGain();
+    return !steerConfig.audioEnabled;
   }
 
   setMusicVolume(volume) {
@@ -80,9 +120,19 @@ export class WebAudioSystem {
     return this.musicVolume;
   }
 
+  _syncMasterGain() {
+    if (this.masterSfxGain && this.masterSfxGain.gain) {
+      const vol = this.getEffectiveSfxVolume();
+      if (typeof this.masterSfxGain.gain.setValueAtTime === 'function' && this.audioCtx) {
+        this.masterSfxGain.gain.setValueAtTime(vol, this.audioCtx.currentTime || 0);
+      } else {
+        this.masterSfxGain.gain.value = vol;
+      }
+    }
+  }
+
   _ensureAudioContext() {
-    if (this.audioCtx) return this.audioCtx;
-    if (typeof window !== 'undefined') {
+    if (!this.audioCtx && typeof window !== 'undefined') {
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (Ctx) {
         try {
@@ -92,23 +142,60 @@ export class WebAudioSystem {
         }
       }
     }
+
+    if (this.audioCtx && !this.masterSfxGain && typeof this.audioCtx.createGain === 'function') {
+      this.masterSfxGain = this.audioCtx.createGain();
+      this._syncMasterGain();
+      if (this.audioCtx.destination) {
+        this.masterSfxGain.connect(this.audioCtx.destination);
+      }
+    }
+
     return this.audioCtx;
   }
 
+  /**
+   * Unlocks Web Audio on first user interaction and preloads all OGG samples via AssetManager.
+   */
+  unlock(assetManager = this.assetManager) {
+    if (assetManager) this.assetManager = assetManager;
+    const ctx = this._ensureAudioContext();
+    if (!ctx) return false;
+    if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+      ctx.resume().catch(() => {});
+    }
+    this._syncMasterGain();
+    if (this.assetManager && !this.samplePreloadRequested && typeof this.assetManager.preloadAudioSamples === 'function') {
+      this.samplePreloadRequested = true;
+      this.assetManager.preloadAudioSamples(ctx);
+    }
+    return true;
+  }
+
   playCue(cueName, metadata = {}) {
-    if (!steerConfig.audioEnabled || this.sfxVolume <= 0) {
+    const masterVol = this.getEffectiveSfxVolume();
+    if (masterVol <= 0) {
       return false;
     }
 
-    const preset = SOUND_CUE_PRESETS[cueName] || SOUND_CUE_PRESETS.bridge_place;
+    const spec = SOUND_SAMPLE_MAP[cueName] || SOUND_SAMPLE_MAP.bridge_place;
     if (this.activeSoundCount >= this.maxSimultaneousSounds) {
       return false;
     }
 
+    const descriptor = this.assetManager
+      ? this.assetManager.getAudioSampleDescriptor(spec.assetId)
+      : { id: spec.assetId, url: `assets/audio/${cueName}.ogg`, format: 'ogg' };
+
+    const effectiveCueGain = Math.round(masterVol * spec.gain * 1000) / 1000;
     const record = {
       cueName,
-      preset,
-      volume: Math.round(this.sfxVolume * preset.gain * 1000) / 1000,
+      sampleAssetId: spec.assetId,
+      sampleUrl: descriptor ? descriptor.url : `assets/audio/${cueName}.ogg`,
+      format: descriptor ? descriptor.format : 'ogg',
+      playbackMode: 'sample_ogg',
+      preset: spec,
+      volume: effectiveCueGain,
       metadata,
     };
     this.playedCues.push(record);
@@ -117,32 +204,54 @@ export class WebAudioSystem {
     }
 
     const ctx = this._ensureAudioContext();
-    if (ctx && ctx.state === 'running') {
-      try {
-        this.activeSoundCount += 1;
-        const now = ctx.currentTime;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = preset.type;
-        osc.frequency.setValueAtTime(preset.freqStart, now);
-        osc.frequency.exponentialRampToValueAtTime(Math.max(20, preset.freqEnd), now + preset.duration);
-
-        gain.gain.setValueAtTime(record.volume, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + preset.duration);
-
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + preset.duration);
-        osc.onended = () => {
-          this.activeSoundCount = Math.max(0, this.activeSoundCount - 1);
-        };
-      } catch (_e) {
-        this.activeSoundCount = Math.max(0, this.activeSoundCount - 1);
+    if (ctx && ctx.state === 'running' && typeof ctx.createBufferSource === 'function') {
+      const buffer = this.assetManager ? this.assetManager.getDecodedAudioBuffer(spec.assetId) : null;
+      if (buffer) {
+        this._playBuffer(ctx, buffer, spec);
+      } else if (this.assetManager && typeof this.assetManager.loadAudioSample === 'function') {
+        // Trigger async OGG load & decode, then play immediately once decoded
+        this.assetManager.loadAudioSample(spec.assetId, ctx).then((decoded) => {
+          if (decoded && this.getEffectiveSfxVolume() > 0) {
+            this._playBuffer(ctx, decoded, spec);
+          }
+        });
       }
     }
 
     return true;
+  }
+
+  _playBuffer(ctx, buffer, spec) {
+    if (this.activeSoundCount >= this.maxSimultaneousSounds) return;
+    try {
+      this.activeSoundCount += 1;
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+
+      if (spec.rateJitter && spec.rateJitter > 0 && src.playbackRate) {
+        const jitter = 1 + (Math.random() * 2 - 1) * spec.rateJitter;
+        src.playbackRate.value = jitter;
+      }
+
+      const cueGain = ctx.createGain();
+      if (cueGain.gain) {
+        cueGain.gain.value = spec.gain;
+      }
+
+      src.connect(cueGain);
+      if (this.masterSfxGain) {
+        cueGain.connect(this.masterSfxGain);
+      } else if (ctx.destination) {
+        cueGain.connect(ctx.destination);
+      }
+
+      src.onended = () => {
+        this.activeSoundCount = Math.max(0, this.activeSoundCount - 1);
+      };
+      src.start(0);
+    } catch (_e) {
+      this.activeSoundCount = Math.max(0, this.activeSoundCount - 1);
+    }
   }
 
   getPlayedCues() {
@@ -150,6 +259,6 @@ export class WebAudioSystem {
   }
 
   update(_world, _dt) {
-    // Event-driven audio synthesis; no per-frame polling overhead required
+    this._syncMasterGain();
   }
 }

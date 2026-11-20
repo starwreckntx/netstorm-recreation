@@ -1,0 +1,257 @@
+#!/usr/bin/env python3
+"""
+Generates sculpted, multi-layered Ogg Vorbis (.ogg) audio sample assets for Driftspire
+into assets/audio/*.ogg using pure Python PCM synthesis + ffmpeg libvorbis encoding.
+"""
+
+import math
+import random
+import struct
+import subprocess
+import tempfile
+import wave
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT_DIR = ROOT / "assets" / "audio"
+FFMPEG_BIN = "/opt/homebrew/bin/ffmpeg"
+SAMPLE_RATE = 48000
+
+
+def env_ad(t, dur, attack=0.008, power=2.0):
+    if t < 0 or t > dur:
+        return 0.0
+    if t < attack:
+        return t / max(1e-6, attack)
+    rem = (dur - t) / max(1e-6, dur - attack)
+    return max(0.0, rem) ** power
+
+
+def write_ogg(name: str, samples: list[float]):
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    peak = max((abs(s) for s in samples), default=1.0)
+    scale = 0.88 / max(1.0, peak)
+    pcm = bytearray()
+    for s in samples:
+        v = max(-1.0, min(1.0, s * scale))
+        pcm += struct.pack("<h", int(v * 32767))
+
+    out_ogg = OUT_DIR / f"{name}.ogg"
+    with tempfile.NamedTemporaryFile(suffix=".wav", delete=True) as tmp:
+        with wave.open(tmp.name, "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(SAMPLE_RATE)
+            wf.writeframes(pcm)
+        subprocess.run(
+            [
+                FFMPEG_BIN,
+                "-y",
+                "-loglevel",
+                "error",
+                "-i",
+                tmp.name,
+                "-c:a",
+                "libopus",
+                "-b:a",
+                "64k",
+                str(out_ogg),
+            ],
+            check=True,
+        )
+    print(f"Generated {out_ogg.relative_to(ROOT)} ({out_ogg.stat().st_size} bytes)")
+
+
+def synth_samples(duration: float, fn, seed: int = 101):
+    rng = random.Random(seed)
+    n = int(SAMPLE_RATE * duration)
+    return [fn(i / SAMPLE_RATE, duration, rng) for i in range(n)]
+
+
+def build_all():
+    # 1. bridge_place: masonry lock + harmonic stone click
+    write_ogg(
+        "bridge_place",
+        synth_samples(
+            0.22,
+            lambda t, d, r: (
+                0.7 * math.sin(2 * math.pi * (145 * math.exp(-t * 9) + 65) * t) * env_ad(t, 0.16, 0.004, 2.2)
+                + 0.45 * math.sin(2 * math.pi * (420 + 180 * t) * t) * env_ad(t, 0.12, 0.002, 2.8)
+                + 0.3 * (r.uniform(-1, 1)) * env_ad(t, 0.05, 0.001, 3.0)
+            ),
+            seed=11,
+        ),
+    )
+
+    # 2. bridge_crumble: cracking stone + low tumbling rubble
+    write_ogg(
+        "bridge_crumble",
+        synth_samples(
+            0.48,
+            lambda t, d, r: (
+                0.65 * math.sin(2 * math.pi * (120 * math.exp(-t * 3.5) + 38) * t) * env_ad(t, d, 0.01, 1.5)
+                + 0.5 * (r.uniform(-1, 1)) * env_ad(t, d, 0.005, 1.8) * (0.5 + 0.5 * math.sin(2 * math.pi * 24 * t))
+                + 0.25 * math.sin(2 * math.pi * 210 * t) * env_ad(t, 0.09, 0.002, 2.5)
+            ),
+            seed=12,
+        ),
+    )
+
+    # 3. structure_build: anvil strike + rising Aether harmonic
+    write_ogg(
+        "structure_build",
+        synth_samples(
+            0.34,
+            lambda t, d, r: (
+                0.6 * math.sin(2 * math.pi * 196 * t) * env_ad(t, 0.22, 0.003, 2.2)
+                + 0.4 * math.sin(2 * math.pi * (293.66 + 110 * t) * t) * env_ad(t, d, 0.015, 1.8)
+                + 0.3 * math.sin(2 * math.pi * 587.33 * t) * env_ad(t, 0.28, 0.01, 2.4)
+                + 0.2 * (r.uniform(-1, 1)) * env_ad(t, 0.04, 0.001, 3.0)
+            ),
+            seed=13,
+        ),
+    )
+
+    # 4. shard_chime: crystalline Aether Shard triad shimmer
+    write_ogg(
+        "shard_chime",
+        synth_samples(
+            0.36,
+            lambda t, d, r: (
+                0.5 * math.sin(2 * math.pi * 587.33 * t) * env_ad(t, d, 0.005, 2.0)
+                + 0.4 * math.sin(2 * math.pi * 880.0 * t) * env_ad(t, d, 0.01, 2.2)
+                + 0.3 * math.sin(2 * math.pi * 1174.66 * t) * env_ad(t, d * 0.85, 0.015, 2.5)
+            ),
+            seed=14,
+        ),
+    )
+
+    # 5. combat_stone: heavy Basalt Mortar cannon thump + splash rumble
+    write_ogg(
+        "combat_stone",
+        synth_samples(
+            0.34,
+            lambda t, d, r: (
+                0.85 * math.sin(2 * math.pi * (170 * math.exp(-t * 11) + 42) * t) * env_ad(t, d, 0.003, 1.8)
+                + 0.55 * (r.uniform(-1, 1)) * env_ad(t, 0.22, 0.002, 2.2)
+            ),
+            seed=15,
+        ),
+    )
+
+    # 6. combat_wind: snappy twin Gale Repeater bolt whip
+    write_ogg(
+        "combat_wind",
+        synth_samples(
+            0.22,
+            lambda t, d, r: (
+                0.55 * math.sin(2 * math.pi * (820 * math.exp(-t * 12) + 220) * t) * env_ad(t, 0.11, 0.002, 2.2)
+                + 0.5 * math.sin(2 * math.pi * (920 * math.exp(-max(0, t - 0.08) * 12) + 240) * max(0, t - 0.08))
+                * env_ad(t - 0.08, 0.13, 0.002, 2.2)
+                + 0.25 * (r.uniform(-1, 1)) * env_ad(t, d, 0.004, 2.0)
+            ),
+            seed=16,
+        ),
+    )
+
+    # 7. combat_rain: crisp Hailcaster cryo-shard crackle
+    write_ogg(
+        "combat_rain",
+        synth_samples(
+            0.26,
+            lambda t, d, r: (
+                0.5 * math.sin(2 * math.pi * (1240 - 460 * t) * t) * env_ad(t, d, 0.003, 2.2)
+                + 0.35 * math.sin(2 * math.pi * 1680 * t) * env_ad(t, 0.16, 0.002, 3.0)
+                + 0.35 * (r.uniform(-1, 1)) * env_ad(t, 0.12, 0.002, 2.8)
+            ),
+            seed=17,
+        ),
+    )
+
+    # 8. combat_thunder: Arc Pylon chain lightning crack + electric buzz
+    write_ogg(
+        "combat_thunder",
+        synth_samples(
+            0.32,
+            lambda t, d, r: (
+                0.65 * (r.uniform(-1, 1)) * env_ad(t, 0.18, 0.001, 2.2)
+                + 0.45 * math.sin(2 * math.pi * (460 * math.exp(-t * 7) + 90) * t) * env_ad(t, d, 0.002, 1.8)
+                + 0.3 * math.sin(2 * math.pi * 140 * t) * math.sin(2 * math.pi * 45 * t) * env_ad(t, d, 0.004, 1.5)
+            ),
+            seed=18,
+        ),
+    )
+
+    # 9. warden_stun: descending ward shatter gong
+    write_ogg(
+        "warden_stun",
+        synth_samples(
+            0.55,
+            lambda t, d, r: (
+                0.65 * math.sin(2 * math.pi * (440 * math.exp(-t * 2.2) + 110) * t) * env_ad(t, d, 0.006, 1.5)
+                + 0.35 * math.sin(2 * math.pi * (660 * math.exp(-t * 2.6) + 165) * t) * env_ad(t, d * 0.8, 0.005, 1.8)
+                + 0.25 * (r.uniform(-1, 1)) * env_ad(t, 0.08, 0.001, 2.5)
+            ),
+            seed=19,
+        ),
+    )
+
+    # 10. altar_binding: deep ceremonial Aether binding chord + sky thunder
+    write_ogg(
+        "altar_binding",
+        synth_samples(
+            0.85,
+            lambda t, d, r: (
+                0.55 * math.sin(2 * math.pi * 110.0 * t) * env_ad(t, d, 0.05, 1.3)
+                + 0.4 * math.sin(2 * math.pi * (220.0 + 110.0 * t) * t) * env_ad(t, d, 0.08, 1.4)
+                + 0.35 * math.sin(2 * math.pi * 329.63 * t) * env_ad(t, d, 0.1, 1.6)
+                + 0.25 * math.sin(2 * math.pi * 440.0 * t) * env_ad(t, d, 0.14, 1.8)
+                + 0.25 * (r.uniform(-1, 1)) * env_ad(t, 0.3, 0.02, 2.0)
+            ),
+            seed=20,
+        ),
+    )
+
+    # 11. tech_unlock: ascending harmonic fanfare
+    write_ogg(
+        "tech_unlock",
+        synth_samples(
+            0.48,
+            lambda t, d, r: (
+                0.5 * math.sin(2 * math.pi * (329.63 if t < 0.15 else (440.0 if t < 0.30 else 659.25)) * t)
+                * env_ad(t, d, 0.008, 1.6)
+                + 0.3 * math.sin(2 * math.pi * 659.25 * t) * env_ad(t - 0.15, 0.33, 0.01, 1.8)
+            ),
+            seed=21,
+        ),
+    )
+
+    # 12. spell_cast: sweeping Aspect surge
+    write_ogg(
+        "spell_cast",
+        synth_samples(
+            0.45,
+            lambda t, d, r: (
+                0.55 * math.sin(2 * math.pi * (220 + 520 * t) * t) * env_ad(t, d, 0.03, 1.5)
+                + 0.4 * (r.uniform(-1, 1)) * env_ad(t, d, 0.04, 1.8)
+            ),
+            seed=22,
+        ),
+    )
+
+    # 13. aerial_launch: sky barge/wing propulsion lift
+    write_ogg(
+        "aerial_launch",
+        synth_samples(
+            0.38,
+            lambda t, d, r: (
+                0.5 * math.sin(2 * math.pi * (160 + 260 * t) * t) * env_ad(t, d, 0.04, 1.6)
+                + 0.45 * (r.uniform(-1, 1)) * env_ad(t, d, 0.05, 1.7)
+            ),
+            seed=23,
+        ),
+    )
+
+
+if __name__ == "__main__":
+    build_all()

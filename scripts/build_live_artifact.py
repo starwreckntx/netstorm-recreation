@@ -98,6 +98,16 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
           <input type="checkbox" id="steer-webgl" checked />
           <span>WebGL2</span>
         </label>
+
+        <label class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] cursor-pointer" title="Mute / Unmute OGG SFX Audio (Horizon G8)">
+          <input type="checkbox" id="steer-audio" checked />
+          <span>🔊 SFX</span>
+        </label>
+
+        <label class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]" title="Master SFX Volume (Horizon G8)">
+          <input type="range" id="steer-sfx-volume" min="0" max="1" step="0.05" value="0.75" style="width: 56px;" />
+          <span id="lbl-sfx-volume">75</span>%
+        </label>
       </div>
     </div>
 

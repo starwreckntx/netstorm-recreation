@@ -1,8 +1,8 @@
 {
   "project": "Driftspire",
   "version": "2.0.0",
-  "currentGate": "G14",
-  "gateStatus": "approved",
+  "currentGate": "H8",
+  "gateStatus": "awaiting_user_approval",
   "completedGates": [
     "G0",
     "G1",
@@ -31,6 +31,7 @@
     "startingAetherShards": 750,
     "cameraZoomDefault": 1.0,
     "audioEnabled": true,
+    "sfxVolume": 0.75,
     "webglShadersEnabled": true,
     "stormIntensity": 1.0,
     "activeScenario": "mission_1_stone_haven",
@@ -373,6 +374,129 @@
       "requiredFiles": [
         "src/net/MatchmakingLobbySystem.js",
         "src/main.js"
+      ]
+    },
+    "H8": {
+      "id": "H8",
+      "name": "Horizon G8 — Audio Foundation (Sample-Based OGG Playback & Master SFX Controls)",
+      "designSections": [
+        "9.1",
+        "9.2",
+        "9.3"
+      ],
+      "testFiles": [
+        "tests/g0_ecs_and_grid.test.js",
+        "tests/g7_audio_and_netcode.test.js",
+        "tests/h8_audio_foundation.test.js"
+      ],
+      "requiredFiles": [
+        "src/audio/WebAudioSystem.js",
+        "src/assets/AssetManager.js",
+        "assets/audio/bridge_place.ogg",
+        "assets/audio/structure_build.ogg",
+        "assets/audio/shard_chime.ogg",
+        "assets/audio/combat_stone.ogg",
+        "assets/audio/altar_binding.ogg",
+        "src/main.js"
+      ]
+    },
+    "H9": {
+      "id": "H9",
+      "name": "Horizon G9 — Bridge Stress & Collapse Audio",
+      "designSections": [
+        "2.1",
+        "9.2"
+      ],
+      "testFiles": [
+        "tests/g2_bridge_mechanics.test.js",
+        "tests/h8_audio_foundation.test.js",
+        "tests/h9_bridge_stress_audio.test.js"
+      ],
+      "requiredFiles": [
+        "src/systems/BridgeBuildingSystem.js",
+        "src/audio/WebAudioSystem.js"
+      ]
+    },
+    "H10": {
+      "id": "H10",
+      "name": "Horizon G10 — Unit & Hauler Audio",
+      "designSections": [
+        "5",
+        "9.2"
+      ],
+      "testFiles": [
+        "tests/h8_audio_foundation.test.js",
+        "tests/h10_unit_and_hauler_audio.test.js"
+      ],
+      "requiredFiles": [
+        "src/audio/WebAudioSystem.js",
+        "src/main.js"
+      ]
+    },
+    "H11": {
+      "id": "H11",
+      "name": "Horizon G11 — Spatial Audio (Stereo Pan & Distance Attenuation)",
+      "designSections": [
+        "9.2",
+        "9.3"
+      ],
+      "testFiles": [
+        "tests/h8_audio_foundation.test.js",
+        "tests/h11_spatial_audio.test.js"
+      ],
+      "requiredFiles": [
+        "src/audio/WebAudioSystem.js",
+        "src/render/IsometricRenderer.js"
+      ]
+    },
+    "H12": {
+      "id": "H12",
+      "name": "Horizon G12 — WebGL Particle Upgrade (Transform Feedback 10k-50k GPU Particles)",
+      "designSections": [
+        "3.2",
+        "7.2"
+      ],
+      "testFiles": [
+        "tests/g8_webgl_and_campaign.test.js",
+        "tests/h12_webgl_particles.test.js"
+      ],
+      "requiredFiles": [
+        "src/render/WebGLStormPipeline.js"
+      ]
+    },
+    "H13": {
+      "id": "H13",
+      "name": "Horizon G13 — Storm & Lightning Fidelity (Multi-Pass Shader & Segmented Bolts)",
+      "designSections": [
+        "3.2",
+        "7.2"
+      ],
+      "testFiles": [
+        "tests/g12_weather_hazards.test.js",
+        "tests/h13_storm_lightning_fidelity.test.js"
+      ],
+      "requiredFiles": [
+        "src/render/WebGLStormPipeline.js",
+        "src/systems/WeatherHazardSystem.js"
+      ]
+    },
+    "H14": {
+      "id": "H14",
+      "name": "Horizon G14 — Visual Polish Pass (Island/Bridge Detail, Soft AO & UI Glass Polish)",
+      "designSections": [
+        "3.2",
+        "4.2",
+        "7.2"
+      ],
+      "testFiles": [
+        "tests/g0_ecs_and_grid.test.js",
+        "tests/h8_audio_foundation.test.js",
+        "tests/h14_visual_polish.test.js"
+      ],
+      "requiredFiles": [
+        "src/render/IsometricRenderer.js",
+        "src/render/WebGLStormPipeline.js",
+        "index.html"
       ]
     }
   }
