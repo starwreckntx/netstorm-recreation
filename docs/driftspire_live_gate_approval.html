@@ -540,6 +540,7 @@ const DEFAULT_STEER_CONFIG = {
   "audioBridgeStress": true,
   "audioUnitLayers": true,
   "audioIdleLoops": true,
+  "audioSpatial": true,
   "webglShadersEnabled": true,
   "stormIntensity": 1.0,
   "activeScenario": "mission_1_stone_haven",
@@ -548,7 +549,7 @@ const DEFAULT_STEER_CONFIG = {
   "roomCode": "squall-room-1"
 };
 const GATE_META = {
-  "currentGate": "H10",
+  "currentGate": "H11",
   "gateStatus": "in_progress",
   "completedGates": [
     "G0",
@@ -567,9 +568,10 @@ const GATE_META = {
     "G13",
     "G14",
     "H8",
-    "H9"
+    "H9",
+    "H10"
   ],
-  "gateName": "Horizon G10 \u2014 Unit & Hauler Audio"
+  "gateName": "Horizon G11 \u2014 Spatial Audio (Stereo Pan & Distance Attenuation)"
 };
 const steerConfig = {
   ...DEFAULT_STEER_CONFIG
@@ -8174,14 +8176,25 @@ class WebAudioSystem {
     this.audioCtx = options.audioCtx || null;
     this.masterSfxGain = null;
     this.assetManager = options.assetManager || null;
+    this.grid = options.grid || null;
     this.samplePreloadRequested = false;
     this.activeLoops = new Map(); // loopKey -> { loopKey, assetId, source, gainNode, active }
+    this.listenerCamera = {
+      x: 640,
+      y: 360,
+      zoom: 1.0,
+      viewportWidth: 1280,
+      viewportHeight: 720,
+    };
   }
 
   init(world) {
     world.setResource('audioSystem', this);
     if (!this.assetManager) {
       this.assetManager = world.getResource('assetManager') || null;
+    }
+    if (!this.grid) {
+      this.grid = world.getResource('grid') || null;
     }
 
     world.on('bridge:changed', (payload) => {
@@ -8346,6 +8359,69 @@ class WebAudioSystem {
     return true;
   }
 
+  setListenerCamera(camera, viewportWidth = 1280, viewportHeight = 720) {
+    if (!camera) return;
+    this.listenerCamera = {
+      x: Number(camera.x) || 0,
+      y: Number(camera.y) || 0,
+      zoom: Number(camera.zoom) || 1.0,
+      viewportWidth: Math.max(1, Number(viewportWidth) || 1280),
+      viewportHeight: Math.max(1, Number(viewportHeight) || 720),
+    };
+  }
+
+  /**
+   * Computes stereo pan [-1..+1] and distance attenuation [0.12..1.0] for a world tile
+   * relative to the active camera viewport center (Horizon G11).
+   */
+  computeSpatialParams(metadata = {}) {
+    if (steerConfig.audioSpatial === false || !this.grid || !metadata) {
+      return { pan: 0, attenuation: 1.0, distancePx: 0, spatialized: false };
+    }
+
+    let q = metadata.q;
+    let r = metadata.r;
+    if ((q === undefined || r === undefined) && metadata.toQ !== undefined && metadata.toR !== undefined) {
+      q = metadata.toQ;
+      r = metadata.toR;
+    } else if ((q === undefined || r === undefined) && metadata.fromQ !== undefined && metadata.fromR !== undefined) {
+      q = metadata.fromQ;
+      r = metadata.fromR;
+    } else if ((q === undefined || r === undefined) && Array.isArray(metadata.coords) && metadata.coords.length > 0) {
+      q = metadata.coords[0].q;
+      r = metadata.coords[0].r;
+    }
+
+    if (q === undefined || r === undefined || !Number.isFinite(Number(q)) || !Number.isFinite(Number(r))) {
+      return { pan: 0, attenuation: 1.0, distancePx: 0, spatialized: false };
+    }
+
+    const cam = this.listenerCamera;
+    const scr = this.grid.gridToScreen(Number(q), Number(r), 1, cam);
+    const centerX = cam.viewportWidth * 0.5;
+    const centerY = cam.viewportHeight * 0.5;
+    const dx = scr.x - centerX;
+    const dy = scr.y - centerY;
+
+    const panSpan = Math.max(200, cam.viewportWidth * 0.45);
+    const rawPan = dx / panSpan;
+    const pan = Math.round(Math.max(-1, Math.min(1, rawPan)) * 1000) / 1000;
+
+    const distancePx = Math.round(Math.hypot(dx, dy));
+    const refDist = Math.max(260, cam.viewportWidth * 0.42);
+    const rawAtten = 1 / (1 + Math.pow(distancePx / refDist, 1.35));
+    const attenuation = Math.round(Math.max(0.12, Math.min(1.0, rawAtten)) * 1000) / 1000;
+
+    return {
+      pan,
+      attenuation,
+      distancePx,
+      spatialized: true,
+      q: Number(q),
+      r: Number(r),
+    };
+  }
+
   playCue(cueName, metadata = {}) {
     const masterVol = this.getEffectiveSfxVolume();
     if (masterVol <= 0) {
@@ -8361,7 +8437,8 @@ class WebAudioSystem {
       ? this.assetManager.getAudioSampleDescriptor(spec.assetId)
       : { id: spec.assetId, url: `assets/audio/${cueName}.ogg`, format: 'ogg' };
 
-    const effectiveCueGain = Math.round(masterVol * spec.gain * 1000) / 1000;
+    const spatial = this.computeSpatialParams(metadata);
+    const effectiveCueGain = Math.round(masterVol * spec.gain * spatial.attenuation * 1000) / 1000;
     const record = {
       cueName,
       sampleAssetId: spec.assetId,
@@ -8370,6 +8447,9 @@ class WebAudioSystem {
       playbackMode: 'sample_ogg',
       preset: spec,
       volume: effectiveCueGain,
+      pan: spatial.pan,
+      attenuation: spatial.attenuation,
+      spatialized: spatial.spatialized,
       metadata,
     };
     this.playedCues.push(record);
@@ -8381,12 +8461,12 @@ class WebAudioSystem {
     if (ctx && ctx.state === 'running' && typeof ctx.createBufferSource === 'function') {
       const buffer = this.assetManager ? this.assetManager.getDecodedAudioBuffer(spec.assetId) : null;
       if (buffer) {
-        this._playBuffer(ctx, buffer, spec);
+        this._playBuffer(ctx, buffer, spec, spatial);
       } else if (this.assetManager && typeof this.assetManager.loadAudioSample === 'function') {
         // Trigger async OGG load & decode, then play immediately once decoded
         this.assetManager.loadAudioSample(spec.assetId, ctx).then((decoded) => {
           if (decoded && this.getEffectiveSfxVolume() > 0) {
-            this._playBuffer(ctx, decoded, spec);
+            this._playBuffer(ctx, decoded, spec, spatial);
           }
         });
       }
@@ -8395,7 +8475,7 @@ class WebAudioSystem {
     return true;
   }
 
-  _playBuffer(ctx, buffer, spec) {
+  _playBuffer(ctx, buffer, spec, spatial = { pan: 0, attenuation: 1.0 }) {
     if (this.activeSoundCount >= this.maxSimultaneousSounds) return;
     try {
       this.activeSoundCount += 1;
@@ -8409,14 +8489,26 @@ class WebAudioSystem {
 
       const cueGain = ctx.createGain();
       if (cueGain.gain) {
-        cueGain.gain.value = spec.gain;
+        cueGain.gain.value = spec.gain * (spatial ? spatial.attenuation : 1.0);
       }
 
       src.connect(cueGain);
-      if (this.masterSfxGain) {
-        cueGain.connect(this.masterSfxGain);
-      } else if (ctx.destination) {
-        cueGain.connect(ctx.destination);
+      const destinationNode = this.masterSfxGain || ctx.destination;
+      if (
+        spatial &&
+        spatial.spatialized &&
+        typeof ctx.createStereoPanner === 'function'
+      ) {
+        const panner = ctx.createStereoPanner();
+        if (panner.pan) {
+          panner.pan.value = Math.max(-1, Math.min(1, spatial.pan || 0));
+        }
+        cueGain.connect(panner);
+        if (destinationNode) {
+          panner.connect(destinationNode);
+        }
+      } else if (destinationNode) {
+        cueGain.connect(destinationNode);
       }
 
       src.onended = () => {
@@ -11125,6 +11217,10 @@ class IsometricRenderer {
 
   renderWorld(world, uiState = {}) {
     if (!this.worldCtx || !this.worldCanvas) return;
+    const audioSys = world.getResource('audioSystem');
+    if (audioSys && typeof audioSys.setListenerCamera === 'function') {
+      audioSys.setListenerCamera(this.camera, this.worldCanvas.width, this.worldCanvas.height);
+    }
     const ctx = this.worldCtx;
     ctx.clearRect(0, 0, this.worldCanvas.width, this.worldCanvas.height);
 
@@ -12503,6 +12599,8 @@ function mountBrowserUI(session) {
     if (unitLayersCheck) unitLayersCheck.checked = steerConfig.audioUnitLayers !== false;
     const idleLoopsCheck = document.getElementById('steer-audio-idle-loops');
     if (idleLoopsCheck) idleLoopsCheck.checked = steerConfig.audioIdleLoops !== false;
+    const spatialCheck = document.getElementById('steer-audio-spatial');
+    if (spatialCheck) spatialCheck.checked = steerConfig.audioSpatial !== false;
     const sfxVolInput = document.getElementById('steer-sfx-volume');
     const sfxVolLbl = document.getElementById('lbl-sfx-volume');
     const curSfxVol = steerConfig.sfxVolume !== undefined ? Number(steerConfig.sfxVolume) : 0.75;
@@ -12617,6 +12715,13 @@ function mountBrowserUI(session) {
     }
     syncSteerHud();
     showBanner(`🔁 Ambient Idle Loops (Generator/Barge/Hauler): ${enabled ? 'ENABLED' : 'DISABLED'}`);
+  });
+
+  document.getElementById('steer-audio-spatial')?.addEventListener('change', (e) => {
+    const enabled = Boolean(e.target.checked);
+    updateSteerConfig({ audioSpatial: enabled });
+    syncSteerHud();
+    showBanner(`🎧 Spatial Stereo Audio: ${enabled ? 'ENABLED' : 'DISABLED'}`);
   });
 
   document.getElementById('btn-save-checkpoint')?.addEventListener('click', () => {

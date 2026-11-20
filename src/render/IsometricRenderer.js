@@ -182,6 +182,10 @@ export class IsometricRenderer {
 
   renderWorld(world, uiState = {}) {
     if (!this.worldCtx || !this.worldCanvas) return;
+    const audioSys = world.getResource('audioSystem');
+    if (audioSys && typeof audioSys.setListenerCamera === 'function') {
+      audioSys.setListenerCamera(this.camera, this.worldCanvas.width, this.worldCanvas.height);
+    }
     const ctx = this.worldCtx;
     ctx.clearRect(0, 0, this.worldCanvas.width, this.worldCanvas.height);
 

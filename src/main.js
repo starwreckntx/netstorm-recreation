@@ -541,6 +541,8 @@ function mountBrowserUI(session) {
     if (unitLayersCheck) unitLayersCheck.checked = steerConfig.audioUnitLayers !== false;
     const idleLoopsCheck = document.getElementById('steer-audio-idle-loops');
     if (idleLoopsCheck) idleLoopsCheck.checked = steerConfig.audioIdleLoops !== false;
+    const spatialCheck = document.getElementById('steer-audio-spatial');
+    if (spatialCheck) spatialCheck.checked = steerConfig.audioSpatial !== false;
     const sfxVolInput = document.getElementById('steer-sfx-volume');
     const sfxVolLbl = document.getElementById('lbl-sfx-volume');
     const curSfxVol = steerConfig.sfxVolume !== undefined ? Number(steerConfig.sfxVolume) : 0.75;
@@ -655,6 +657,13 @@ function mountBrowserUI(session) {
     }
     syncSteerHud();
     showBanner(`🔁 Ambient Idle Loops (Generator/Barge/Hauler): ${enabled ? 'ENABLED' : 'DISABLED'}`);
+  });
+
+  document.getElementById('steer-audio-spatial')?.addEventListener('change', (e) => {
+    const enabled = Boolean(e.target.checked);
+    updateSteerConfig({ audioSpatial: enabled });
+    syncSteerHud();
+    showBanner(`🎧 Spatial Stereo Audio: ${enabled ? 'ENABLED' : 'DISABLED'}`);
   });
 
   document.getElementById('btn-save-checkpoint')?.addEventListener('click', () => {

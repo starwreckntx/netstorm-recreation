@@ -16,6 +16,7 @@ export const DEFAULT_STEER_CONFIG = {
   "audioBridgeStress": true,
   "audioUnitLayers": true,
   "audioIdleLoops": true,
+  "audioSpatial": true,
   "webglShadersEnabled": true,
   "stormIntensity": 1.0,
   "activeScenario": "mission_1_stone_haven",
