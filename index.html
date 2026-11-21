@@ -576,6 +576,18 @@
       </div>
 
       <div class="steer-field">
+        <label for="steer-max-particles">GPU Particle Budget (Horizon G12): <span id="lbl-max-particles">20000</span></label>
+        <input type="range" id="steer-max-particles" min="10000" max="50000" step="5000" value="20000" />
+      </div>
+
+      <div class="steer-field">
+        <label>
+          <input type="checkbox" id="steer-particle-trails" checked />
+          GPU Particle Velocity Trails (Horizon G12)
+        </label>
+      </div>
+
+      <div class="steer-field">
         <label>
           <input type="checkbox" id="steer-audio" checked />
           Enable Sampled OGG Audio (Unmute)

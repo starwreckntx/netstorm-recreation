@@ -18,6 +18,8 @@ export const DEFAULT_STEER_CONFIG = {
   "audioIdleLoops": true,
   "audioSpatial": true,
   "webglShadersEnabled": true,
+  "maxGpuParticles": 20000,
+  "particleTrails": true,
   "stormIntensity": 1.0,
   "activeScenario": "mission_1_stone_haven",
   "aiDifficulty": "standard",

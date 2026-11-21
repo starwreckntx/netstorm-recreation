@@ -542,6 +542,8 @@ const DEFAULT_STEER_CONFIG = {
   "audioIdleLoops": true,
   "audioSpatial": true,
   "webglShadersEnabled": true,
+  "maxGpuParticles": 20000,
+  "particleTrails": true,
   "stormIntensity": 1.0,
   "activeScenario": "mission_1_stone_haven",
   "aiDifficulty": "standard",
@@ -549,7 +551,7 @@ const DEFAULT_STEER_CONFIG = {
   "roomCode": "squall-room-1"
 };
 const GATE_META = {
-  "currentGate": "H11",
+  "currentGate": "H12",
   "gateStatus": "in_progress",
   "completedGates": [
     "G0",
@@ -569,9 +571,10 @@ const GATE_META = {
     "G14",
     "H8",
     "H9",
-    "H10"
+    "H10",
+    "H11"
   ],
-  "gateName": "Horizon G11 \u2014 Spatial Audio (Stereo Pan & Distance Attenuation)"
+  "gateName": "Horizon G12 \u2014 WebGL Particle Upgrade (Transform Feedback 10k-50k GPU Particles)"
 };
 const steerConfig = {
   ...DEFAULT_STEER_CONFIG
@@ -10562,10 +10565,23 @@ class MatchmakingLobbySystem {
 
 
 // --- MODULE: src/render/WebGLStormPipeline.js ---
-// WebGL2 / WebGL Orthographic Shader & Elemental Particle Pipeline — Design §3.2, §7.2
-// Implements hardware-accelerated GPU shaders (Squall storm glow, Altar/Thunder lightning arcs,
-// and Elemental Aspect particle emitters for Stone, Wind, Rain, and Thunder) with an orthographic
-// projection matrix and graceful headless/Canvas2D fallback for deterministic JSC testing.
+// WebGL2 / WebGL Orthographic Shader & Transform Feedback GPU Particle Pipeline — Design §3.2, §7.2, Horizon G12
+// Implements:
+//  - Hardware-accelerated GPU storm glow & lightning shaders
+//  - WebGL2 Transform Feedback ping-pong GPU particle simulation (10k–50k particles)
+//    with per-Aspect physics forces (Stone, Wind, Rain, Thunder), lifetime decay & optional trails
+//  - Graceful Canvas2D & headless fallback for deterministic JSC testing
+const MIN_GPU_PARTICLES = 10000;
+const MAX_GPU_PARTICLES = 50000;
+const DEFAULT_GPU_PARTICLES = 20000;
+const TF_FLOATS_PER_PARTICLE = 10; // pos(2), vel(2), life(2), color(3), meta(1)
+const TF_VARYINGS = ['v_pos', 'v_vel', 'v_life', 'v_color', 'v_meta'];
+const FACTION_FORCE_IDS = {
+  stone: 0,
+  wind: 1,
+  rain: 2,
+  thunder: 3,
+};
 const STORM_VERTEX_SHADER_GLSL = `#version 300 es
 precision highp float;
 in vec2 a_position;
@@ -10600,28 +10616,133 @@ void main() {
   outColor = vec4(col, alpha);
 }
 `;
+
+// Horizon G12: Transform Feedback GPU Particle Simulation Vertex Shader
+const PARTICLE_TF_UPDATE_VERTEX_SHADER_GLSL = `#version 300 es
+precision highp float;
+in vec2 a_pos;
+in vec2 a_vel;
+in vec2 a_life;
+in vec3 a_color;
+in float a_meta; // floor(a_meta) = factionId (0..3), fract(a_meta)*20.0 = size
+
+uniform float u_dt;
+uniform float u_time;
+uniform float u_stormIntensity;
+
+out vec2 v_pos;
+out vec2 v_vel;
+out vec2 v_life;
+out vec3 v_color;
+out float v_meta;
+
+void main() {
+  float age = a_life.x + u_dt;
+  float maxLife = a_life.y;
+  vec2 pos = a_pos;
+  vec2 vel = a_vel;
+
+  if (age < maxLife && maxLife > 0.0) {
+    float factionId = floor(a_meta + 0.001);
+    float intensity = max(0.3, u_stormIntensity);
+
+    if (factionId < 0.5) {
+      // Stone: heavy basalt mortar gravity slump + drag
+      vel.y += 58.0 * u_dt;
+      vel *= pow(0.88, u_dt * 10.0);
+    } else if (factionId < 1.5) {
+      // Wind: swirling sky-funnel vortex curl + upward lift
+      float swirl = sin(u_time * 4.5 + age * 7.0 + pos.x * 0.02);
+      vel.x += swirl * 52.0 * intensity * u_dt;
+      vel.y -= 28.0 * intensity * u_dt;
+    } else if (factionId < 2.5) {
+      // Rain: crisp downward frost drift + wind shear
+      vel.x += 18.0 * intensity * u_dt;
+      vel.y += 82.0 * u_dt;
+    } else {
+      // Thunder: erratic high-voltage arc jitter
+      vel.x += sin(age * 48.0 + pos.y * 0.1) * 96.0 * intensity * u_dt;
+      vel.y += cos(age * 41.0 + pos.x * 0.1) * 96.0 * intensity * u_dt;
+    }
+
+    pos += vel * u_dt;
+  }
+
+  v_pos = pos;
+  v_vel = vel;
+  v_life = vec2(age, maxLife);
+  v_color = a_color;
+  v_meta = a_meta;
+}
+`;
+const PARTICLE_TF_UPDATE_FRAGMENT_SHADER_GLSL = `#version 300 es
+precision highp float;
+out vec4 outColor;
+void main() {
+  outColor = vec4(0.0);
+}
+`;
+
+// Horizon G12: Transform Feedback GPU Particle Render Shaders
 const PARTICLE_VERTEX_SHADER_GLSL = `#version 300 es
 precision highp float;
-in vec2 a_worldPos;
-in float a_size;
-in vec4 a_color;
+in vec2 a_pos;
+in vec2 a_vel;
+in vec2 a_life;
+in vec3 a_color;
+in float a_meta;
+
 uniform mat4 u_orthoMatrix;
+uniform float u_zoom;
+uniform float u_trailsEnabled;
+
 out vec4 v_color;
+out vec2 v_velDir;
+out float v_trails;
+
 void main() {
-  v_color = a_color;
-  gl_Position = u_orthoMatrix * vec4(a_worldPos, 0.0, 1.0);
-  gl_PointSize = a_size;
+  float age = a_life.x;
+  float maxLife = a_life.y;
+  if (maxLife <= 0.0 || age >= maxLife) {
+    gl_Position = vec4(-2.0, -2.0, 0.0, 1.0);
+    gl_PointSize = 0.0;
+    v_color = vec4(0.0);
+    v_velDir = vec2(0.0, 1.0);
+    v_trails = 0.0;
+    return;
+  }
+
+  float t = clamp(1.0 - age / maxLife, 0.0, 1.0);
+  float baseSize = max(1.5, fract(a_meta) * 20.0);
+  float trailBoost = u_trailsEnabled > 0.5 ? 1.45 : 1.0;
+
+  v_color = vec4(a_color, t * 0.92);
+  float vLen = length(a_vel);
+  v_velDir = vLen > 0.001 ? (a_vel / vLen) : vec2(0.0, 1.0);
+  v_trails = u_trailsEnabled;
+
+  gl_Position = u_orthoMatrix * vec4(a_pos, 0.0, 1.0);
+  gl_PointSize = clamp(baseSize * u_zoom * trailBoost * (0.45 + 0.55 * t), 1.5, 22.0);
 }
 `;
 const PARTICLE_FRAGMENT_SHADER_GLSL = `#version 300 es
 precision highp float;
 in vec4 v_color;
+in vec2 v_velDir;
+in float v_trails;
 out vec4 outColor;
+
 void main() {
   vec2 coord = gl_PointCoord - vec2(0.5);
   float dist = length(coord);
+  if (v_trails > 0.5) {
+    // Soft directional streak along particle velocity vector
+    float along = dot(coord, v_velDir);
+    vec2 perp = coord - v_velDir * along;
+    dist = length(vec2(along * 0.55, length(perp) * 1.35));
+  }
   if (dist > 0.5) discard;
-  float soft = smoothstep(0.5, 0.08, dist);
+  float soft = smoothstep(0.5, 0.06, dist);
   outColor = vec4(v_color.rgb, v_color.a * soft);
 }
 `;
@@ -10651,24 +10772,47 @@ function hexToRgbNormalized(hex) {
     (num & 255) / 255,
   ];
 }
+
+function clampGpuParticleLimit(val) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return DEFAULT_GPU_PARTICLES;
+  return Math.max(MIN_GPU_PARTICLES, Math.min(MAX_GPU_PARTICLES, Math.round(n)));
+}
 class WebGLStormPipeline {
   constructor(grid, options = {}) {
     this.name = 'WebGLStormPipeline';
     this.grid = grid;
     this.canvas = options.canvas || null;
-    this.maxParticles = options.maxParticles ?? 360;
+    this.maxCanvasFallbackParticles = options.maxParticles ?? 420;
+    this.maxGpuParticles = clampGpuParticleLimit(options.maxGpuParticles ?? steerConfig.maxGpuParticles ?? DEFAULT_GPU_PARTICLES);
+    this.maxParticles = this.maxGpuParticles; // Public limit reflects GPU capacity (10k-50k)
+
     this.particles = [];
     this.lightningBolts = [];
     this.elapsedTime = 0;
+    this.lastDt = 0.016;
     this.lightningFlash = 0;
     this.lightningOrigin = [0.5, 0.5];
     this.orthoMatrix = createOrthographicMatrix(0, 800, 480, 0, -100, 100);
+    this.lastCamera = { x: 640, y: 360, zoom: 1.0 };
 
     this.gl = null;
     this.fallbackCtx = null;
     this.backend = 'headless-simulated';
     this.shaderCompiled = false;
+    this.tfEnabled = false;
     this.drawCalls = 0;
+
+    // Transform Feedback ping-pong state
+    this.tfBuffers = [null, null];
+    this.tfUpdateVaos = [null, null];
+    this.tfRenderVaos = [null, null];
+    this.tfObjects = [null, null];
+    this.tfReadIndex = 0;
+    this.gpuWriteCursor = 0;
+    this.gpuParticleCount = 0;
+    this.tfSwapCount = 0;
+    this.pendingGpuSpawns = [];
 
     if (this.canvas && typeof this.canvas.getContext === 'function') {
       this._initContext(this.canvas);
@@ -10710,19 +10854,105 @@ class WebGLStormPipeline {
     return shader;
   }
 
-  _createProgram(gl, vsSource, fsSource) {
+  _createProgram(gl, vsSource, fsSource, tfVaryings = null) {
     const vs = this._compileShader(gl, gl.VERTEX_SHADER, vsSource);
     const fs = this._compileShader(gl, gl.FRAGMENT_SHADER, fsSource);
     if (!vs || !fs) return null;
     const prog = gl.createProgram();
     gl.attachShader(prog, vs);
     gl.attachShader(prog, fs);
+    if (Array.isArray(tfVaryings) && typeof gl.transformFeedbackVaryings === 'function') {
+      gl.transformFeedbackVaryings(prog, tfVaryings, gl.INTERLEAVED_ATTRIBS);
+    }
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
       gl.deleteProgram(prog);
       return null;
     }
     return prog;
+  }
+
+  _bindParticleAttribs(gl, program, buffer) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    const stride = TF_FLOATS_PER_PARTICLE * 4;
+    const locPos = gl.getAttribLocation(program, 'a_pos');
+    const locVel = gl.getAttribLocation(program, 'a_vel');
+    const locLife = gl.getAttribLocation(program, 'a_life');
+    const locColor = gl.getAttribLocation(program, 'a_color');
+    const locMeta = gl.getAttribLocation(program, 'a_meta');
+
+    if (locPos >= 0) {
+      gl.enableVertexAttribArray(locPos);
+      gl.vertexAttribPointer(locPos, 2, gl.FLOAT, false, stride, 0);
+    }
+    if (locVel >= 0) {
+      gl.enableVertexAttribArray(locVel);
+      gl.vertexAttribPointer(locVel, 2, gl.FLOAT, false, stride, 8);
+    }
+    if (locLife >= 0) {
+      gl.enableVertexAttribArray(locLife);
+      gl.vertexAttribPointer(locLife, 2, gl.FLOAT, false, stride, 16);
+    }
+    if (locColor >= 0) {
+      gl.enableVertexAttribArray(locColor);
+      gl.vertexAttribPointer(locColor, 3, gl.FLOAT, false, stride, 24);
+    }
+    if (locMeta >= 0) {
+      gl.enableVertexAttribArray(locMeta);
+      gl.vertexAttribPointer(locMeta, 1, gl.FLOAT, false, stride, 36);
+    }
+  }
+
+  _allocateTransformFeedbackBuffers(gl) {
+    const byteSize = this.maxGpuParticles * TF_FLOATS_PER_PARTICLE * 4;
+    const zeroInit = new Float32Array(this.maxGpuParticles * TF_FLOATS_PER_PARTICLE);
+
+    for (let i = 0; i < 2; i += 1) {
+      if (this.tfBuffers[i] && typeof gl.deleteBuffer === 'function') {
+        gl.deleteBuffer(this.tfBuffers[i]);
+      }
+      if (this.tfUpdateVaos[i] && typeof gl.deleteVertexArray === 'function') {
+        gl.deleteVertexArray(this.tfUpdateVaos[i]);
+      }
+      if (this.tfRenderVaos[i] && typeof gl.deleteVertexArray === 'function') {
+        gl.deleteVertexArray(this.tfRenderVaos[i]);
+      }
+      if (this.tfObjects[i] && typeof gl.deleteTransformFeedback === 'function') {
+        gl.deleteTransformFeedback(this.tfObjects[i]);
+      }
+
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, zeroInit, gl.DYNAMIC_COPY ?? gl.DYNAMIC_DRAW);
+      this.tfBuffers[i] = buf;
+    }
+
+    for (let i = 0; i < 2; i += 1) {
+      const updateVao = gl.createVertexArray();
+      gl.bindVertexArray(updateVao);
+      this._bindParticleAttribs(gl, this.tfUpdateProgram, this.tfBuffers[i]);
+      this.tfUpdateVaos[i] = updateVao;
+
+      const renderVao = gl.createVertexArray();
+      gl.bindVertexArray(renderVao);
+      this._bindParticleAttribs(gl, this.particleProgram, this.tfBuffers[i]);
+      this.tfRenderVaos[i] = renderVao;
+
+      const tf = gl.createTransformFeedback();
+      gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, tf);
+      gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, this.tfBuffers[i]);
+      this.tfObjects[i] = tf;
+    }
+
+    gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null);
+    gl.bindVertexArray(null);
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+
+    this.tfReadIndex = 0;
+    this.gpuWriteCursor = 0;
+    this.gpuParticleCount = 0;
+    this.tfEnabled = true;
+    return true;
   }
 
   _compileWebGL2Programs(gl) {
@@ -10749,53 +10979,70 @@ class WebGLStormPipeline {
     gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 16, 0);
     gl.enableVertexAttribArray(uvLoc);
     gl.vertexAttribPointer(uvLoc, 2, gl.FLOAT, false, 16, 8);
-
-    // Dynamic particle buffer (x, y, size, r, g, b, a = 7 floats per particle)
-    this.particleVao = gl.createVertexArray();
-    gl.bindVertexArray(this.particleVao);
-    this.particleBuffer = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.particleBuffer);
-    gl.bufferData(gl.ARRAY_BUFFER, this.maxParticles * 7 * 4, gl.DYNAMIC_DRAW);
-
-    const pPosLoc = gl.getAttribLocation(this.particleProgram, 'a_worldPos');
-    const pSizeLoc = gl.getAttribLocation(this.particleProgram, 'a_size');
-    const pColLoc = gl.getAttribLocation(this.particleProgram, 'a_color');
-    const stride = 7 * 4;
-    gl.enableVertexAttribArray(pPosLoc);
-    gl.vertexAttribPointer(pPosLoc, 2, gl.FLOAT, false, stride, 0);
-    gl.enableVertexAttribArray(pSizeLoc);
-    gl.vertexAttribPointer(pSizeLoc, 1, gl.FLOAT, false, stride, 8);
-    gl.enableVertexAttribArray(pColLoc);
-    gl.vertexAttribPointer(pColLoc, 4, gl.FLOAT, false, stride, 12);
-
     gl.bindVertexArray(null);
+
+    // Horizon G12: WebGL2 Transform Feedback ping-pong particle program & buffers
+    if (
+      typeof gl.createTransformFeedback === 'function' &&
+      typeof gl.transformFeedbackVaryings === 'function' &&
+      typeof gl.beginTransformFeedback === 'function'
+    ) {
+      this.tfUpdateProgram = this._createProgram(
+        gl,
+        PARTICLE_TF_UPDATE_VERTEX_SHADER_GLSL,
+        PARTICLE_TF_UPDATE_FRAGMENT_SHADER_GLSL,
+        TF_VARYINGS
+      );
+      if (this.tfUpdateProgram) {
+        this._allocateTransformFeedbackBuffers(gl);
+        this.backend = 'webgl2-transform-feedback';
+      }
+    }
+
     return true;
+  }
+
+  setMaxGpuParticles(limit) {
+    const clamped = clampGpuParticleLimit(limit);
+    if (clamped === this.maxGpuParticles) return this.maxGpuParticles;
+    this.maxGpuParticles = clamped;
+    this.maxParticles = clamped;
+    if (this.gl && this.tfEnabled) {
+      this._allocateTransformFeedbackBuffers(this.gl);
+    }
+    return this.maxGpuParticles;
   }
 
   init(world) {
     world.setResource('webglPipeline', this);
 
     world.on('combat:fired', (p) => {
-      this.spawnParticleBurst(p.toQ, p.toR, p.faction || 'stone', 10);
+      this.spawnParticleBurst(p.toQ, p.toR, p.faction || 'stone', this.tfEnabled ? 48 : 10);
       if (p.faction === 'thunder') {
         this.triggerLightningBolt(p.fromQ, p.fromR, p.toQ, p.toR, '#c084fc');
       }
     });
 
     world.on('warden:stunned', (p) => {
-      this.spawnParticleBurst(p.q, p.r, 'thunder', 18);
+      this.spawnParticleBurst(p.q, p.r, 'thunder', this.tfEnabled ? 140 : 18);
       this.triggerLightningBolt(p.q, p.r - 4, p.q, p.r, '#facc15');
     });
 
-    world.on('warden:bound', (p) => {
-      this.spawnParticleBurst(0, 0, steerConfig.defaultFaction || 'stone', 28);
+    world.on('warden:bound', () => {
+      this.spawnParticleBurst(0, 0, steerConfig.defaultFaction || 'stone', this.tfEnabled ? 240 : 28);
       this.lightningFlash = 1.0;
     });
 
     world.on('bridge:placed', (p) => {
       if (p && p.coords && p.coords.length > 0) {
         const c = p.coords[0];
-        this.spawnParticleBurst(c.q, c.r, steerConfig.defaultFaction || 'stone', 6);
+        this.spawnParticleBurst(c.q, c.r, steerConfig.defaultFaction || 'stone', this.tfEnabled ? 28 : 6);
+      }
+    });
+
+    world.on('bridge:collapse', (p) => {
+      if (p && p.q !== undefined && p.r !== undefined) {
+        this.spawnParticleBurst(p.q, p.r, 'stone', this.tfEnabled ? 90 : 14);
       }
     });
   }
@@ -10815,13 +11062,29 @@ class WebGLStormPipeline {
     if (steerConfig.webglShadersEnabled === false) return 0;
     const fSpec = FACTIONS[faction] || FACTIONS.stone;
     const rgb = hexToRgbNormalized(fSpec.primaryColor);
+    const factionId = FACTION_FORCE_IDS[faction] ?? 0;
+
+    // Queue GPU Transform Feedback upload batch (supports 10k-50k bursts directly on GPU)
+    if (this.tfEnabled && this.gl) {
+      this.pendingGpuSpawns.push({
+        q,
+        r,
+        faction,
+        factionId,
+        rgb,
+        count: Math.min(count, this.maxGpuParticles),
+      });
+    }
+
+    // Keep lightweight Canvas2D / headless particle list populated for fallback & G8 compatibility
+    const fallbackCount = this.tfEnabled ? Math.min(count, 24) : count;
     let spawned = 0;
 
-    for (let i = 0; i < count; i += 1) {
-      if (this.particles.length >= this.maxParticles) {
+    for (let i = 0; i < fallbackCount; i += 1) {
+      if (this.particles.length >= this.maxCanvasFallbackParticles) {
         this.particles.shift();
       }
-      const angle = (Math.PI * 2 * i) / Math.max(1, count) + (this.elapsedTime % 1.0);
+      const angle = (Math.PI * 2 * i) / Math.max(1, fallbackCount) + (this.elapsedTime % 1.0);
       const speed = faction === 'wind' ? 1.8 : (faction === 'rain' ? 1.1 : 1.4);
       this.particles.push({
         q: q + Math.cos(angle) * 0.15,
@@ -10841,7 +11104,64 @@ class WebGLStormPipeline {
       });
       spawned += 1;
     }
-    return spawned;
+
+    return this.tfEnabled ? Math.min(count, this.maxGpuParticles) : spawned;
+  }
+
+  _flushGpuParticleSpawns(gl, camera) {
+    if (this.pendingGpuSpawns.length === 0) return;
+
+    const readBuf = this.tfBuffers[this.tfReadIndex];
+    gl.bindBuffer(gl.ARRAY_BUFFER, readBuf);
+
+    for (const batch of this.pendingGpuSpawns) {
+      const scr = this.grid
+        ? this.grid.gridToScreen(batch.q, batch.r, 1.35, camera)
+        : { x: 400, y: 240 };
+      const total = batch.count;
+      const chunk = new Float32Array(total * TF_FLOATS_PER_PARTICLE);
+
+      for (let i = 0; i < total; i += 1) {
+        const angle = (Math.PI * 2 * i) / Math.max(1, total) + (this.elapsedTime * 1.7);
+        const radial = (0.35 + ((i * 37) % 100) / 100) * (batch.faction === 'wind' ? 95 : 68);
+        const sizeNorm = Math.min(0.95, ((batch.faction === 'stone' ? 6.0 : 4.5) + (i % 4)) / 20.0);
+        const base = i * TF_FLOATS_PER_PARTICLE;
+        chunk[base] = scr.x + Math.cos(angle) * 4.0;
+        chunk[base + 1] = scr.y + Math.sin(angle) * 2.5;
+        chunk[base + 2] = Math.cos(angle) * radial;
+        chunk[base + 3] = Math.sin(angle) * radial * 0.65 - (batch.faction === 'rain' ? -20 : 28);
+        chunk[base + 4] = 0.0;
+        chunk[base + 5] = 0.75 + ((i * 19) % 100) / 85.0;
+        chunk[base + 6] = batch.rgb[0];
+        chunk[base + 7] = batch.rgb[1];
+        chunk[base + 8] = batch.rgb[2];
+        chunk[base + 9] = batch.factionId + sizeNorm;
+      }
+
+      // Ring-buffer upload into active read buffer (handles wrap-around cleanly)
+      let remaining = total;
+      let srcOffsetFloats = 0;
+      while (remaining > 0) {
+        const space = this.maxGpuParticles - this.gpuWriteCursor;
+        const writeCount = Math.min(remaining, space);
+        const subView = chunk.subarray(
+          srcOffsetFloats,
+          srcOffsetFloats + writeCount * TF_FLOATS_PER_PARTICLE
+        );
+        gl.bufferSubData(
+          gl.ARRAY_BUFFER,
+          this.gpuWriteCursor * TF_FLOATS_PER_PARTICLE * 4,
+          subView
+        );
+        this.gpuWriteCursor = (this.gpuWriteCursor + writeCount) % this.maxGpuParticles;
+        this.gpuParticleCount = Math.min(this.maxGpuParticles, this.gpuParticleCount + writeCount);
+        srcOffsetFloats += writeCount * TF_FLOATS_PER_PARTICLE;
+        remaining -= writeCount;
+      }
+    }
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+    this.pendingGpuSpawns.length = 0;
   }
 
   triggerLightningBolt(fromQ, fromR, toQ, toR, color = '#c084fc') {
@@ -10876,43 +11196,52 @@ class WebGLStormPipeline {
   }
 
   update(world, dt) {
-    this.elapsedTime += dt;
-    this.lightningFlash = Math.max(0, this.lightningFlash - dt * 2.4);
+    this.lastDt = Math.max(0.001, Math.min(0.1, Number(dt) || 0.016));
+    this.elapsedTime += this.lastDt;
+    this.lightningFlash = Math.max(0, this.lightningFlash - this.lastDt * 2.4);
+
+    if (steerConfig.maxGpuParticles !== undefined) {
+      const desired = clampGpuParticleLimit(steerConfig.maxGpuParticles);
+      if (desired !== this.maxGpuParticles) {
+        this.setMaxGpuParticles(desired);
+      }
+    }
 
     if (steerConfig.webglShadersEnabled === false) {
       this.particles.length = 0;
       this.lightningBolts.length = 0;
+      this.pendingGpuSpawns.length = 0;
       return;
     }
 
-    // Emit ambient elemental motes around Aether Vents & Powered Structures
+    // Emit ambient elemental motes around Aether Vents
     const vents = world.query(['Position', 'AetherVent']);
-    if (vents.length > 0 && Math.floor((this.elapsedTime - dt) * 4) !== Math.floor(this.elapsedTime * 4)) {
+    if (vents.length > 0 && Math.floor((this.elapsedTime - this.lastDt) * 4) !== Math.floor(this.elapsedTime * 4)) {
       const pickId = vents[world.tickCount % vents.length];
       const gPos = world.getComponent(pickId, 'Position');
       if (gPos) {
-        this.spawnParticleBurst(gPos.q, gPos.r, steerConfig.defaultFaction || 'stone', 2);
+        this.spawnParticleBurst(gPos.q, gPos.r, steerConfig.defaultFaction || 'stone', this.tfEnabled ? 12 : 2);
       }
     }
 
-    // Update active particles
+    // Update Canvas2D / headless fallback particles
     for (let i = this.particles.length - 1; i >= 0; i -= 1) {
       const p = this.particles[i];
-      p.life += dt;
+      p.life += this.lastDt;
       if (p.life >= p.maxLife) {
         this.particles.splice(i, 1);
         continue;
       }
-      p.q += p.vq * dt;
-      p.r += p.vr * dt;
-      p.elevation += p.vz * dt;
+      p.q += p.vq * this.lastDt;
+      p.r += p.vr * this.lastDt;
+      p.elevation += p.vz * this.lastDt;
       p.alpha = Math.max(0, 1.0 - p.life / p.maxLife);
     }
 
     // Update lightning bolts
     for (let i = this.lightningBolts.length - 1; i >= 0; i -= 1) {
       const b = this.lightningBolts[i];
-      b.life += dt;
+      b.life += this.lastDt;
       if (b.life >= b.maxLife) {
         this.lightningBolts.splice(i, 1);
       }
@@ -10920,6 +11249,8 @@ class WebGLStormPipeline {
   }
 
   render(world, camera = { x: 640, y: 360, zoom: 1.0 }, overlayCtx = null) {
+    this.lastCamera = camera;
+
     if (steerConfig.webglShadersEnabled === false) {
       if (this.gl) {
         this.gl.clearColor(0, 0, 0, 0);
@@ -10952,38 +11283,51 @@ class WebGLStormPipeline {
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       this.drawCalls += 1;
 
-      // 2. GPU batched particle point-sprite pass
-      if (this.particles.length > 0) {
-        const data = new Float32Array(this.particles.length * 7);
-        for (let i = 0; i < this.particles.length; i += 1) {
-          const p = this.particles[i];
-          const scr = this.grid.gridToScreen(p.q, p.r, p.elevation, camera);
-          const base = i * 7;
-          data[base] = scr.x;
-          data[base + 1] = scr.y;
-          data[base + 2] = p.size * camera.zoom;
-          data[base + 3] = p.rCol;
-          data[base + 4] = p.gCol;
-          data[base + 5] = p.bCol;
-          data[base + 6] = p.alpha;
+      // 2. Horizon G12: Transform Feedback GPU Ping-Pong Simulation + Render Pass
+      if (this.tfEnabled) {
+        this._flushGpuParticleSpawns(gl, camera);
+
+        if (this.gpuParticleCount > 0) {
+          const readIdx = this.tfReadIndex;
+          const writeIdx = 1 - readIdx;
+
+          // 2A. GPU Simulation Pass (Transform Feedback with RASTERIZER_DISCARD)
+          gl.useProgram(this.tfUpdateProgram);
+          gl.uniform1f(gl.getUniformLocation(this.tfUpdateProgram, 'u_dt'), this.lastDt);
+          gl.uniform1f(gl.getUniformLocation(this.tfUpdateProgram, 'u_time'), this.elapsedTime);
+          gl.uniform1f(gl.getUniformLocation(this.tfUpdateProgram, 'u_stormIntensity'), steerConfig.stormIntensity ?? 1.0);
+
+          gl.bindVertexArray(this.tfUpdateVaos[readIdx]);
+          gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, this.tfObjects[writeIdx]);
+          gl.enable(gl.RASTERIZER_DISCARD);
+          gl.beginTransformFeedback(gl.POINTS);
+          gl.drawArrays(gl.POINTS, 0, this.gpuParticleCount);
+          gl.endTransformFeedback();
+          gl.disable(gl.RASTERIZER_DISCARD);
+          gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null);
+
+          // Swap ping-pong buffers
+          this.tfReadIndex = writeIdx;
+          this.tfSwapCount += 1;
+
+          // 2B. GPU Point-Sprite Render Pass from freshly simulated buffer
+          gl.useProgram(this.particleProgram);
+          gl.bindVertexArray(this.tfRenderVaos[this.tfReadIndex]);
+          gl.uniformMatrix4fv(gl.getUniformLocation(this.particleProgram, 'u_orthoMatrix'), false, this.orthoMatrix);
+          gl.uniform1f(gl.getUniformLocation(this.particleProgram, 'u_zoom'), camera.zoom || 1.0);
+          gl.uniform1f(gl.getUniformLocation(this.particleProgram, 'u_trailsEnabled'), steerConfig.particleTrails !== false ? 1.0 : 0.0);
+          gl.drawArrays(gl.POINTS, 0, this.gpuParticleCount);
+          this.drawCalls += 1;
         }
-        gl.useProgram(this.particleProgram);
-        gl.bindVertexArray(this.particleVao);
-        gl.uniformMatrix4fv(gl.getUniformLocation(this.particleProgram, 'u_orthoMatrix'), false, this.orthoMatrix);
-        gl.bindBuffer(gl.ARRAY_BUFFER, this.particleBuffer);
-        gl.bufferSubData(gl.ARRAY_BUFFER, 0, data);
-        gl.drawArrays(gl.POINTS, 0, this.particles.length);
-        this.drawCalls += 1;
       }
       gl.bindVertexArray(null);
     }
 
-    // Render crisp lightning arcs & fallback particles on the 2D overlay context
+    // 3. Render crisp lightning arcs & Canvas2D fallback particles on the 2D overlay context
     const ctx = overlayCtx || this.fallbackCtx;
     if (ctx) {
       ctx.save();
-      // Draw particles if WebGL2 context wasn't active
-      if (!this.gl || !this.shaderCompiled) {
+      if (!this.gl || !this.shaderCompiled || !this.tfEnabled) {
         for (const p of this.particles) {
           const scr = this.grid.gridToScreen(p.q, p.r, p.elevation, camera);
           ctx.fillStyle = `rgba(${Math.round(p.rCol * 255)}, ${Math.round(p.gCol * 255)}, ${Math.round(p.bCol * 255)}, ${p.alpha.toFixed(2)})`;
@@ -10993,7 +11337,6 @@ class WebGLStormPipeline {
         }
       }
 
-      // Draw active lightning arcs
       for (const bolt of this.lightningBolts) {
         const start = this.grid.gridToScreen(bolt.fromQ, bolt.fromR, 1.6, camera);
         const end = this.grid.gridToScreen(bolt.toQ, bolt.toR, 1.4, camera);
@@ -11027,10 +11370,15 @@ class WebGLStormPipeline {
     return {
       backend: this.backend,
       shaderCompiled: this.shaderCompiled,
-      activeParticles: this.particles.length,
+      tfEnabled: this.tfEnabled,
+      maxGpuParticles: this.maxGpuParticles,
+      gpuParticleCount: this.gpuParticleCount,
+      tfSwapCount: this.tfSwapCount,
+      activeParticles: this.tfEnabled ? this.gpuParticleCount : this.particles.length,
       activeLightningBolts: this.lightningBolts.length,
       drawCalls: this.drawCalls,
       webglShadersEnabled: steerConfig.webglShadersEnabled !== false,
+      particleTrails: steerConfig.particleTrails !== false,
     };
   }
 }
@@ -12585,6 +12933,13 @@ function mountBrowserUI(session) {
     if (scenSelect) scenSelect.value = steerConfig.activeScenario || 'mission_1_stone_haven';
     const webglCheck = document.getElementById('steer-webgl');
     if (webglCheck) webglCheck.checked = steerConfig.webglShadersEnabled !== false;
+    const maxParticlesInput = document.getElementById('steer-max-particles');
+    const maxParticlesLbl = document.getElementById('lbl-max-particles');
+    const curMaxP = steerConfig.maxGpuParticles ?? 20000;
+    if (maxParticlesInput) maxParticlesInput.value = String(curMaxP);
+    if (maxParticlesLbl) maxParticlesLbl.textContent = String(curMaxP);
+    const trailsCheck = document.getElementById('steer-particle-trails');
+    if (trailsCheck) trailsCheck.checked = steerConfig.particleTrails !== false;
     const rotLbl = document.getElementById('bridge-rot-label');
     if (rotLbl && activeSession?.bridgeSystem) {
       const step = activeSession.bridgeSystem.rotationSteps || 0;
@@ -12646,6 +13001,22 @@ function mountBrowserUI(session) {
     updateSteerConfig({ webglShadersEnabled: enabled });
     syncSteerHud();
     showBanner(`✨ WebGL2 Storm Shader & Particle Layer: ${enabled ? 'ENABLED' : 'DISABLED'}`);
+  });
+
+  document.getElementById('steer-max-particles')?.addEventListener('input', (e) => {
+    const val = Number(e.target.value);
+    updateSteerConfig({ maxGpuParticles: val });
+    if (activeSession?.webglPipeline) {
+      activeSession.webglPipeline.setMaxGpuParticles(val);
+    }
+    syncSteerHud();
+  });
+
+  document.getElementById('steer-particle-trails')?.addEventListener('change', (e) => {
+    const enabled = Boolean(e.target.checked);
+    updateSteerConfig({ particleTrails: enabled });
+    syncSteerHud();
+    showBanner(`☄️ GPU Particle Velocity Trails: ${enabled ? 'ENABLED' : 'DISABLED'}`);
   });
 
   document.getElementById('steer-stabilize')?.addEventListener('input', (e) => {

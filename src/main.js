@@ -527,6 +527,13 @@ function mountBrowserUI(session) {
     if (scenSelect) scenSelect.value = steerConfig.activeScenario || 'mission_1_stone_haven';
     const webglCheck = document.getElementById('steer-webgl');
     if (webglCheck) webglCheck.checked = steerConfig.webglShadersEnabled !== false;
+    const maxParticlesInput = document.getElementById('steer-max-particles');
+    const maxParticlesLbl = document.getElementById('lbl-max-particles');
+    const curMaxP = steerConfig.maxGpuParticles ?? 20000;
+    if (maxParticlesInput) maxParticlesInput.value = String(curMaxP);
+    if (maxParticlesLbl) maxParticlesLbl.textContent = String(curMaxP);
+    const trailsCheck = document.getElementById('steer-particle-trails');
+    if (trailsCheck) trailsCheck.checked = steerConfig.particleTrails !== false;
     const rotLbl = document.getElementById('bridge-rot-label');
     if (rotLbl && activeSession?.bridgeSystem) {
       const step = activeSession.bridgeSystem.rotationSteps || 0;
@@ -588,6 +595,22 @@ function mountBrowserUI(session) {
     updateSteerConfig({ webglShadersEnabled: enabled });
     syncSteerHud();
     showBanner(`✨ WebGL2 Storm Shader & Particle Layer: ${enabled ? 'ENABLED' : 'DISABLED'}`);
+  });
+
+  document.getElementById('steer-max-particles')?.addEventListener('input', (e) => {
+    const val = Number(e.target.value);
+    updateSteerConfig({ maxGpuParticles: val });
+    if (activeSession?.webglPipeline) {
+      activeSession.webglPipeline.setMaxGpuParticles(val);
+    }
+    syncSteerHud();
+  });
+
+  document.getElementById('steer-particle-trails')?.addEventListener('change', (e) => {
+    const enabled = Boolean(e.target.checked);
+    updateSteerConfig({ particleTrails: enabled });
+    syncSteerHud();
+    showBanner(`☄️ GPU Particle Velocity Trails: ${enabled ? 'ENABLED' : 'DISABLED'}`);
   });
 
   document.getElementById('steer-stabilize')?.addEventListener('input', (e) => {
