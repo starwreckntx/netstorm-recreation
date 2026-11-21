@@ -208,3 +208,10 @@
 - **Summary**: Approved Horizon G10 (H10) Unit & Hauler Audio + Driftspire backdrop/basalt/bridge/structure art integration; advancing to Horizon G11 (H11) Spatial Audio.
 - **Active Steer Snapshot**: `{"gridTopology": "hex-isometric", "rendererMode": "layered-canvas-webgl-ready", "defaultFaction": "stone", "tileWidth": 64, "tileHeight": 32, "bridgeStabilizeSeconds": 4.0, "unconnectedBridgeDecaySeconds": 16.0, "startingAetherShards": 750, "cameraZoomDefault": 1.0, "audioEnabled": true, "sfxVolume": 0.75, "audioBridgeStress": true, "audioUnitLayers": true, "audioIdleLoops": true, "webglShadersEnabled": true, "stormIntensity": 1.0, "activeScenario": "mission_1_stone_haven", "aiDifficulty": "standard", "tutorialEnabled": true, "roomCode": "squall-room-1"}`
 - **Now Entering**: `H11` — Horizon G11 — Spatial Audio (Stereo Pan & Distance Attenuation)
+
+### [Gate H11 -> H12] Handoff Snapshot (2026-11-21)
+- **Completed Gate**: `H11` — Horizon G11 — Spatial Audio (Stereo Pan & Distance Attenuation)
+- **Verification**: All required files & JSC suites (`tests/h8_audio_foundation.test.js, tests/h11_spatial_audio.test.js`) passed.
+- **Summary**: Approved Horizon G11 (H11) Spatial Audio (stereo pan & distance attenuation); advancing to Horizon G12 (H12) WebGL Particle Upgrade.
+- **Active Steer Snapshot**: `{"gridTopology": "hex-isometric", "rendererMode": "layered-canvas-webgl-ready", "defaultFaction": "stone", "tileWidth": 64, "tileHeight": 32, "bridgeStabilizeSeconds": 4.0, "unconnectedBridgeDecaySeconds": 16.0, "startingAetherShards": 750, "cameraZoomDefault": 1.0, "audioEnabled": true, "sfxVolume": 0.75, "audioBridgeStress": true, "audioUnitLayers": true, "audioIdleLoops": true, "audioSpatial": true, "webglShadersEnabled": true, "stormIntensity": 1.0, "activeScenario": "mission_1_stone_haven", "aiDifficulty": "standard", "tutorialEnabled": true, "roomCode": "squall-room-1"}`
+- **Now Entering**: `H12` — Horizon G12 — WebGL Particle Upgrade (Transform Feedback 10k-50k GPU Particles)

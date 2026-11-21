@@ -26,7 +26,7 @@ export const DEFAULT_STEER_CONFIG = {
 };
 
 export const GATE_META = {
-  "currentGate": "H11",
+  "currentGate": "H12",
   "gateStatus": "in_progress",
   "completedGates": [
     "G0",
@@ -46,9 +46,10 @@ export const GATE_META = {
     "G14",
     "H8",
     "H9",
-    "H10"
+    "H10",
+    "H11"
   ],
-  "gateName": "Horizon G11 \u2014 Spatial Audio (Stereo Pan & Distance Attenuation)"
+  "gateName": "Horizon G12 \u2014 WebGL Particle Upgrade (Transform Feedback 10k-50k GPU Particles)"
 };
 
 export const steerConfig = {
