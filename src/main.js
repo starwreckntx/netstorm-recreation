@@ -534,6 +534,13 @@ function mountBrowserUI(session) {
     if (maxParticlesLbl) maxParticlesLbl.textContent = String(curMaxP);
     const trailsCheck = document.getElementById('steer-particle-trails');
     if (trailsCheck) trailsCheck.checked = steerConfig.particleTrails !== false;
+    const stormIntInput = document.getElementById('steer-storm-intensity');
+    const stormIntLbl = document.getElementById('lbl-storm-intensity');
+    const curStormInt = steerConfig.stormIntensity !== undefined ? Number(steerConfig.stormIntensity) : 1.0;
+    if (stormIntInput) stormIntInput.value = String(curStormInt);
+    if (stormIntLbl) stormIntLbl.textContent = curStormInt.toFixed(1);
+    const stormBloomCheck = document.getElementById('steer-storm-bloom');
+    if (stormBloomCheck) stormBloomCheck.checked = steerConfig.stormBloom !== false;
     const rotLbl = document.getElementById('bridge-rot-label');
     if (rotLbl && activeSession?.bridgeSystem) {
       const step = activeSession.bridgeSystem.rotationSteps || 0;
@@ -611,6 +618,19 @@ function mountBrowserUI(session) {
     updateSteerConfig({ particleTrails: enabled });
     syncSteerHud();
     showBanner(`☄️ GPU Particle Velocity Trails: ${enabled ? 'ENABLED' : 'DISABLED'}`);
+  });
+
+  document.getElementById('steer-storm-intensity')?.addEventListener('input', (e) => {
+    const val = Number(e.target.value);
+    updateSteerConfig({ stormIntensity: val });
+    syncSteerHud();
+  });
+
+  document.getElementById('steer-storm-bloom')?.addEventListener('change', (e) => {
+    const enabled = Boolean(e.target.checked);
+    updateSteerConfig({ stormBloom: enabled });
+    syncSteerHud();
+    showBanner(`⚡ Multi-Pass Storm Bloom: ${enabled ? 'ENABLED' : 'DISABLED'}`);
   });
 
   document.getElementById('steer-stabilize')?.addEventListener('input', (e) => {

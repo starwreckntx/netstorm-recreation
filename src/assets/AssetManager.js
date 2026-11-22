@@ -51,6 +51,9 @@ export const ASSET_MANIFEST = {
   'sfx:loop_generator': { category: 'audio', format: 'ogg', essential: true, loop: true, url: 'assets/audio/loop_generator.ogg' },
   'sfx:loop_barge': { category: 'audio', format: 'ogg', essential: true, loop: true, url: 'assets/audio/loop_barge.ogg' },
   'sfx:loop_hauler': { category: 'audio', format: 'ogg', essential: true, loop: true, url: 'assets/audio/loop_hauler.ogg' },
+  // Horizon G13 — Storm & Lightning Fidelity OGG samples
+  'sfx:squall_thunder': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/squall_thunder.ogg' },
+  'sfx:squall_funnel_wind': { category: 'audio', format: 'ogg', essential: true, url: 'assets/audio/squall_funnel_wind.ogg' },
   // Driftspire Backdrop, Basalt Hex Tile Set, Cyan-Seamed Bridges & Structures
   'sprite:squall_backdrop': { category: 'sprite', essential: true, url: 'assets/sprites/squall_backdrop.jpg' },
   'sprite:tile_basalt_clean': { category: 'sprite', essential: true, url: 'assets/sprites/extracted/tile_basalt_clean.png' },

@@ -491,6 +491,34 @@ def build_all():
         ),
     )
 
+    # --- Horizon G13: Storm & Lightning Fidelity Audio ---
+    # 32. squall_thunder: crisp lightning crack + deep rolling thunderclap
+    write_ogg(
+        "squall_thunder",
+        synth_samples(
+            1.15,
+            lambda t, d, r: (
+                0.85 * (r.uniform(-1, 1)) * env_ad(t, 0.14, 0.001, 2.4)
+                + 0.80 * math.sin(2 * math.pi * (86 * math.exp(-t * 2.1) + 28) * t) * env_ad(t, d, 0.015, 1.3)
+                + 0.50 * (r.uniform(-1, 1)) * env_ad(t - 0.08, d - 0.08, 0.04, 1.5) * (0.55 + 0.45 * math.sin(2 * math.pi * 6.5 * t))
+            ),
+            seed=42,
+        ),
+    )
+
+    # 33. squall_funnel_wind: sweeping howling sky-funnel gust
+    write_ogg(
+        "squall_funnel_wind",
+        synth_samples(
+            0.85,
+            lambda t, d, r: (
+                0.60 * (r.uniform(-1, 1)) * env_ad(t, d, 0.14, 1.4)
+                + 0.45 * math.sin(2 * math.pi * (190 + 180 * math.sin(math.pi * t / d)) * t) * env_ad(t, d, 0.16, 1.5)
+            ),
+            seed=43,
+        ),
+    )
+
 
 if __name__ == "__main__":
     build_all()

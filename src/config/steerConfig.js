@@ -21,6 +21,7 @@ export const DEFAULT_STEER_CONFIG = {
   "maxGpuParticles": 20000,
   "particleTrails": true,
   "stormIntensity": 1.0,
+  "stormBloom": true,
   "activeScenario": "mission_1_stone_haven",
   "aiDifficulty": "standard",
   "tutorialEnabled": true,

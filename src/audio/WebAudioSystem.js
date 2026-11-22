@@ -39,6 +39,9 @@ export const SOUND_SAMPLE_MAP = {
   loop_generator: { assetId: 'sfx:loop_generator', gain: 0.16, loop: true },
   loop_barge: { assetId: 'sfx:loop_barge', gain: 0.18, loop: true },
   loop_hauler: { assetId: 'sfx:loop_hauler', gain: 0.14, loop: true },
+  // Horizon G13 — Storm & Lightning Fidelity
+  squall_thunder: { assetId: 'sfx:squall_thunder', gain: 0.94, rateJitter: 0.05 },
+  squall_funnel_wind: { assetId: 'sfx:squall_funnel_wind', gain: 0.78, rateJitter: 0.06 },
 };
 
 // Backwards-compatible alias for existing introspection/tests
@@ -157,6 +160,15 @@ export class WebAudioSystem {
     world.on('combat:destroyed', (payload) => {
       if (steerConfig.audioUnitLayers === false) return;
       this.playCue('unit_death', payload);
+    });
+
+    world.on('weather:hazard_spawned', (payload) => {
+      if (!payload) return;
+      if (payload.kind === 'squall_bolt') {
+        this.playCue('squall_thunder', { q: payload.q, r: payload.r, kind: payload.kind });
+      } else if (payload.kind === 'sky_funnel') {
+        this.playCue('squall_funnel_wind', { q: payload.q, r: payload.r, kind: payload.kind });
+      }
     });
   }
 

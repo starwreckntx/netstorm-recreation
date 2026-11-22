@@ -40,20 +40,49 @@ uniform vec3 u_factionColor;
 uniform float u_stormIntensity;
 uniform vec2 u_lightningOrigin;
 uniform float u_lightningFlash;
+uniform float u_residualGlow;
 out vec4 outColor;
 
 void main() {
   vec2 centered = v_uv - vec2(0.5);
-  float vignette = smoothstep(0.85, 0.18, length(centered));
-  float wave = sin(v_uv.x * 12.0 + u_time * 1.4) * cos(v_uv.y * 9.0 - u_time * 0.9);
-  float glow = max(0.0, wave) * 0.08 * u_stormIntensity * vignette;
+  float vignette = smoothstep(0.92, 0.14, length(centered));
+  float waveA = sin(v_uv.x * 11.0 + u_time * 1.4) * cos(v_uv.y * 8.5 - u_time * 0.9);
+  float waveB = sin((v_uv.x - v_uv.y) * 16.0 - u_time * 2.1) * 0.5;
+  float glow = max(0.0, waveA + waveB * 0.45) * 0.095 * u_stormIntensity * vignette;
 
   float distBolt = length(v_uv - u_lightningOrigin);
-  float flash = u_lightningFlash * exp(-distBolt * 6.5) * 0.55;
+  float flash = u_lightningFlash * exp(-distBolt * 5.2) * 0.68 * max(0.35, u_stormIntensity);
+  float afterglow = u_residualGlow * exp(-distBolt * 3.1) * 0.34 * max(0.35, u_stormIntensity);
 
-  vec3 col = u_factionColor * (glow + flash);
-  float alpha = clamp(glow + flash, 0.0, 0.48);
+  vec3 cyanTint = vec3(0.0, 0.898, 1.0);
+  vec3 col = mix(u_factionColor, cyanTint, 0.38) * glow + mix(u_factionColor, vec3(0.88, 0.96, 1.0), 0.55) * (flash + afterglow);
+  float alpha = clamp(glow + flash + afterglow, 0.0, 0.58);
   outColor = vec4(col, alpha);
+}
+`;
+
+// Horizon G13: Dedicated Additive Storm Bloom & Lightning Corona Post-Pass
+export const STORM_BLOOM_FRAGMENT_SHADER_GLSL = `#version 300 es
+precision highp float;
+in vec2 v_uv;
+uniform float u_time;
+uniform vec3 u_factionColor;
+uniform float u_stormIntensity;
+uniform vec2 u_lightningOrigin;
+uniform float u_lightningFlash;
+uniform float u_residualGlow;
+uniform float u_bloomStrength;
+out vec4 outColor;
+
+void main() {
+  float distBolt = length(v_uv - u_lightningOrigin);
+  float wideHalo = (u_lightningFlash * 0.65 + u_residualGlow * 0.55) * exp(-distBolt * 2.2);
+  float horizonBand = exp(-pow((v_uv.y - 0.52) * 4.5, 2.0)) * 0.075 * u_stormIntensity;
+  float pulse = 0.85 + 0.15 * sin(u_time * 3.0 + v_uv.x * 6.0);
+
+  vec3 bloomCol = mix(vec3(0.0, 0.898, 1.0), u_factionColor, 0.42);
+  float energy = (wideHalo + horizonBand * pulse) * u_bloomStrength;
+  outColor = vec4(bloomCol * energy, clamp(energy, 0.0, 0.42));
 }
 `;
 
@@ -235,7 +264,10 @@ export class WebGLStormPipeline {
     this.elapsedTime = 0;
     this.lastDt = 0.016;
     this.lightningFlash = 0;
+    this.residualGlow = 0;
     this.lightningOrigin = [0.5, 0.5];
+    this.stormPassCount = 0;
+    this.bloomProgram = null;
     this.orthoMatrix = createOrthographicMatrix(0, 800, 480, 0, -100, 100);
     this.lastCamera = { x: 640, y: 360, zoom: 1.0 };
 
@@ -400,6 +432,7 @@ export class WebGLStormPipeline {
 
   _compileWebGL2Programs(gl) {
     this.stormProgram = this._createProgram(gl, STORM_VERTEX_SHADER_GLSL, STORM_FRAGMENT_SHADER_GLSL);
+    this.bloomProgram = this._createProgram(gl, STORM_VERTEX_SHADER_GLSL, STORM_BLOOM_FRAGMENT_SHADER_GLSL);
     this.particleProgram = this._createProgram(gl, PARTICLE_VERTEX_SHADER_GLSL, PARTICLE_FRAGMENT_SHADER_GLSL);
     if (!this.stormProgram || !this.particleProgram) return false;
 
@@ -607,8 +640,37 @@ export class WebGLStormPipeline {
     this.pendingGpuSpawns.length = 0;
   }
 
-  triggerLightningBolt(fromQ, fromR, toQ, toR, color = '#c084fc') {
+  triggerLightningBolt(fromQ, fromR, toQ, toR, color = '#00e5ff', options = {}) {
     if (steerConfig.webglShadersEnabled === false) return null;
+    const intensity = Math.max(0.25, Number(steerConfig.stormIntensity ?? 1.0));
+    const segCount = Math.max(12, Math.min(20, Number(options.segments) || 14));
+    const seed = Math.abs(Math.round((fromQ * 31 + fromR * 17 + toQ * 13 + toR * 29) + this.elapsedTime * 100));
+
+    // Deterministic fractal-style segmented bolt with 14+ segments
+    const segments = [];
+    for (let i = 0; i <= segCount; i += 1) {
+      const t = i / segCount;
+      const envelope = Math.sin(t * Math.PI); // 0 at endpoints, peak in middle
+      const phase = seed + i * 7.31;
+      const jitterX = i === 0 || i === segCount ? 0 : Math.sin(phase) * 14 * envelope * Math.min(1.5, intensity);
+      const jitterY = i === 0 || i === segCount ? 0 : Math.cos(phase * 1.37) * 9 * envelope * Math.min(1.5, intensity);
+      segments.push({ t, jitterX, jitterY });
+    }
+
+    // Two secondary fork branches springing off mid-bolt vertices
+    const branches = [
+      {
+        startIdx: Math.floor(segCount * 0.35),
+        dx: (seed % 2 === 0 ? 1 : -1) * 26,
+        dy: 22,
+      },
+      {
+        startIdx: Math.floor(segCount * 0.65),
+        dx: (seed % 2 === 0 ? -1 : 1) * 22,
+        dy: 18,
+      },
+    ];
+
     const bolt = {
       fromQ,
       fromR,
@@ -616,17 +678,15 @@ export class WebGLStormPipeline {
       toR,
       color,
       life: 0,
-      maxLife: 0.35,
-      segments: [
-        { t: 0.0, jitterX: 0, jitterY: 0 },
-        { t: 0.25, jitterX: -7, jitterY: 4 },
-        { t: 0.5, jitterX: 9, jitterY: -5 },
-        { t: 0.75, jitterX: -6, jitterY: 3 },
-        { t: 1.0, jitterX: 0, jitterY: 0 },
-      ],
+      maxLife: 0.28,
+      residualDuration: 0.55,
+      segments,
+      branches,
     };
     this.lightningBolts.push(bolt);
-    this.lightningFlash = 0.85;
+    this.lightningFlash = Math.min(1.0, 0.85 * Math.min(1.35, intensity));
+    this.residualGlow = Math.min(1.0, 0.78 * Math.min(1.35, intensity));
+
     if (this.grid) {
       const w = (this.canvas && this.canvas.width) || 800;
       const h = (this.canvas && this.canvas.height) || 480;
@@ -641,7 +701,8 @@ export class WebGLStormPipeline {
   update(world, dt) {
     this.lastDt = Math.max(0.001, Math.min(0.1, Number(dt) || 0.016));
     this.elapsedTime += this.lastDt;
-    this.lightningFlash = Math.max(0, this.lightningFlash - this.lastDt * 2.4);
+    this.lightningFlash = Math.max(0, this.lightningFlash - this.lastDt * 2.6);
+    this.residualGlow = Math.max(0, this.residualGlow - this.lastDt * 1.15);
 
     if (steerConfig.maxGpuParticles !== undefined) {
       const desired = clampGpuParticleLimit(steerConfig.maxGpuParticles);
@@ -681,11 +742,12 @@ export class WebGLStormPipeline {
       p.alpha = Math.max(0, 1.0 - p.life / p.maxLife);
     }
 
-    // Update lightning bolts
+    // Update lightning bolts (keep alive through residual glow tail)
     for (let i = this.lightningBolts.length - 1; i >= 0; i -= 1) {
       const b = this.lightningBolts[i];
       b.life += this.lastDt;
-      if (b.life >= b.maxLife) {
+      const totalLife = (b.maxLife || 0.28) + (b.residualDuration || 0);
+      if (b.life >= totalLife) {
         this.lightningBolts.splice(i, 1);
       }
     }
@@ -715,7 +777,8 @@ export class WebGLStormPipeline {
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
 
-      // 1. Storm glow post-processing pass
+      // 1A. Pass 1: Storm cloud glow + localized lightning flash + residual afterglow
+      this.stormPassCount = 1;
       gl.useProgram(this.stormProgram);
       gl.bindVertexArray(this.quadVao);
       gl.uniform1f(gl.getUniformLocation(this.stormProgram, 'u_time'), this.elapsedTime);
@@ -723,8 +786,25 @@ export class WebGLStormPipeline {
       gl.uniform1f(gl.getUniformLocation(this.stormProgram, 'u_stormIntensity'), steerConfig.stormIntensity ?? 1.0);
       gl.uniform2f(gl.getUniformLocation(this.stormProgram, 'u_lightningOrigin'), this.lightningOrigin[0], this.lightningOrigin[1]);
       gl.uniform1f(gl.getUniformLocation(this.stormProgram, 'u_lightningFlash'), this.lightningFlash);
+      gl.uniform1f(gl.getUniformLocation(this.stormProgram, 'u_residualGlow'), this.residualGlow);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       this.drawCalls += 1;
+
+      // 1B. Pass 2 (Optional): Additive Storm Bloom & Lightning Corona Pass
+      if (this.bloomProgram && steerConfig.stormBloom !== false) {
+        this.stormPassCount = 2;
+        gl.useProgram(this.bloomProgram);
+        gl.bindVertexArray(this.quadVao);
+        gl.uniform1f(gl.getUniformLocation(this.bloomProgram, 'u_time'), this.elapsedTime);
+        gl.uniform3f(gl.getUniformLocation(this.bloomProgram, 'u_factionColor'), rgb[0], rgb[1], rgb[2]);
+        gl.uniform1f(gl.getUniformLocation(this.bloomProgram, 'u_stormIntensity'), steerConfig.stormIntensity ?? 1.0);
+        gl.uniform2f(gl.getUniformLocation(this.bloomProgram, 'u_lightningOrigin'), this.lightningOrigin[0], this.lightningOrigin[1]);
+        gl.uniform1f(gl.getUniformLocation(this.bloomProgram, 'u_lightningFlash'), this.lightningFlash);
+        gl.uniform1f(gl.getUniformLocation(this.bloomProgram, 'u_residualGlow'), this.residualGlow);
+        gl.uniform1f(gl.getUniformLocation(this.bloomProgram, 'u_bloomStrength'), 0.85);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        this.drawCalls += 1;
+      }
 
       // 2. Horizon G12: Transform Feedback GPU Ping-Pong Simulation + Render Pass
       if (this.tfEnabled) {
@@ -783,19 +863,60 @@ export class WebGLStormPipeline {
       for (const bolt of this.lightningBolts) {
         const start = this.grid.gridToScreen(bolt.fromQ, bolt.fromR, 1.6, camera);
         const end = this.grid.gridToScreen(bolt.toQ, bolt.toR, 1.4, camera);
-        const alpha = Math.max(0, 1 - bolt.life / bolt.maxLife);
+        const totalLife = (bolt.maxLife || 0.28) + (bolt.residualDuration || 0);
+        const coreAlpha = Math.max(0, 1 - bolt.life / Math.max(0.05, bolt.maxLife));
+        const residualAlpha = Math.max(0, 1 - bolt.life / Math.max(0.1, totalLife));
+
+        const pts = bolt.segments.map((seg) => ({
+          x: Math.round(start.x + (end.x - start.x) * seg.t + seg.jitterX),
+          y: Math.round(start.y + (end.y - start.y) * seg.t + seg.jitterY),
+        }));
+
+        const tracePath = () => {
+          ctx.beginPath();
+          for (let i = 0; i < pts.length; i += 1) {
+            if (i === 0) ctx.moveTo(pts[i].x, pts[i].y);
+            else ctx.lineTo(pts[i].x, pts[i].y);
+          }
+        };
+
+        // Layer 1: Wide residual outer glow halo
         ctx.strokeStyle = bolt.color;
-        ctx.lineWidth = 2.5;
-        ctx.globalAlpha = alpha;
-        ctx.beginPath();
-        for (let i = 0; i < bolt.segments.length; i += 1) {
-          const seg = bolt.segments[i];
-          const px = Math.round(start.x + (end.x - start.x) * seg.t + seg.jitterX);
-          const py = Math.round(start.y + (end.y - start.y) * seg.t + seg.jitterY);
-          if (i === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        }
+        ctx.lineWidth = 9.0;
+        ctx.globalAlpha = residualAlpha * 0.32;
+        tracePath();
         ctx.stroke();
+
+        // Layer 2: Electric corona
+        ctx.strokeStyle = bolt.color;
+        ctx.lineWidth = 4.0;
+        ctx.globalAlpha = Math.max(coreAlpha, residualAlpha * 0.65);
+        tracePath();
+        ctx.stroke();
+
+        // Layer 3: Incandescent white-cyan core + secondary fork branches
+        if (coreAlpha > 0.02) {
+          ctx.strokeStyle = '#e0f2fe';
+          ctx.lineWidth = 1.8;
+          ctx.globalAlpha = coreAlpha;
+          tracePath();
+          ctx.stroke();
+
+          if (Array.isArray(bolt.branches)) {
+            ctx.lineWidth = 1.4;
+            ctx.strokeStyle = bolt.color;
+            ctx.globalAlpha = coreAlpha * 0.8;
+            for (const br of bolt.branches) {
+              const origin = pts[br.startIdx];
+              if (!origin) continue;
+              ctx.beginPath();
+              ctx.moveTo(origin.x, origin.y);
+              ctx.lineTo(origin.x + br.dx * 0.55, origin.y + br.dy * 0.5 - 4);
+              ctx.lineTo(origin.x + br.dx, origin.y + br.dy);
+              ctx.stroke();
+            }
+          }
+        }
       }
       ctx.restore();
     }
@@ -820,6 +941,10 @@ export class WebGLStormPipeline {
       activeParticles: this.tfEnabled ? this.gpuParticleCount : this.particles.length,
       activeLightningBolts: this.lightningBolts.length,
       drawCalls: this.drawCalls,
+      stormPassCount: this.stormPassCount,
+      residualGlow: Number(this.residualGlow.toFixed(3)),
+      stormBloom: steerConfig.stormBloom !== false,
+      stormIntensity: steerConfig.stormIntensity ?? 1.0,
       webglShadersEnabled: steerConfig.webglShadersEnabled !== false,
       particleTrails: steerConfig.particleTrails !== false,
     };
