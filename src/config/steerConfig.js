@@ -28,7 +28,7 @@ export const DEFAULT_STEER_CONFIG = {
 };
 
 export const GATE_META = {
-  "currentGate": "H12",
+  "currentGate": "H13",
   "gateStatus": "in_progress",
   "completedGates": [
     "G0",
@@ -49,9 +49,10 @@ export const GATE_META = {
     "H8",
     "H9",
     "H10",
-    "H11"
+    "H11",
+    "H12"
   ],
-  "gateName": "Horizon G12 \u2014 WebGL Particle Upgrade (Transform Feedback 10k-50k GPU Particles)"
+  "gateName": "Horizon G13 \u2014 Storm & Lightning Fidelity (Multi-Pass Shader & Segmented Bolts)"
 };
 
 export const steerConfig = {

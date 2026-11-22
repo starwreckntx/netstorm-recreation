@@ -215,3 +215,10 @@
 - **Summary**: Approved Horizon G11 (H11) Spatial Audio (stereo pan & distance attenuation); advancing to Horizon G12 (H12) WebGL Particle Upgrade.
 - **Active Steer Snapshot**: `{"gridTopology": "hex-isometric", "rendererMode": "layered-canvas-webgl-ready", "defaultFaction": "stone", "tileWidth": 64, "tileHeight": 32, "bridgeStabilizeSeconds": 4.0, "unconnectedBridgeDecaySeconds": 16.0, "startingAetherShards": 750, "cameraZoomDefault": 1.0, "audioEnabled": true, "sfxVolume": 0.75, "audioBridgeStress": true, "audioUnitLayers": true, "audioIdleLoops": true, "audioSpatial": true, "webglShadersEnabled": true, "stormIntensity": 1.0, "activeScenario": "mission_1_stone_haven", "aiDifficulty": "standard", "tutorialEnabled": true, "roomCode": "squall-room-1"}`
 - **Now Entering**: `H12` — Horizon G12 — WebGL Particle Upgrade (Transform Feedback 10k-50k GPU Particles)
+
+### [Gate H12 -> H13] Handoff Snapshot (2026-11-22)
+- **Completed Gate**: `H12` — Horizon G12 — WebGL Particle Upgrade (Transform Feedback 10k-50k GPU Particles)
+- **Verification**: All required files & JSC suites (`tests/g8_webgl_and_campaign.test.js, tests/h12_webgl_particles.test.js`) passed.
+- **Summary**: Approved Horizon G12 (H12) WebGL Particle Upgrade (Transform Feedback 10k-50k GPU particles); advancing to Horizon G13 (H13) Storm & Lightning Fidelity.
+- **Active Steer Snapshot**: `{"gridTopology": "hex-isometric", "rendererMode": "layered-canvas-webgl-ready", "defaultFaction": "stone", "tileWidth": 64, "tileHeight": 32, "bridgeStabilizeSeconds": 4.0, "unconnectedBridgeDecaySeconds": 16.0, "startingAetherShards": 750, "cameraZoomDefault": 1.0, "audioEnabled": true, "sfxVolume": 0.75, "audioBridgeStress": true, "audioUnitLayers": true, "audioIdleLoops": true, "audioSpatial": true, "webglShadersEnabled": true, "maxGpuParticles": 20000, "particleTrails": true, "stormIntensity": 1.0, "activeScenario": "mission_1_stone_haven", "aiDifficulty": "standard", "tutorialEnabled": true, "roomCode": "squall-room-1"}`
+- **Now Entering**: `H13` — Horizon G13 — Storm & Lightning Fidelity (Multi-Pass Shader & Segmented Bolts)
