@@ -31,7 +31,7 @@ export const DEFAULT_STEER_CONFIG = {
 
 export const GATE_META = {
   "currentGate": "H14",
-  "gateStatus": "in_progress",
+  "gateStatus": "completed",
   "completedGates": [
     "G0",
     "G1",
@@ -53,7 +53,8 @@ export const GATE_META = {
     "H10",
     "H11",
     "H12",
-    "H13"
+    "H13",
+    "H14"
   ],
   "gateName": "Horizon G14 \u2014 Visual Polish Pass (Island/Bridge Detail, Soft AO & UI Glass Polish)"
 };
