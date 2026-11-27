@@ -222,3 +222,10 @@
 - **Summary**: Approved Horizon G12 (H12) WebGL Particle Upgrade (Transform Feedback 10k-50k GPU particles); advancing to Horizon G13 (H13) Storm & Lightning Fidelity.
 - **Active Steer Snapshot**: `{"gridTopology": "hex-isometric", "rendererMode": "layered-canvas-webgl-ready", "defaultFaction": "stone", "tileWidth": 64, "tileHeight": 32, "bridgeStabilizeSeconds": 4.0, "unconnectedBridgeDecaySeconds": 16.0, "startingAetherShards": 750, "cameraZoomDefault": 1.0, "audioEnabled": true, "sfxVolume": 0.75, "audioBridgeStress": true, "audioUnitLayers": true, "audioIdleLoops": true, "audioSpatial": true, "webglShadersEnabled": true, "maxGpuParticles": 20000, "particleTrails": true, "stormIntensity": 1.0, "activeScenario": "mission_1_stone_haven", "aiDifficulty": "standard", "tutorialEnabled": true, "roomCode": "squall-room-1"}`
 - **Now Entering**: `H13` — Horizon G13 — Storm & Lightning Fidelity (Multi-Pass Shader & Segmented Bolts)
+
+### [Gate H13 -> H14] Handoff Snapshot (2026-11-27)
+- **Completed Gate**: `H13` — Horizon G13 — Storm & Lightning Fidelity (Multi-Pass Shader & Segmented Bolts)
+- **Verification**: All required files & JSC suites (`tests/g12_weather_hazards.test.js, tests/h13_storm_lightning_fidelity.test.js`) passed.
+- **Summary**: Approved Horizon G13 (H13) Storm & Lightning Fidelity; advancing to Horizon G14 (H14) Visual Polish Pass.
+- **Active Steer Snapshot**: `{"gridTopology": "hex-isometric", "rendererMode": "layered-canvas-webgl-ready", "defaultFaction": "stone", "tileWidth": 64, "tileHeight": 32, "bridgeStabilizeSeconds": 4.0, "unconnectedBridgeDecaySeconds": 16.0, "startingAetherShards": 750, "cameraZoomDefault": 1.0, "audioEnabled": true, "sfxVolume": 0.75, "audioBridgeStress": true, "audioUnitLayers": true, "audioIdleLoops": true, "audioSpatial": true, "webglShadersEnabled": true, "maxGpuParticles": 20000, "particleTrails": true, "stormIntensity": 1.0, "stormBloom": true, "activeScenario": "mission_1_stone_haven", "aiDifficulty": "standard", "tutorialEnabled": true, "roomCode": "squall-room-1"}`
+- **Now Entering**: `H14` — Horizon G14 — Visual Polish Pass (Island/Bridge Detail, Soft AO & UI Glass Polish)
