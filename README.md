@@ -1,3 +1,15 @@
+```
+ _   _   _   _   _____        ___        _        ___     ____   ___    ____
+| | | | | | | | | ____|      ( _ )      | |      / _ \   / ___| |_ _|  / ___|
+| |_| | | | | | |  _|       / _ \/\     | |     | | | | | |  _   | |  | |
+|  _  | | |_| | | |___      \ (_> <     | |___  | |_| | | |_| |  | |  | |___
+|_| |_|  \___/  |_____|      \___/\/     |_____|  \___/   \____| |___|  \____|
+```
+
+> **[Hue & Logic Labs](https://www.hueandlogic.com)** · Maintained by [Joseph Byram (starwreckntx)](https://github.com/starwreckntx)
+
+---
+
 # Driftspire — Gate/Steer Continuity Repo
 
 **Driftspire** is an original real-time strategy game about warring elemental sky-isles: span the void with bridges, power towers with Aether, haul shards, and bind the rival Warden. It is a zero-dependency ES Module browser game built gate by gate as an agentic exercise, paired with a deterministic **Gate & Steer Continuity Engine** (`scripts/gate.py`, `gates/STATE.json`, `gates/STEER.md`, `gates/CONTEXT_LEDGER.md`).
