@@ -22,6 +22,7 @@ export const DEFAULT_STEER_CONFIG = {
   "particleTrails": true,
   "stormIntensity": 1.0,
   "stormBloom": true,
+  "softShadowsAO": true,
   "activeScenario": "mission_1_stone_haven",
   "aiDifficulty": "standard",
   "tutorialEnabled": true,

@@ -541,6 +541,8 @@ function mountBrowserUI(session) {
     if (stormIntLbl) stormIntLbl.textContent = curStormInt.toFixed(1);
     const stormBloomCheck = document.getElementById('steer-storm-bloom');
     if (stormBloomCheck) stormBloomCheck.checked = steerConfig.stormBloom !== false;
+    const softAoCheck = document.getElementById('steer-soft-ao');
+    if (softAoCheck) softAoCheck.checked = steerConfig.softShadowsAO !== false;
     const rotLbl = document.getElementById('bridge-rot-label');
     if (rotLbl && activeSession?.bridgeSystem) {
       const step = activeSession.bridgeSystem.rotationSteps || 0;
@@ -631,6 +633,13 @@ function mountBrowserUI(session) {
     updateSteerConfig({ stormBloom: enabled });
     syncSteerHud();
     showBanner(`⚡ Multi-Pass Storm Bloom: ${enabled ? 'ENABLED' : 'DISABLED'}`);
+  });
+
+  document.getElementById('steer-soft-ao')?.addEventListener('change', (e) => {
+    const enabled = Boolean(e.target.checked);
+    updateSteerConfig({ softShadowsAO: enabled });
+    syncSteerHud();
+    showBanner(`🌑 Soft Contact Shadows & AO: ${enabled ? 'ENABLED' : 'DISABLED'}`);
   });
 
   document.getElementById('steer-stabilize')?.addEventListener('input', (e) => {

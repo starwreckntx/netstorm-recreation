@@ -173,12 +173,18 @@
 
     .dock-card {
       pointer-events: auto;
-      background: var(--panel-bg);
-      border: 1px solid var(--panel-border);
-      border-radius: 10px;
+      background: rgba(12, 18, 32, 0.78);
+      border: 1px solid rgba(0, 229, 255, 0.22);
+      border-radius: 12px;
       padding: 12px;
-      backdrop-filter: blur(10px);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      backdrop-filter: blur(14px) saturate(135%);
+      -webkit-backdrop-filter: blur(14px) saturate(135%);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(0, 229, 255, 0.16);
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .dock-card:hover {
+      border-color: rgba(0, 229, 255, 0.36);
     }
 
     .card-header {
@@ -596,6 +602,13 @@
         <label>
           <input type="checkbox" id="steer-storm-bloom" checked />
           Multi-Pass Storm Bloom &amp; Lightning Corona (Horizon G13)
+        </label>
+      </div>
+
+      <div class="steer-field">
+        <label>
+          <input type="checkbox" id="steer-soft-ao" checked />
+          Soft Contact Shadows &amp; Ambient Occlusion (Horizon G14)
         </label>
       </div>
 

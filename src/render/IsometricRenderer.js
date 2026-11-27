@@ -9,6 +9,7 @@
 //  4. #minimap-canvas: Real-time Squall archipelago radar
 
 import { FACTIONS } from '../ecs/components.js';
+import { steerConfig } from '../config/steerConfig.js';
 import { canConstructStructure } from '../systems/EnergyManagementSystem.js';
 
 export class IsometricRenderer {
@@ -40,6 +41,12 @@ export class IsometricRenderer {
       { x: 0.28, y: 0.68, r: 180, speed: 0.004 },
       { x: 0.68, y: 0.75, r: 150, speed: 0.006 },
     ];
+
+    this.renderStats = {
+      aoDraws: 0,
+      bevelDraws: 0,
+      lastFrameMs: 0,
+    };
   }
 
   resize(width, height) {
@@ -182,6 +189,9 @@ export class IsometricRenderer {
 
   renderWorld(world, uiState = {}) {
     if (!this.worldCtx || !this.worldCanvas) return;
+    const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    this.renderStats.aoDraws = 0;
+    this.renderStats.bevelDraws = 0;
     const audioSys = world.getResource('audioSystem');
     if (audioSys && typeof audioSys.setListenerCamera === 'function') {
       audioSys.setListenerCamera(this.camera, this.worldCanvas.width, this.worldCanvas.height);
@@ -430,6 +440,71 @@ export class IsometricRenderer {
     if (uiState.hoverTile) {
       this._renderHoverPreview(ctx, world, uiState);
     }
+
+    const t1 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    this.renderStats.lastFrameMs = Number((t1 - t0).toFixed(3));
+  }
+
+  /**
+   * Horizon G14: Soft radial Ambient Occlusion (AO) contact shadow on Canvas2D path.
+   */
+  _drawSoftContactAO(ctx, x, y, rx, ry, alpha = 0.34) {
+    if (steerConfig.softShadowsAO === false) return;
+    ctx.save();
+    ctx.fillStyle = `rgba(2, 6, 23, ${alpha})`;
+    ctx.beginPath();
+    ctx.ellipse(Math.round(x), Math.round(y), Math.max(2, Math.round(rx)), Math.max(1, Math.round(ry)), 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    this.renderStats.aoDraws += 1;
+  }
+
+  /**
+   * Horizon G14: High-detail basalt/bridge specular top-edge bevel, recessed AO edge,
+   * and cyan energy seam highlights.
+   */
+  _drawBevelAndMaterialDetail(ctx, poly, isBridge = false, bridgeState = 'solid') {
+    if (!poly || poly.length < 4) return;
+    ctx.save();
+    // Sunlit top-left specular bevel edge
+    ctx.strokeStyle = isBridge ? 'rgba(0, 229, 255, 0.34)' : 'rgba(226, 232, 240, 0.22)';
+    ctx.lineWidth = isBridge ? 1.4 : 1.1;
+    ctx.beginPath();
+    const topEnd = poly.length === 6 ? 1 : 1;
+    ctx.moveTo(poly[poly.length - 1].x, poly[poly.length - 1].y);
+    ctx.lineTo(poly[0].x, poly[0].y);
+    ctx.lineTo(poly[topEnd].x, poly[topEnd].y);
+    ctx.stroke();
+
+    // Recessed bottom-right ambient occlusion rim
+    ctx.strokeStyle = 'rgba(2, 6, 23, 0.45)';
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    if (poly.length === 6) {
+      ctx.moveTo(poly[2].x, poly[2].y);
+      ctx.lineTo(poly[3].x, poly[3].y);
+      ctx.lineTo(poly[4].x, poly[4].y);
+    } else {
+      ctx.moveTo(poly[1].x, poly[1].y);
+      ctx.lineTo(poly[2].x, poly[2].y);
+      ctx.lineTo(poly[3].x, poly[3].y);
+    }
+    ctx.stroke();
+
+    // Glowing fracture vein on cracked/crumbling bridges
+    if (isBridge && (bridgeState === 'cracked' || bridgeState === 'crumbling')) {
+      const midA = poly[0];
+      const midB = poly[Math.floor(poly.length / 2)];
+      ctx.strokeStyle = bridgeState === 'crumbling' ? 'rgba(248, 113, 113, 0.85)' : 'rgba(245, 158, 11, 0.80)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(Math.round((midA.x + midB.x) * 0.5 - 6), Math.round((midA.y + midB.y) * 0.5 - 2));
+      ctx.lineTo(Math.round((midA.x + midB.x) * 0.5 + 1), Math.round((midA.y + midB.y) * 0.5 + 2));
+      ctx.lineTo(Math.round((midA.x + midB.x) * 0.5 + 7), Math.round((midA.y + midB.y) * 0.5 - 1));
+      ctx.stroke();
+    }
+    ctx.restore();
+    this.renderStats.bevelDraws += 1;
   }
 
   _getPolygonBounds(poly) {
@@ -515,6 +590,11 @@ export class IsometricRenderer {
     const tileImg = this.assetManager ? this.assetManager.getLoadedImage(spriteId) : null;
     if (tileImg) {
       this._drawClippedSpriteInPolygon(ctx, poly, tileImg, tint, stroke, tile.eroded ? 2 : 1);
+      this._drawBevelAndMaterialDetail(ctx, poly, false, 'solid');
+      if (tile.isRim) {
+        const b = this._getPolygonBounds(poly);
+        this._drawSoftContactAO(ctx, b.minX + b.width * 0.5, b.minY + b.height + cliffPx * this.camera.zoom * 0.72, b.width * 0.42, b.height * 0.24, 0.22);
+      }
       return;
     }
 
@@ -533,6 +613,11 @@ export class IsometricRenderer {
       fill = '#451a03';
     }
     this._drawPolygon(ctx, poly, fill, stroke, tile.eroded ? 2 : 1);
+    this._drawBevelAndMaterialDetail(ctx, poly, false, 'solid');
+    if (tile.isRim) {
+      const b = this._getPolygonBounds(poly);
+      this._drawSoftContactAO(ctx, b.minX + b.width * 0.5, b.minY + b.height + cliffPx * this.camera.zoom * 0.72, b.width * 0.42, b.height * 0.24, 0.22);
+    }
   }
 
   _renderBridgeTile(ctx, item) {
@@ -569,6 +654,7 @@ export class IsometricRenderer {
       else if (bridge.state === 'crumbling') fill = '#7f1d1d';
       this._drawPolygon(ctx, poly, fill, stroke, 1.5);
     }
+    this._drawBevelAndMaterialDetail(ctx, poly, true, bridge.state);
 
     // Draw stabilization progress bar if cracked or stabilizing
     const center = this.grid.gridToScreen(q, r, elevation, this.camera);
@@ -629,6 +715,8 @@ export class IsometricRenderer {
     const z = this.camera.zoom;
 
     ctx.save();
+    // Horizon G14: Soft contact AO shadow beneath every structure
+    this._drawSoftContactAO(ctx, center.x, center.y + Math.round(4 * z), 18 * z, 9 * z, 0.36);
     // Draw subtle Energy Aura Ring for Generators or Shield Dome for Powered Barricades
     if (source && source.active) {
       ctx.strokeStyle = 'rgba(247, 185, 85, 0.25)';

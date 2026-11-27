@@ -20,7 +20,7 @@ HTML_TEMPLATE_HEAD = """<!DOCTYPE html>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
 </head>
 <body class="bg-[#080d1a] text-[var(--foreground)] antialiased p-2 select-none min-h-screen">
-  <div class="bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] rounded-xl p-3 shadow-sm">
+  <div class="bg-[#0c1220]/85 backdrop-blur-md text-[var(--foreground)] border border-cyan-400/25 rounded-xl p-3 shadow-lg" style="box-shadow: 0 12px 32px rgba(0,0,0,0.52), inset 0 1px 0 rgba(0,229,255,0.16);">
     <!-- Top Header: Gate Approval Status + Room Sync + Checkpoints + Campaign Scenario + Steer Controls -->
     <div class="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-[var(--border)]">
       <div class="flex flex-wrap items-center gap-1.5">

@@ -47,6 +47,7 @@
     "particleTrails": true,
     "stormIntensity": 1.0,
     "stormBloom": true,
+    "softShadowsAO": true,
     "activeScenario": "mission_1_stone_haven",
     "aiDifficulty": "standard",
     "tutorialEnabled": true,
@@ -519,6 +520,11 @@
       "testFiles": [
         "tests/g0_ecs_and_grid.test.js",
         "tests/h8_audio_foundation.test.js",
+        "tests/h9_bridge_stress_audio.test.js",
+        "tests/h10_unit_and_hauler_audio.test.js",
+        "tests/h11_spatial_audio.test.js",
+        "tests/h12_webgl_particles.test.js",
+        "tests/h13_storm_lightning_fidelity.test.js",
         "tests/h14_visual_polish.test.js"
       ],
       "requiredFiles": [
