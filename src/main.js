@@ -64,6 +64,7 @@ import {
 } from './systems/WeatherHazardSystem.js';
 import { MapEditorSystem, EDITOR_BRUSH_MODES } from './world/MapEditorSystem.js';
 import { WebAudioSystem } from './audio/WebAudioSystem.js';
+import { AdaptiveMusicSystem } from './audio/AdaptiveMusicSystem.js';
 import { AssetManager, LockstepCommandManager } from './assets/AssetManager.js';
 import { MultiplayerRoomAdapter } from './net/MultiplayerRoomAdapter.js';
 import { StateSnapshotManager } from './net/StateSnapshotManager.js';
@@ -114,6 +115,7 @@ export function createDriftspireSession(options = {}) {
   const mapEditor = new MapEditorSystem(grid);
   mapEditor.init(world);
   const audioSystem = new WebAudioSystem({ assetManager });
+  const musicSystem = new AdaptiveMusicSystem({ audioSystem });
   const webglPipeline = new WebGLStormPipeline(grid, {
     canvas: options.fxCanvas || null,
   });
@@ -138,6 +140,7 @@ export function createDriftspireSession(options = {}) {
   world.addSystem(progressionSystem, 45);
   world.addSystem(aiSiegePlanner, 47);
   world.addSystem(audioSystem, 50);
+  world.addSystem(musicSystem, 52);
   world.addSystem(webglPipeline, 55);
   world.addSystem(tutorialSystem, 60);
 
@@ -244,6 +247,7 @@ export function createDriftspireSession(options = {}) {
     aiSiegePlanner,
     tutorialSystem,
     audioSystem,
+    musicSystem,
     webglPipeline,
     lockstep,
     multiplayerAdapter: null,
@@ -879,6 +883,13 @@ function mountBrowserUI(session) {
     const curSfxVol = steerConfig.sfxVolume !== undefined ? Number(steerConfig.sfxVolume) : 0.75;
     if (sfxVolInput) sfxVolInput.value = String(curSfxVol);
     if (sfxVolLbl) sfxVolLbl.textContent = String(Math.round(curSfxVol * 100));
+    const musicCheck = document.getElementById('steer-music');
+    if (musicCheck) musicCheck.checked = steerConfig.musicEnabled !== false;
+    const musicVolInput = document.getElementById('steer-music-volume');
+    const musicVolLbl = document.getElementById('lbl-music-volume');
+    const curMusicVol = steerConfig.musicVolume !== undefined ? Number(steerConfig.musicVolume) : 0.45;
+    if (musicVolInput) musicVolInput.value = String(curMusicVol);
+    if (musicVolLbl) musicVolLbl.textContent = String(Math.round(curMusicVol * 100));
     const cliBox = document.getElementById('steer-cli-preview');
     if (cliBox) {
       cliBox.textContent = `python3 scripts/gate.py steer --set gridTopology=${steerConfig.gridTopology} --set defaultFaction=${steerConfig.defaultFaction} --set aiDifficulty=${steerConfig.aiDifficulty || 'standard'} --set activeScenario=${steerConfig.activeScenario || 'mission_1_stone_haven'}`;
@@ -1043,6 +1054,31 @@ function mountBrowserUI(session) {
     updateSteerConfig({ sfxVolume: v });
     if (activeSession?.audioSystem) {
       activeSession.audioSystem.setSfxVolume(v);
+      activeSession.audioSystem.unlock(activeSession.assetManager);
+    }
+    syncSteerHud();
+  });
+
+  document.getElementById('steer-music')?.addEventListener('change', (e) => {
+    const enabled = Boolean(e.target.checked);
+    updateSteerConfig({ musicEnabled: enabled });
+    if (activeSession?.musicSystem) {
+      activeSession.musicSystem.setMusicEnabled(enabled);
+      if (enabled && activeSession.audioSystem) {
+        activeSession.audioSystem.unlock(activeSession.assetManager);
+      }
+    }
+    syncSteerHud();
+    showBanner(`🎵 Adaptive Squall Music: ${enabled ? 'ENABLED' : 'MUTED'}`);
+  });
+
+  document.getElementById('steer-music-volume')?.addEventListener('input', (e) => {
+    const v = Math.max(0, Math.min(1, Number(e.target.value)));
+    updateSteerConfig({ musicVolume: v });
+    if (activeSession?.musicSystem) {
+      activeSession.musicSystem.setMusicVolume(v);
+    }
+    if (activeSession?.audioSystem) {
       activeSession.audioSystem.unlock(activeSession.assetManager);
     }
     syncSteerHud();
@@ -1370,6 +1406,10 @@ function mountBrowserUI(session) {
     // Update top HUD metrics
     const crystalsEl = document.getElementById('hud-crystals');
     if (crystalsEl) crystalsEl.textContent = String(getAetherShards(world, 'player'));
+    const musicStateEl = document.getElementById('hud-music-state');
+    if (musicStateEl && activeSession.musicSystem) {
+      musicStateEl.textContent = activeSession.musicSystem.currentState.toUpperCase();
+    }
 
     const factionEl = document.getElementById('hud-faction');
     if (factionEl) {

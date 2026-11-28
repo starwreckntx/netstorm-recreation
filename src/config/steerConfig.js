@@ -17,6 +17,8 @@ export const DEFAULT_STEER_CONFIG = {
   "audioUnitLayers": true,
   "audioIdleLoops": true,
   "audioSpatial": true,
+  "musicEnabled": true,
+  "musicVolume": 0.45,
   "webglShadersEnabled": true,
   "maxGpuParticles": 20000,
   "particleTrails": true,
@@ -34,7 +36,7 @@ export const DEFAULT_STEER_CONFIG = {
 };
 
 export const GATE_META = {
-  "currentGate": "P17",
+  "currentGate": "P18",
   "gateStatus": "in_progress",
   "completedGates": [
     "G0",
@@ -60,9 +62,10 @@ export const GATE_META = {
     "H13",
     "H14",
     "P15",
-    "P16"
+    "P16",
+    "P17"
   ],
-  "gateName": "Adaptive Procedural Music & Squall Tension Stems"
+  "gateName": "Campaign Act II (Missions 4\u20136) & Multi-Warden Boss Isles"
 };
 
 export const steerConfig = {

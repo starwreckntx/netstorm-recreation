@@ -1,7 +1,7 @@
 {
   "project": "Driftspire",
   "version": "3.1.0",
-  "currentGate": "P17",
+  "currentGate": "P18",
   "gateStatus": "in_progress",
   "completedGates": [
     "G0",
@@ -27,7 +27,8 @@
     "H13",
     "H14",
     "P15",
-    "P16"
+    "P16",
+    "P17"
   ],
   "steer": {
     "gridTopology": "hex-isometric",
@@ -45,6 +46,8 @@
     "audioUnitLayers": true,
     "audioIdleLoops": true,
     "audioSpatial": true,
+    "musicEnabled": true,
+    "musicVolume": 0.45,
     "webglShadersEnabled": true,
     "maxGpuParticles": 20000,
     "particleTrails": true,

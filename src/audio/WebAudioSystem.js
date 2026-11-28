@@ -190,11 +190,19 @@ export class WebAudioSystem {
   setMuted(muted) {
     steerConfig.audioEnabled = !muted;
     this._syncMasterGain();
+    if (this.musicSystem && typeof this.musicSystem._syncAudioGraph === 'function') {
+      this.musicSystem._syncAudioGraph();
+    }
     return !steerConfig.audioEnabled;
   }
 
   setMusicVolume(volume) {
-    this.musicVolume = Math.max(0, Math.min(1, Number(volume)));
+    const clamped = Math.max(0, Math.min(1, Number(volume)));
+    this.musicVolume = clamped;
+    steerConfig.musicVolume = clamped;
+    if (this.musicSystem && typeof this.musicSystem.setMusicVolume === 'function') {
+      this.musicSystem.setMusicVolume(clamped);
+    }
     return this.musicVolume;
   }
 
@@ -243,6 +251,9 @@ export class WebAudioSystem {
       ctx.resume().catch(() => {});
     }
     this._syncMasterGain();
+    if (this.musicSystem && typeof this.musicSystem.unlock === 'function') {
+      this.musicSystem.unlock(ctx);
+    }
     if (this.assetManager && !this.samplePreloadRequested && typeof this.assetManager.preloadAudioSamples === 'function') {
       this.samplePreloadRequested = true;
       this.assetManager.preloadAudioSamples(ctx);
