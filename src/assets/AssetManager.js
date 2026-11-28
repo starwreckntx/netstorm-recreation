@@ -495,7 +495,7 @@ export class LockstepCommandManager {
       const combatSys = this.world.getResource('combatSystem');
       if (!combatSys) return { ok: false, reason: 'No CombatSystem registered' };
       if (payload.entityId !== undefined && payload.entityId !== null) {
-        return combatSys.setTowerTargetPriority(this.world, payload.entityId, payload.mode);
+        return combatSys.setTowerTargetPriority(this.world, payload.entityId, payload.mode, owner);
       }
       return combatSys.setOwnerTargetPriority(this.world, owner, payload.mode);
     }
@@ -525,6 +525,9 @@ export class LockstepCommandManager {
     const econ = this.world.getResource('economy');
     if (econ) {
       feed(`CR:${Math.floor(econ.player?.crystals || 0)}:${Math.floor(econ.enemy?.crystals || 0)};`);
+      if (econ.enemy2) {
+        feed(`CR2:${Math.floor(econ.enemy2.crystals || 0)};`);
+      }
     }
     const ids = Array.from(this.world.entities).sort((a, b) => a - b);
     for (const id of ids) {

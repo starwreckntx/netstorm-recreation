@@ -19,6 +19,7 @@ import {
 import {
   getScenarioSpec,
   listScenarios,
+  listAllScenarios,
   evaluateScenarioObjectives,
 } from './world/CampaignScenarios.js';
 import {
@@ -96,7 +97,10 @@ export function createDriftspireSession(options = {}) {
   const energySystem = new EnergyManagementSystem(grid);
   const aerialSystem = new AerialSiegeSystem(grid);
   const combatSystem = new CombatSystem(grid);
-  const weatherSystem = new WeatherHazardSystem(grid, { seed: options.weatherSeed ?? 7331 });
+  const weatherSystem = new WeatherHazardSystem(grid, {
+    seed: options.weatherSeed ?? 7331,
+    frontInterval: scenarioSpec.weatherFrontInterval ?? 14.0,
+  });
   const aspectSpellSystem = new AspectSpellSystem(grid);
   const wardenBindingSystem = new WardenBindingSystem(grid, pathfinder);
   const progressionSystem = new ProgressionSystem(grid, {
@@ -107,6 +111,12 @@ export function createDriftspireSession(options = {}) {
     owner: 'enemy',
     aiEnabled,
   });
+  const secondaryAiSiegePlanner = scenarioSpec.secondaryEnemyStart
+    ? new AISiegePlannerSystem(grid, pathfinder, {
+        owner: scenarioSpec.secondaryEnemyStart.owner || 'enemy2',
+        aiEnabled,
+      })
+    : null;
   const tutorialSystem = new TutorialCoachSystem({
     enabled: options.tutorialEnabled !== undefined
       ? Boolean(options.tutorialEnabled)
@@ -114,8 +124,22 @@ export function createDriftspireSession(options = {}) {
   });
   const mapEditor = new MapEditorSystem(grid);
   mapEditor.init(world);
-  const audioSystem = new WebAudioSystem({ assetManager });
-  const musicSystem = new AdaptiveMusicSystem({ audioSystem });
+  if (options.sharedAudioBuffers instanceof Map && assetManager.audioBuffers instanceof Map) {
+    for (const [k, v] of options.sharedAudioBuffers.entries()) {
+      assetManager.audioBuffers.set(k, v);
+    }
+  }
+  const audioSystem = new WebAudioSystem({
+    assetManager,
+    audioCtx: options.audioCtx || null,
+  });
+  if (options.sharedAudioBuffers instanceof Map && options.sharedAudioBuffers.size > 0) {
+    audioSystem.samplePreloadRequested = true;
+  }
+  const musicSystem = new AdaptiveMusicSystem({
+    audioSystem,
+    audioCtx: options.audioCtx || null,
+  });
   const webglPipeline = new WebGLStormPipeline(grid, {
     canvas: options.fxCanvas || null,
   });
@@ -139,6 +163,9 @@ export function createDriftspireSession(options = {}) {
   world.addSystem(wardenBindingSystem, 40);
   world.addSystem(progressionSystem, 45);
   world.addSystem(aiSiegePlanner, 47);
+  if (secondaryAiSiegePlanner) {
+    world.addSystem(secondaryAiSiegePlanner, 48);
+  }
   world.addSystem(audioSystem, 50);
   world.addSystem(musicSystem, 52);
   world.addSystem(webglPipeline, 55);
@@ -156,6 +183,7 @@ export function createDriftspireSession(options = {}) {
     startingCrystals,
     playerFaction,
     enemyFaction: scenarioSpec.enemyStart?.faction || 'thunder',
+    enemy2Faction: scenarioSpec.secondaryEnemyStart?.faction || null,
   });
 
   // Player Haven starting setup
@@ -182,6 +210,8 @@ export function createDriftspireSession(options = {}) {
   const enemyWardenId = spawnWarden(world, eStart.wardenQ, eStart.wardenR, {
     owner: 'enemy',
     faction: eStart.faction || 'thunder',
+    name: eStart.wardenName,
+    maxHp: eStart.wardenMaxHp,
   });
   for (const g of eStart.haulers || []) {
     spawnResourceHauler(world, g.q, g.r, { owner: 'enemy' });
@@ -192,6 +222,36 @@ export function createDriftspireSession(options = {}) {
       faction: st.faction || eStart.faction || 'thunder',
       free: true,
     });
+  }
+
+  // Act II Secondary Rival / Boss Citadel starting setup (`enemy2`)
+  let enemy2WardenId = null;
+  const e2Start = scenarioSpec.secondaryEnemyStart;
+  if (e2Start) {
+    const e2Owner = e2Start.owner || 'enemy2';
+    enemy2WardenId = spawnWarden(world, e2Start.wardenQ, e2Start.wardenR, {
+      owner: e2Owner,
+      faction: e2Start.faction || 'wind',
+      name: e2Start.wardenName,
+      maxHp: e2Start.wardenMaxHp,
+    });
+    for (const g of e2Start.haulers || []) {
+      spawnResourceHauler(world, g.q, g.r, { owner: e2Owner });
+    }
+    for (const st of e2Start.structures || []) {
+      constructStructure(world, grid, st.q, st.r, st.type, {
+        owner: e2Owner,
+        faction: st.faction || e2Start.faction || 'wind',
+        free: true,
+      });
+    }
+  }
+
+  // Spawn initial Squall weather hazards for advanced Act II scenarios
+  if (options.spawnInitialHazards !== false && Array.isArray(scenarioSpec.initialHazards)) {
+    for (const haz of scenarioSpec.initialHazards) {
+      weatherSystem.spawnHazard(world, haz.kind, haz.q, haz.r, haz.options || {});
+    }
   }
 
   // Reset tutorial state after initial map structures are spawned so onboarding starts at Step 1
@@ -245,6 +305,7 @@ export function createDriftspireSession(options = {}) {
     wardenBindingSystem,
     progressionSystem,
     aiSiegePlanner,
+    secondaryAiSiegePlanner,
     tutorialSystem,
     audioSystem,
     musicSystem,
@@ -256,10 +317,12 @@ export function createDriftspireSession(options = {}) {
     gameFlow: null,
     scenarioSpec,
     listScenarios,
+    listAllScenarios,
     evaluateObjectives: () => evaluateScenarioObjectives(world, scenarioSpec.id),
     playerWardenId,
     playerHaulerId,
     enemyWardenId,
+    enemy2WardenId,
     steerConfig,
     GATE_META,
     updateSteerConfig,
@@ -363,14 +426,20 @@ function mountBrowserUI(session) {
   const bindSessionEvents = (sess) => {
     sess.world.on('warden:stunned', (p) => {
       showBanner(
-        p.owner === 'enemy'
+        p.owner !== 'player'
           ? '⚡ Enemy Warden Stunned! Transport dispatched to capture for Altar Binding!'
           : '⚠️ Your Warden is Stunned! Defend them until they recover!'
       );
     });
 
     sess.world.on('warden:bound', (p) => {
-      showBanner(`🏆 VICTORY! ${p.victorOwner.toUpperCase()} bound the enemy Warden at the Altar!`);
+      if (p.victorOwner === 'player') {
+        showBanner('🏆 Altar Binding Complete! Rival Warden sealed at your Haven Altar!');
+      } else if (p.boundOwner === 'player') {
+        showBanner(`⚠️ DEFEAT! ${p.victorOwner.toUpperCase()} bound your Warden at their Altar!`);
+      } else {
+        showBanner(`⚡ ${p.victorOwner.toUpperCase()} bound a rival Warden and unlocked higher Aspect Tech!`);
+      }
     });
 
     sess.world.on('tech:unlocked', (p) => {
@@ -401,10 +470,18 @@ function mountBrowserUI(session) {
 
   const switchScenario = (scenarioId, deployOpts = {}) => {
     const prevRoom = activeSession.multiplayerAdapter?.roomCode || steerConfig.roomCode || 'squall-room-1';
+    const prevAudioCtx = activeSession.audioSystem?.audioCtx || null;
+    const prevAudioBuffers = activeSession.assetManager?.audioBuffers || null;
     const sharedCampaignMap = deployOpts.campaignMap || activeSession.campaignMap;
     const sharedGameFlow = activeSession.gameFlow;
     if (activeSession.multiplayerAdapter) {
       activeSession.multiplayerAdapter.leaveRoom();
+    }
+    if (activeSession.audioSystem && typeof activeSession.audioSystem.dispose === 'function') {
+      activeSession.audioSystem.dispose();
+    }
+    if (activeSession.musicSystem && typeof activeSession.musicSystem.dispose === 'function') {
+      activeSession.musicSystem.dispose();
     }
     const nextFaction = deployOpts.faction || steerConfig.defaultFaction || 'stone';
     updateSteerConfig({ activeScenario: scenarioId, defaultFaction: nextFaction });
@@ -416,7 +493,12 @@ function mountBrowserUI(session) {
       campaignMap: sharedCampaignMap,
       applyCampaignBonuses: Boolean(deployOpts.applyCampaignBonuses),
       gameFlow: sharedGameFlow,
+      audioCtx: prevAudioCtx,
+      sharedAudioBuffers: prevAudioBuffers,
     });
+    if (prevAudioCtx && activeSession.audioSystem) {
+      activeSession.audioSystem.unlock(activeSession.assetManager);
+    }
     window.driftspireSession = activeSession;
     activeSession.assetManager.preloadImageSprites();
     renderer.grid = activeSession.grid;
@@ -492,7 +574,7 @@ function mountBrowserUI(session) {
             !r.unlocked ? 'locked' : '',
             r.completed ? 'completed' : '',
           ].filter(Boolean).join(' ');
-          return `<button class="${cls}" data-atlas-scenario="${r.scenarioId}" style="left:${(r.mapCoords.x * 100).toFixed(1)}%;top:${(r.mapCoords.y * 100).toFixed(1)}%;">${statusIcon} ${r.name}</button>`;
+          return `<button class="${cls}" data-atlas-scenario="${r.scenarioId}" style="left:clamp(62px,${(r.mapCoords.x * 100).toFixed(1)}%,calc(100% - 62px));top:clamp(22px,${(r.mapCoords.y * 100).toFixed(1)}%,calc(100% - 22px));">${statusIcon} ${r.name}</button>`;
         })
         .join('');
 
@@ -746,11 +828,30 @@ function mountBrowserUI(session) {
     }
   });
 
+  const resolveActiveRivalWardenPos = (sess) => {
+    const candidates = [sess.enemyWardenId, sess.enemy2WardenId].filter(Boolean);
+    for (const wid of candidates) {
+      if (!sess.world.hasEntity(wid)) continue;
+      const wd = sess.world.getComponent(wid, 'Warden');
+      const pos = sess.world.getComponent(wid, 'Position');
+      if (wd && wd.state !== 'bound' && pos) {
+        return pos;
+      }
+    }
+    for (const wid of sess.world.query(['Position', 'Warden'])) {
+      const wd = sess.world.getComponent(wid, 'Warden');
+      if (wd && wd.owner !== 'player' && wd.owner !== 'neutral' && wd.state !== 'bound') {
+        return sess.world.getComponent(wid, 'Position');
+      }
+    }
+    return sess.world.getComponent(sess.enemyWardenId, 'Position') || { q: 8, r: -3 };
+  };
+
   document.getElementById('btn-cast-spell')?.addEventListener('click', () => {
     setActiveTool('spell');
     const spellId = resolveSpellId(steerConfig.defaultFaction);
     const spec = ASPECT_SPELL_CATALOG[spellId];
-    const ePos = activeSession.world.getComponent(activeSession.enemyWardenId, 'Position') || { q: 8, r: -3 };
+    const ePos = resolveActiveRivalWardenPos(activeSession);
     const { result } = activeSession.lockstep.issueCommand('CAST_SPELL', {
       spellId,
       q: ePos.q,
@@ -1030,13 +1131,15 @@ function mountBrowserUI(session) {
     syncSteerHud();
   });
 
-  const unlockAudioOnce = () => {
-    if (activeSession?.audioSystem) {
+  const ensureAudioUnlocked = () => {
+    if (!activeSession?.audioSystem) return;
+    const ctx = activeSession.audioSystem.audioCtx;
+    if (!ctx || ctx.state === 'suspended' || !activeSession.musicSystem?.audioCtx) {
       activeSession.audioSystem.unlock(activeSession.assetManager);
     }
   };
-  window.addEventListener('pointerdown', unlockAudioOnce, { once: true });
-  window.addEventListener('keydown', unlockAudioOnce, { once: true });
+  window.addEventListener('pointerdown', ensureAudioUnlocked);
+  window.addEventListener('keydown', ensureAudioUnlocked);
 
   document.getElementById('steer-audio')?.addEventListener('change', (e) => {
     const enabled = Boolean(e.target.checked);
@@ -1549,7 +1652,11 @@ function mountBrowserUI(session) {
 }
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
-  const session = createDriftspireSession();
+  const browserCampaignMap = new CampaignWorldMap({
+    loadSaved: true,
+    includeAct2: true,
+  });
+  const session = createDriftspireSession({ campaignMap: browserCampaignMap });
   window.driftspireSession = session;
   mountBrowserUI(session);
 }

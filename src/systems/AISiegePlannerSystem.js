@@ -61,7 +61,11 @@ export class AISiegePlannerSystem {
   }
 
   init(world) {
-    world.setResource('aiSiegePlanner', this);
+    if (this.owner === 'enemy') {
+      world.setResource('aiSiegePlanner', this);
+    } else {
+      world.setResource(`aiSiegePlanner_${this.owner}`, this);
+    }
   }
 
   getDifficultyProfile() {
@@ -122,7 +126,7 @@ export class AISiegePlannerSystem {
     let primaryTarget = { q: -8, r: 3, label: 'player_haven' };
     for (const aid of world.query(['Position', 'Altar'])) {
       const altar = world.getComponent(aid, 'Altar');
-      if (altar.owner !== this.owner) {
+      if (altar.owner === 'player') {
         const pos = world.getComponent(aid, 'Position');
         primaryTarget = { q: pos.q, r: pos.r, label: 'player_altar' };
         break;
@@ -130,7 +134,7 @@ export class AISiegePlannerSystem {
     }
     for (const pid of world.query(['Position', 'Warden'])) {
       const pr = world.getComponent(pid, 'Warden');
-      if (pr.owner !== this.owner) {
+      if (pr.owner === 'player') {
         const pos = world.getComponent(pid, 'Position');
         primaryTarget = { q: pos.q, r: pos.r, label: 'player_warden', wardenId: pid, state: pr.state };
         break;
@@ -402,20 +406,21 @@ export class AISiegePlannerSystem {
 
     // 1. Check if the opposing Warden is stunned and can be captured!
     const captureSys = world.getResource('wardenBindingSystem');
+    const scenario = world.getResource('scenario');
     if (captureSys) {
       for (const pid of world.query(['Position', 'Warden'])) {
         const pr = world.getComponent(pid, 'Warden');
-        if (pr.owner !== this.owner && pr.state === 'stunned') {
-          const capRes = captureSys.dispatchCaptureTransport(world, this.owner, pid);
-          if (capRes.ok) {
-            return this._recordDecision(world, {
-              action: 'DISPATCH_CAPTURE',
-              wardenId: pid,
-              transportId: capRes.transportId,
-              difficulty: profile.id,
-              topology: this.grid.topology,
-            });
-          }
+        if (!pr || pr.owner === this.owner || pr.state !== 'stunned') continue;
+        if (scenario && scenario.rivalPact && pr.owner !== 'player') continue;
+        const capRes = captureSys.dispatchCaptureTransport(world, this.owner, pid);
+        if (capRes.ok) {
+          return this._recordDecision(world, {
+            action: 'DISPATCH_CAPTURE',
+            wardenId: pid,
+            transportId: capRes.transportId,
+            difficulty: profile.id,
+            topology: this.grid.topology,
+          });
         }
       }
     }

@@ -291,7 +291,7 @@ export class CombatSystem {
     }
   }
 
-  setTowerTargetPriority(world, entityId, mode) {
+  setTowerTargetPriority(world, entityId, mode, expectedOwner = null) {
     if (!TARGET_PRIORITY_MODES.includes(mode)) {
       return { ok: false, reason: `Unknown target priority mode "${mode}"` };
     }
@@ -301,6 +301,9 @@ export class CombatSystem {
     const attack = world.getComponent(entityId, 'Attack');
     if (!attack) {
       return { ok: false, reason: `Entity ${entityId} has no Attack component` };
+    }
+    if (expectedOwner && attack.owner !== expectedOwner) {
+      return { ok: false, reason: `Entity ${entityId} belongs to "${attack.owner}", not "${expectedOwner}"` };
     }
     attack.targetPriority = mode;
     world.emit('combat:priority_changed', {

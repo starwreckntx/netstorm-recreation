@@ -281,8 +281,29 @@ assert(
 audioSystem.setMuted(false);
 assert(musicSystem.getEffectiveMusicVolume() === 0.65, 'Unmuting master audio must restore music volume');
 
-// Zero dt boundary check
+// Zero dt boundary check + clean Web Audio graph teardown & session swap continuity
 musicSystem.update(world, 0);
+musicSystem.dispose();
+audioSystem.dispose();
+assert(
+  musicSystem.masterMusicGain === null &&
+    Object.keys(musicSystem.stemGains).length === 0 &&
+    audioSystem.getActiveLoops().length === 0,
+  'dispose() must tear down music/SFX Web Audio gain nodes and active loops cleanly'
+);
+
+const swappedSession = createDriftspireSession({
+  scenarioId: 'mission_2_tempest_crossing',
+  aiEnabled: false,
+  audioCtx: mockCtx,
+});
+swappedSession.audioSystem.unlock(swappedSession.assetManager);
+swappedSession.world.tick(0.45);
+assert(
+  swappedSession.musicSystem.audioCtx === mockCtx &&
+    swappedSession.musicSystem.getScheduledNotes().length >= 1,
+  'Swapped session sharing unlocked AudioContext must schedule AdaptiveMusicSystem notes immediately'
+);
 
 updateSteerConfig({ ...DEFAULT_STEER_CONFIG });
 

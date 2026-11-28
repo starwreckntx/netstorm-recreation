@@ -127,19 +127,26 @@ for (const topology of ['hex-isometric', 'square-isometric']) {
     `[${topology}] Fulcrum Coil 0.8x multiplier should reduce 16.0s thunder_lash cooldown to 12.8s (got ${cdAfterCast})`
   );
 
-  // Verify Kestrel Compass unitSpeedBonus also applies to AerialUnit when applyBonusesToWorld runs
+  // Verify Kestrel Compass unitSpeedBonus applies automatically to mid-match AerialUnit & Workshop Hauler spawns,
+  // and that calling applyBonusesToWorld again is idempotent (no double-stacking).
+  const shardsBeforeIdempotentCheck = getAetherShards(activeSession.world, 'player');
   const aerialSpawn = spawnAerialUnit(activeSession.world, activeSession.grid, 'player', 'wind', 'kestrel_wing', {
     q: -8,
     r: 3,
     ignoreLaunchPad: true,
     free: true,
   });
-  const baseAerialSpeed = activeSession.world.getComponent(aerialSpawn.entityId, 'AerialUnit').speed;
-  atlas.applyBonusesToWorld(activeSession.world, 'player');
-  const boostedAerialSpeed = activeSession.world.getComponent(aerialSpawn.entityId, 'AerialUnit').speed;
+  const spawnedAerialSpeed = activeSession.world.getComponent(aerialSpawn.entityId, 'AerialUnit').speed;
   assert(
-    boostedAerialSpeed > baseAerialSpeed,
-    `[${topology}] Kestrel Compass should boost AerialUnit speed (${boostedAerialSpeed} > ${baseAerialSpeed})`
+    spawnedAerialSpeed > 3.5 && Math.abs(spawnedAerialSpeed - 3.95) < 0.02,
+    `[${topology}] Mid-match spawned Kestrel Wing (base 3.5) must immediately receive +0.45 Kestrel Compass speed (got ${spawnedAerialSpeed})`
+  );
+  atlas.applyBonusesToWorld(activeSession.world, 'player');
+  const afterReapplySpeed = activeSession.world.getComponent(aerialSpawn.entityId, 'AerialUnit').speed;
+  assert(
+    Math.abs(afterReapplySpeed - spawnedAerialSpeed) < 0.001 &&
+      getAetherShards(activeSession.world, 'player') === shardsBeforeIdempotentCheck,
+    `[${topology}] applyBonusesToWorld must be idempotent and never double-stack speed or starting shards`
   );
 
   // -------------------------------------------------------------------------

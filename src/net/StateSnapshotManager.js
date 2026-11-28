@@ -48,10 +48,16 @@ export class StateSnapshotManager {
     const econ = world.getResource('economy');
     if (econ) {
       feed(`P_CR:${Math.floor(econ.player?.crystals || 0)};E_CR:${Math.floor(econ.enemy?.crystals || 0)};`);
+      if (econ.enemy2) {
+        feed(`E2_CR:${Math.floor(econ.enemy2.crystals || 0)};`);
+      }
     }
     const prog = world.getResource('progression');
     if (prog) {
       feed(`P_T:${prog.player?.tier || 1}:${prog.player?.bindings || 0};E_T:${prog.enemy?.tier || 1}:${prog.enemy?.bindings || 0};`);
+      if (prog.enemy2 && (prog.enemy2.tier > 1 || prog.enemy2.bindings > 0)) {
+        feed(`E2_T:${prog.enemy2.tier}:${prog.enemy2.bindings};`);
+      }
     }
 
     return (`00000000${hash.toString(16)}`).slice(-8);
@@ -70,6 +76,7 @@ export class StateSnapshotManager {
     const bridgeSys = world.getResource('bridgeSystem');
     const lockstep = world.getResource('lockstep');
     const aiPlanner = world.getResource('aiSiegePlanner');
+    const aiPlannerEnemy2 = world.getResource('aiSiegePlanner_enemy2');
     const tutorialSys = world.getResource('tutorialSystem');
     const combatSys = world.getResource('combatSystem');
     const progSys = world.getResource('progressionSystem');
@@ -123,6 +130,7 @@ export class StateSnapshotManager {
             }
           : null,
         aiSiegePlanner: aiPlanner ? aiPlanner.serialize() : null,
+        aiSiegePlannerEnemy2: aiPlannerEnemy2 ? aiPlannerEnemy2.serialize() : null,
         tutorial: tutorialSys ? tutorialSys.serialize() : null,
         combat: combatSys
           ? {
@@ -262,6 +270,10 @@ export class StateSnapshotManager {
     if (aiPlanner && sys.aiSiegePlanner) {
       aiPlanner.deserialize(sys.aiSiegePlanner);
     }
+    const aiPlannerEnemy2 = world.getResource('aiSiegePlanner_enemy2');
+    if (aiPlannerEnemy2 && sys.aiSiegePlannerEnemy2) {
+      aiPlannerEnemy2.deserialize(sys.aiSiegePlannerEnemy2);
+    }
 
     const tutorialSys = world.getResource('tutorialSystem');
     if (tutorialSys && sys.tutorial) {
@@ -305,6 +317,7 @@ export class StateSnapshotManager {
         const pr = world.getComponent(pid, 'Warden');
         if (pr.owner === 'player') this.session.playerWardenId = pid;
         if (pr.owner === 'enemy') this.session.enemyWardenId = pid;
+        if (pr.owner === 'enemy2') this.session.enemy2WardenId = pid;
       }
       for (const gid of world.query(['ResourceGatherer'])) {
         if (world.hasComponent(gid, 'Warden')) continue;

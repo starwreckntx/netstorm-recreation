@@ -89,9 +89,18 @@ export function constructStructure(world, grid, q, r, structureType, options = {
     return { ok: false, reason: `Insufficient Aether Shards (requires ${cost})`, entityId: null };
   }
 
+  const campaignBonuses = owner === 'player' ? world.getResource('campaignBonuses') : null;
+  const hpBonus = campaignBonuses && campaignBonuses.structureHpBonus > 0
+    ? campaignBonuses.structureHpBonus
+    : 0;
+  const healthComp = createHealthComponent(check.spec.maxHp + hpBonus);
+  if (hpBonus > 0) {
+    healthComp._campaignHpApplied = hpBonus;
+  }
+
   const entityId = world.createEntity(`${owner}_${structureType}`);
   world.addComponent(entityId, 'Position', createPositionComponent(q, r, 1.15, { layerOrder: 3 }));
-  world.addComponent(entityId, 'Health', createHealthComponent(check.spec.maxHp));
+  world.addComponent(entityId, 'Health', healthComp);
 
   let displayName = check.spec.name;
   if (structureType === 'tower') {
@@ -121,17 +130,20 @@ export function constructStructure(world, grid, q, r, structureType, options = {
     // Generators produce neutral, universal Aether unless explicitly attuned
     // to an element via options.energyType (attuned = 1.15x for matching towers).
     const energyType = options.energyType || UNIVERSAL_ENERGY_TYPE;
-    world.addComponent(
-      entityId,
-      'EnergySource',
-      createEnergySourceComponent({
-        owner,
-        energyType,
-        radius: options.radius ?? 3,
-        output: options.output ?? 6,
-        isUniversal: energyType === UNIVERSAL_ENERGY_TYPE,
-      })
-    );
+    const radBonus = (options.radius === undefined && campaignBonuses && campaignBonuses.generatorRadiusBonus > 0)
+      ? campaignBonuses.generatorRadiusBonus
+      : 0;
+    const srcComp = createEnergySourceComponent({
+      owner,
+      energyType,
+      radius: (options.radius ?? 3) + radBonus,
+      output: options.output ?? 6,
+      isUniversal: energyType === UNIVERSAL_ENERGY_TYPE,
+    });
+    if (radBonus > 0) {
+      srcComp._campaignRadiusApplied = radBonus;
+    }
+    world.addComponent(entityId, 'EnergySource', srcComp);
   } else if (structureType === 'tower') {
     world.addComponent(
       entityId,

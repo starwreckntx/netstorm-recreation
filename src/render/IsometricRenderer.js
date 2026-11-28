@@ -521,7 +521,7 @@ export class IsometricRenderer {
           ctx.save();
           ctx.globalAlpha = alpha;
           ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
-          const pillW = Math.round(48 * z);
+          const pillW = Math.round(Math.max(48, String(ind.text || '').length * 6.8 + 14) * z);
           const pillH = Math.round(14 * z);
           ctx.fillRect(Math.round(scr.x - pillW * 0.5), floatY - Math.round(10 * z), pillW, pillH);
           ctx.fillStyle = ind.color || '#f8fafc';
@@ -713,10 +713,13 @@ export class IsometricRenderer {
     this._drawCliffExtrusion(ctx, poly, cliffPx, '#182234', '#0c1220');
 
     // Select Basalt Hex Tile texture variant (haven / rim / stone / vent_pad / eroded)
+    const isHostile = tile.owner === 'enemy' || tile.owner === 'enemy2';
     let spriteId = 'sprite:tile_basalt_clean';
-    let tint = tile.owner === 'enemy'
-      ? 'rgba(126, 34, 206, 0.22)'
-      : (tile.owner === 'player' ? 'rgba(0, 229, 255, 0.08)' : 'rgba(12, 18, 32, 0.14)');
+    let tint = tile.owner === 'enemy2'
+      ? 'rgba(234, 88, 12, 0.22)'
+      : (tile.owner === 'enemy'
+        ? 'rgba(126, 34, 206, 0.22)'
+        : (tile.owner === 'player' ? 'rgba(0, 229, 255, 0.08)' : 'rgba(12, 18, 32, 0.14)'));
     let stroke = 'rgba(148, 163, 184, 0.28)';
 
     if (tile.eroded) {
@@ -725,8 +728,12 @@ export class IsometricRenderer {
       stroke = 'rgba(245, 158, 11, 0.85)';
     } else if (tile.terrainType === 'haven') {
       spriteId = 'sprite:tile_basalt_haven';
-      tint = tile.owner === 'enemy' ? 'rgba(168, 85, 247, 0.26)' : 'rgba(0, 229, 255, 0.16)';
-      stroke = tile.owner === 'enemy' ? 'rgba(192, 132, 252, 0.55)' : 'rgba(0, 229, 255, 0.50)';
+      tint = tile.owner === 'enemy2'
+        ? 'rgba(249, 115, 22, 0.28)'
+        : (isHostile ? 'rgba(168, 85, 247, 0.26)' : 'rgba(0, 229, 255, 0.16)');
+      stroke = tile.owner === 'enemy2'
+        ? 'rgba(251, 146, 60, 0.6)'
+        : (isHostile ? 'rgba(192, 132, 252, 0.55)' : 'rgba(0, 229, 255, 0.50)');
     } else if (tile.terrainType === 'vent_pad') {
       spriteId = 'sprite:tile_basalt_crater';
       tint = 'rgba(0, 229, 255, 0.18)';
@@ -751,9 +758,9 @@ export class IsometricRenderer {
     // Canvas 2D fallback when textures are still loading or in headless mode
     let fill = '#1e3a2f';
     if (tile.terrainType === 'haven') {
-      fill = tile.owner === 'enemy' ? '#3b1d4a' : '#2d4a3e';
+      fill = tile.owner === 'enemy2' ? '#431407' : (isHostile ? '#3b1d4a' : '#2d4a3e');
     } else if (tile.terrainType === 'rim') {
-      fill = tile.owner === 'enemy' ? '#2e223d' : '#263c36';
+      fill = tile.owner === 'enemy2' ? '#3b1d14' : (isHostile ? '#2e223d' : '#263c36');
     } else if (tile.terrainType === 'stone') {
       fill = '#334155';
     } else if (tile.terrainType === 'vent_pad') {
@@ -776,8 +783,12 @@ export class IsometricRenderer {
     this._drawCliffExtrusion(ctx, poly, 8, '#1e293b', '#0c1220');
 
     let spriteId = 'sprite:bridge_solid';
-    let tint = bridge.owner === 'enemy' ? 'rgba(168, 85, 247, 0.24)' : 'rgba(0, 229, 255, 0.12)';
-    let stroke = bridge.owner === 'enemy' ? '#c084fc' : '#00e5ff';
+    let tint = bridge.owner === 'enemy2'
+      ? 'rgba(249, 115, 22, 0.24)'
+      : (bridge.owner === 'enemy' ? 'rgba(168, 85, 247, 0.24)' : 'rgba(0, 229, 255, 0.12)');
+    let stroke = bridge.owner === 'enemy2'
+      ? '#fb923c'
+      : (bridge.owner === 'enemy' ? '#c084fc' : '#00e5ff');
 
     if (bridge.state === 'cracked') {
       spriteId = 'sprite:bridge_cracked';
@@ -800,7 +811,11 @@ export class IsometricRenderer {
       let fill = '#64748b';
       if (bridge.state === 'cracked') fill = '#78350f';
       else if (bridge.state === 'stabilizing') fill = '#475569';
-      else if (bridge.state === 'solid') fill = bridge.owner === 'enemy' ? '#4c1d95' : '#334155';
+      else if (bridge.state === 'solid') {
+        fill = bridge.owner === 'enemy2'
+          ? '#7c2d12'
+          : (bridge.owner === 'enemy' ? '#4c1d95' : '#334155');
+      }
       else if (bridge.state === 'crumbling') fill = '#7f1d1d';
       this._drawPolygon(ctx, poly, fill, stroke, 1.5);
     }
@@ -903,7 +918,12 @@ export class IsometricRenderer {
 
       // Subtle faction emissive ground halo under the structure
       const haloGrad = ctx.createRadialGradient(center.x, center.y, 2, center.x, center.y, Math.round(22 * z));
-      haloGrad.addColorStop(0, structure.owner === 'enemy' ? 'rgba(244, 63, 94, 0.35)' : 'rgba(0, 229, 255, 0.32)');
+      haloGrad.addColorStop(
+        0,
+        structure.owner === 'enemy2'
+          ? 'rgba(249, 115, 22, 0.38)'
+          : (structure.owner === 'enemy' ? 'rgba(244, 63, 94, 0.35)' : 'rgba(0, 229, 255, 0.32)')
+      );
       haloGrad.addColorStop(1, 'rgba(12, 18, 32, 0)');
       ctx.fillStyle = haloGrad;
       ctx.beginPath();
@@ -954,7 +974,9 @@ export class IsometricRenderer {
     }
 
     // Fallback Canvas 2D vector base pedestal
-    ctx.fillStyle = structure.owner === 'enemy' ? '#311042' : '#1e293b';
+    ctx.fillStyle = structure.owner === 'enemy2'
+      ? '#431407'
+      : (structure.owner === 'enemy' ? '#311042' : '#1e293b');
     ctx.strokeStyle = faction.primaryColor;
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -1089,8 +1111,9 @@ export class IsometricRenderer {
     // 2. Winged / Warship silhouette at sky altitude
     const x = skyPt.x;
     const y = skyPt.y - Math.round(6 * z);
+    const isHostileAerial = aerial.owner === 'enemy' || aerial.owner === 'enemy2';
     ctx.fillStyle = faction.primaryColor;
-    ctx.strokeStyle = aerial.owner === 'enemy' ? '#f43f5e' : '#ffffff';
+    ctx.strokeStyle = aerial.owner === 'enemy2' ? '#fb923c' : (isHostileAerial ? '#f43f5e' : '#ffffff');
     ctx.lineWidth = 1.75;
 
     if (aerial.unitType === 'kestrel_wing') {
@@ -1124,7 +1147,7 @@ export class IsometricRenderer {
       const bw = Math.round(24 * z);
       ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
       ctx.fillRect(x - Math.round(bw / 2), y - Math.round(19 * z), bw, 3);
-      ctx.fillStyle = aerial.owner === 'enemy' ? '#f43f5e' : '#34d399';
+      ctx.fillStyle = aerial.owner === 'enemy2' ? '#fb923c' : (isHostileAerial ? '#f43f5e' : '#34d399');
       ctx.fillRect(x - Math.round(bw / 2), y - Math.round(19 * z), Math.round(bw * pct), 3);
     }
 
@@ -1145,7 +1168,9 @@ export class IsometricRenderer {
     const y = center.y + oy - 6;
 
     ctx.save();
-    ctx.fillStyle = gatherer.owner === 'enemy' ? '#a855f7' : '#38bdf8';
+    ctx.fillStyle = gatherer.owner === 'enemy2'
+      ? '#fb923c'
+      : (gatherer.owner === 'enemy' ? '#a855f7' : '#38bdf8');
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -1175,8 +1200,9 @@ export class IsometricRenderer {
     const y = center.y - 10;
 
     ctx.save();
-    const isEnemy = warden.owner === 'enemy';
-    ctx.fillStyle = isEnemy ? '#ec4899' : '#facc15';
+    const isEnemy2 = warden.owner === 'enemy2';
+    const isEnemy = warden.owner === 'enemy' || isEnemy2;
+    ctx.fillStyle = isEnemy2 ? '#fb923c' : (isEnemy ? '#ec4899' : '#facc15');
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 2;
 
@@ -1196,7 +1222,7 @@ export class IsometricRenderer {
       ctx.fillText(`💫STUNNED (${Math.ceil(warden.stunTimer)}s)`, x, y - 22);
     } else if (health) {
       ctx.fillStyle = '#f8fafc';
-      ctx.fillText(isEnemy ? 'Enemy Warden' : 'Warden', x, y - 20);
+      ctx.fillText(isEnemy2 ? (warden.name || 'Rival Warden II') : (isEnemy ? 'Enemy Warden' : 'Warden'), x, y - 20);
     }
     ctx.restore();
   }
@@ -1299,7 +1325,9 @@ export class IsometricRenderer {
       const tile = world.getComponent(id, 'IslandTile');
       const x = Math.round(cx + (pos.q + pos.r * 0.5) * scale);
       const y = Math.round(cy + pos.r * scale * 0.75);
-      ctx.fillStyle = tile.owner === 'enemy' ? '#7e22ce' : (tile.owner === 'player' ? '#10b981' : '#475569');
+      ctx.fillStyle = tile.owner === 'enemy2'
+        ? '#ea580c'
+        : (tile.owner === 'enemy' ? '#7e22ce' : (tile.owner === 'player' ? '#10b981' : '#475569'));
       ctx.fillRect(x - 2, y - 2, 4, 4);
     }
 
@@ -1316,7 +1344,7 @@ export class IsometricRenderer {
       const au = world.getComponent(id, 'AerialUnit');
       const x = Math.round(cx + (pos.q + pos.r * 0.5) * scale);
       const y = Math.round(cy + pos.r * scale * 0.75);
-      ctx.fillStyle = au.owner === 'enemy' ? '#fb7185' : '#fde047';
+      ctx.fillStyle = (au.owner === 'enemy' || au.owner === 'enemy2') ? '#fb7185' : '#fde047';
       ctx.fillRect(x - 2, y - 2, 5, 5);
     }
 
@@ -1325,7 +1353,7 @@ export class IsometricRenderer {
       const pr = world.getComponent(id, 'Warden');
       const x = Math.round(cx + (pos.q + pos.r * 0.5) * scale);
       const y = Math.round(cy + pos.r * scale * 0.75);
-      ctx.fillStyle = pr.owner === 'enemy' ? '#f43f5e' : '#facc15';
+      ctx.fillStyle = pr.owner === 'enemy2' ? '#fb923c' : (pr.owner === 'enemy' ? '#f43f5e' : '#facc15');
       ctx.fillRect(x - 3, y - 3, 6, 6);
     }
   }

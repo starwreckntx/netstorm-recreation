@@ -35,7 +35,10 @@ None of the elemental factions is universal.
 | Temporary island-edge weathering | **Rim Erosion** (`rim_erosion`) |
 | Storm-driven Aether Vent boost | **Aether Surge** (`aether_surge`) |
 | Persistent campaign world map | **Squall Atlas** (`CampaignWorldMap`) |
-| Cross-mission relics | **Basalt Heartstone**, **Kestrel Compass**, **Frostlens Prism**, **Fulcrum Coil** |
+| Campaign Act II regions | **Rimeveil Conflux** (`mission_4_rimeveil_conflux`), **Vortex Gauntlet** (`mission_5_vortex_gauntlet`), **Spire of Dominion** (`mission_6_spire_of_dominion`) |
+| Cross-mission relics (Act I) | **Basalt Heartstone**, **Kestrel Compass**, **Frostlens Prism**, **Fulcrum Coil** |
+| High-tier boss relics (Act II) | **Glacier Aegis Core**, **Galewing Astrolabe**, **Tempest Sovereign Crown** |
+| Rival & Boss Warden titles | **Shadow Hierophant**, **Tempest Sovereign**, **Fulmen Archon**, **Rime Sovereign** |
 | Warden rank tiers | **Initiate**, **Bridgewright**, **Squallkeeper**, **Arch-Warden** |
 | Matchmaking & WebRTC signaling lobby | **Squall Signaling Lobby** (`MatchmakingLobbySystem`) |
 | Spectator replay viewer | **Chronicle Theater** |

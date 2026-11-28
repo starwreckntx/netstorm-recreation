@@ -27,6 +27,14 @@ export function initEconomy(world, options = {}) {
       faction: options.enemyFaction || 'thunder',
     },
   };
+  if (options.enemy2Faction) {
+    economy.enemy2 = {
+      crystals: Number(options.enemy2StartingCrystals ?? startCrystals),
+      totalCollected: 0,
+      totalSpent: 0,
+      faction: options.enemy2Faction,
+    };
+  }
   world.setResource('economy', economy);
   return economy;
 }
@@ -82,7 +90,11 @@ export function spawnWarden(world, q, r, options = {}) {
     createWardenComponent({
       owner,
       faction,
-      name: owner === 'player' ? 'Arch-Warden of Squall' : 'Shadow Hierophant',
+      name:
+        options.name ||
+        (owner === 'player'
+          ? 'Arch-Warden of Squall'
+          : (owner === 'enemy2' ? 'Tempest Sovereign' : 'Shadow Hierophant')),
     })
   );
   world.addComponent(
@@ -107,14 +119,20 @@ export function spawnWarden(world, q, r, options = {}) {
 export function spawnResourceHauler(world, q, r, options = {}) {
   const owner = options.owner || 'player';
   const entityId = world.createEntity(`${owner}_hauler`);
+  const campaignBonuses = owner === 'player' ? world.getResource('campaignBonuses') : null;
+  const speedBonus = (options.speed === undefined && campaignBonuses && campaignBonuses.unitSpeedBonus > 0)
+    ? campaignBonuses.unitSpeedBonus
+    : 0;
+  const movComp = createMovementComponent({
+    speed: Number(((options.speed ?? 2.8) + speedBonus).toFixed(2)),
+  });
+  if (speedBonus > 0) {
+    movComp._campaignSpeedApplied = speedBonus;
+  }
 
   world.addComponent(entityId, 'Position', createPositionComponent(q, r, 1.1, { layerOrder: 4 }));
   world.addComponent(entityId, 'Health', createHealthComponent(options.maxHp ?? 150));
-  world.addComponent(
-    entityId,
-    'Movement',
-    createMovementComponent({ speed: options.speed ?? 2.8 })
-  );
+  world.addComponent(entityId, 'Movement', movComp);
   world.addComponent(
     entityId,
     'ResourceGatherer',

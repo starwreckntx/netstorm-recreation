@@ -505,6 +505,18 @@ export class WebAudioSystem {
     }
   }
 
+  dispose() {
+    this.stopAllLoops();
+    if (this.masterSfxGain && typeof this.masterSfxGain.disconnect === 'function') {
+      try {
+        this.masterSfxGain.disconnect();
+      } catch (_err) {
+        // Ignore already-disconnected gain node
+      }
+    }
+    this.masterSfxGain = null;
+  }
+
   getActiveLoops() {
     return Array.from(this.activeLoops.keys());
   }

@@ -57,6 +57,11 @@ export class ProgressionSystem {
         bindings: 0,
         unlockedTechs: [TECH_TREE_TIERS[0]],
       },
+      enemy2: {
+        tier: 1,
+        bindings: 0,
+        unlockedTechs: [TECH_TREE_TIERS[0]],
+      },
     };
     world.setResource('progression', progression);
     world.setResource('progressionSystem', this);
@@ -78,7 +83,14 @@ export class ProgressionSystem {
    */
   unlockNextTech(world, owner = 'player') {
     const prog = world.getResource('progression');
-    if (!prog || !prog[owner]) return null;
+    if (!prog) return null;
+    if (!prog[owner]) {
+      prog[owner] = {
+        tier: 1,
+        bindings: 0,
+        unlockedTechs: [TECH_TREE_TIERS[0]],
+      };
+    }
 
     const entry = prog[owner];
     entry.bindings += 1;

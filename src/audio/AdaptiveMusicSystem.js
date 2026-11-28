@@ -466,4 +466,33 @@ export class AdaptiveMusicSystem {
   getScheduledNotes() {
     return this.scheduledNotes.slice();
   }
+
+  dispose() {
+    for (const gNode of Object.values(this.stemGains)) {
+      if (gNode && typeof gNode.disconnect === 'function') {
+        try {
+          gNode.disconnect();
+        } catch (_err) {
+          // Ignore already-disconnected stem node
+        }
+      }
+    }
+    this.stemGains = {};
+    if (this.masterFilter && typeof this.masterFilter.disconnect === 'function') {
+      try {
+        this.masterFilter.disconnect();
+      } catch (_err) {
+        // Ignore already-disconnected filter
+      }
+    }
+    this.masterFilter = null;
+    if (this.masterMusicGain && typeof this.masterMusicGain.disconnect === 'function') {
+      try {
+        this.masterMusicGain.disconnect();
+      } catch (_err) {
+        // Ignore already-disconnected master music gain
+      }
+    }
+    this.masterMusicGain = null;
+  }
 }

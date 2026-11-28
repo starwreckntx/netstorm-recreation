@@ -236,6 +236,28 @@ export function spawnAerialUnit(
     };
   }
 
+  const campaignBonuses = owner === 'player' ? world.getResource('campaignBonuses') : null;
+  const speedBonus = (resolvedOptions.speed === undefined && campaignBonuses && campaignBonuses.unitSpeedBonus > 0)
+    ? campaignBonuses.unitSpeedBonus
+    : 0;
+  const effectiveSpeed = Number(((resolvedOptions.speed ?? spec.speed) + speedBonus).toFixed(2));
+  const aerialComp = createAerialUnitComponent({
+    owner,
+    faction: spec.faction,
+    unitType: spec.id,
+    name: spec.name,
+    speed: effectiveSpeed,
+    baseSpeed: effectiveSpeed,
+    altitude: spec.altitude,
+    targetQ: resolvedOptions.targetQ ?? null,
+    targetR: resolvedOptions.targetR ?? null,
+    targetEntityId: resolvedOptions.targetEntityId ?? null,
+    canTargetBridges: spec.canTargetBridges,
+  });
+  if (speedBonus > 0) {
+    aerialComp._campaignSpeedApplied = speedBonus;
+  }
+
   const entityId = world.createEntity(`${owner}_aerial_${spec.id}`);
   world.addComponent(
     entityId,
@@ -254,19 +276,7 @@ export function spawnAerialUnit(
   world.addComponent(
     entityId,
     'AerialUnit',
-    createAerialUnitComponent({
-      owner,
-      faction: spec.faction,
-      unitType: spec.id,
-      name: spec.name,
-      speed: resolvedOptions.speed ?? spec.speed,
-      baseSpeed: resolvedOptions.speed ?? spec.speed,
-      altitude: spec.altitude,
-      targetQ: resolvedOptions.targetQ ?? null,
-      targetR: resolvedOptions.targetR ?? null,
-      targetEntityId: resolvedOptions.targetEntityId ?? null,
-      canTargetBridges: spec.canTargetBridges,
-    })
+    aerialComp
   );
   world.addComponent(
     entityId,
@@ -355,6 +365,7 @@ export class AerialSiegeSystem {
 
   _findBestSiegeTarget(world, aerialId, pos, aerial) {
     const candidates = world.query(['Position', 'Health']);
+    const scenario = world.getResource('scenario');
     let bestId = null;
     let bestScore = -Infinity;
 
@@ -362,6 +373,14 @@ export class AerialSiegeSystem {
       if (cid === aerialId) continue;
       const owner = this._getEntityOwner(world, cid);
       if (!owner || owner === aerial.owner || owner === 'neutral') continue;
+      if (
+        scenario &&
+        scenario.rivalPact &&
+        (aerial.owner === 'enemy' || aerial.owner === 'enemy2') &&
+        (owner === 'enemy' || owner === 'enemy2')
+      ) {
+        continue;
+      }
 
       const warden = world.getComponent(cid, 'Warden');
       if (warden && (warden.state === 'stunned' || warden.state === 'carried' || warden.state === 'bound')) {

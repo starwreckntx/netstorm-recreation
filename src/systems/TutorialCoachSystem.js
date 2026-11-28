@@ -106,7 +106,7 @@ export class TutorialCoachSystem {
 
     world.on('warden:stunned', (payload) => {
       if (!this.enabled || !payload) return;
-      if (payload.owner === 'enemy') {
+      if (payload.owner && payload.owner !== 'player' && payload.owner !== 'neutral') {
         this.completeStep(world, 'step_5_stun_and_bind');
       }
     });

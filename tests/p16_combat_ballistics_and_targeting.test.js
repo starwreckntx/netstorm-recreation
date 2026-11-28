@@ -187,9 +187,19 @@ for (const topology of ['hex-isometric', 'square-isometric']) {
   const tPos = pw.getComponent(smartTower.entityId, 'Position');
   const tAtt = pw.getComponent(smartTower.entityId, 'Attack');
 
-  // Edge cases: invalid priority mode or non-existent entity
+  // Edge cases: invalid priority mode, non-existent entity, or hijacking an enemy tower via Lockstep
   assert(!prioSession.combatSystem.setTowerTargetPriority(pw, smartTower.entityId, 'random_mode').ok, 'Invalid priority mode must fail');
   assert(!prioSession.combatSystem.setTowerTargetPriority(pw, 999999, 'closest').ok, 'Non-existent entity must fail');
+  const enemyTestTower = constructStructure(pw, pg, 5, -1, 'tower', { owner: 'enemy', faction: 'thunder', free: true });
+  if (enemyTestTower.ok) {
+    const hijackAttempt = prioSession.lockstep.issueCommand('SET_TARGET_PRIORITY', {
+      entityId: enemyTestTower.entityId,
+      mode: 'aerial',
+    }, 'player');
+    assert(!hijackAttempt.result.ok, `[${topology}] Lockstep SET_TARGET_PRIORITY must reject cross-owner tower tampering`);
+    pw.destroyEntity(enemyTestTower.entityId);
+    pw.getResource('tileIndex').get('5,-1').structureId = null;
+  }
 
   // Mode A: 'warden' (default) -> picks farWardenId
   assert(tAtt.targetPriority === 'warden', `[${topology}] Default tower priority must be 'warden'`);

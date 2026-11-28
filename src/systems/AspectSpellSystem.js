@@ -88,6 +88,7 @@ export class AspectSpellSystem {
     this.cooldowns = {
       player: {},
       enemy: {},
+      enemy2: {},
     };
     this.activeEffects = [];
     this.castHistory = [];
@@ -134,6 +135,8 @@ export class AspectSpellSystem {
   _getEntityOwner(world, entityId) {
     const st = world.getComponent(entityId, 'Structure');
     if (st) return st.owner;
+    const au = world.getComponent(entityId, 'AerialUnit');
+    if (au) return au.owner;
     const pr = world.getComponent(entityId, 'Warden');
     if (pr) return pr.owner;
     const rg = world.getComponent(entityId, 'ResourceGatherer');
@@ -141,6 +144,19 @@ export class AspectSpellSystem {
     const bt = world.getComponent(entityId, 'BridgeTile');
     if (bt) return bt.owner;
     return null;
+  }
+
+  _areOwnersHostile(world, casterOwner, targetOwner) {
+    if (!targetOwner || targetOwner === casterOwner || targetOwner === 'neutral') {
+      return false;
+    }
+    const scenario = world ? world.getResource('scenario') : null;
+    if (scenario && scenario.rivalPact) {
+      const aRival = casterOwner === 'enemy' || casterOwner === 'enemy2';
+      const bRival = targetOwner === 'enemy' || targetOwner === 'enemy2';
+      if (aRival && bRival) return false;
+    }
+    return true;
   }
 
   _getPotencyMultiplier(world, owner) {
@@ -232,7 +248,7 @@ export class AspectSpellSystem {
       for (const tid of targets) {
         if (!world.hasEntity(tid)) continue;
         const tOwner = this._getEntityOwner(world, tid);
-        if (!tOwner || tOwner === owner || tOwner === 'neutral') continue;
+        if (!this._areOwnersHostile(world, owner, tOwner)) continue;
         const isStructure = world.hasComponent(tid, 'Structure');
         const isBridge = world.hasComponent(tid, 'BridgeTile');
         if (!isStructure && !isBridge) continue;
@@ -292,7 +308,7 @@ export class AspectSpellSystem {
           mov.baseSpeed = mov.speed;
         }
 
-        if (uOwner !== owner) {
+        if (this._areOwnersHostile(world, owner, uOwner)) {
           const curDist = grid.distance(q, r, uPos.q, uPos.r);
           if (curDist <= spec.radius) {
             mov.speed = Math.max(0.8, Math.round(mov.baseSpeed * spec.slowFactor * 100) / 100);
@@ -320,7 +336,7 @@ export class AspectSpellSystem {
               summary.pushedUnitIds.push(uid);
             }
           }
-        } else {
+        } else if (uOwner === owner) {
           // 2. Hasten friendly Haulers / Transports / Wardens
           mov.speed = Math.round(mov.baseSpeed * spec.hasteMultiplier * 100) / 100;
           summary.hastenedUnitIds.push(uid);
@@ -355,7 +371,7 @@ export class AspectSpellSystem {
       // 2. Freeze enemy offensive towers in radius for duration
       for (const aid of world.query(['Position', 'Attack'])) {
         const att = world.getComponent(aid, 'Attack');
-        if (!att.owner || att.owner === owner || att.owner === 'neutral') continue;
+        if (!this._areOwnersHostile(world, owner, att.owner)) continue;
         const aPos = world.getComponent(aid, 'Position');
         if (grid.distance(q, r, aPos.q, aPos.r) <= spec.radius) {
           att.frozenTimer = Math.max(att.frozenTimer || 0, spec.freezeDuration);
@@ -386,7 +402,7 @@ export class AspectSpellSystem {
       // 1. Stun enemy Wardens in radius
       for (const pid of world.query(['Position', 'Warden', 'Health'])) {
         const pr = world.getComponent(pid, 'Warden');
-        if (pr.owner === owner || pr.owner === 'neutral') continue;
+        if (!this._areOwnersHostile(world, owner, pr.owner)) continue;
         const pPos = world.getComponent(pid, 'Position');
         if (grid.distance(q, r, pPos.q, pPos.r) <= spec.radius) {
           if (combatSys) {
@@ -410,7 +426,7 @@ export class AspectSpellSystem {
       for (const sid of world.query(['Position', 'Structure', 'Health'])) {
         if (!world.hasEntity(sid)) continue;
         const st = world.getComponent(sid, 'Structure');
-        if (!st || st.owner === owner || st.owner === 'neutral') continue;
+        if (!st || !this._areOwnersHostile(world, owner, st.owner)) continue;
         const sPos = world.getComponent(sid, 'Position');
         if (grid.distance(q, r, sPos.q, sPos.r) <= spec.radius) {
           if (combatSys) {

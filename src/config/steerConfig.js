@@ -37,7 +37,7 @@ export const DEFAULT_STEER_CONFIG = {
 
 export const GATE_META = {
   "currentGate": "P18",
-  "gateStatus": "in_progress",
+  "gateStatus": "awaiting_gate_approval",
   "completedGates": [
     "G0",
     "G1",
@@ -63,7 +63,8 @@ export const GATE_META = {
     "H14",
     "P15",
     "P16",
-    "P17"
+    "P17",
+    "P18"
   ],
   "gateName": "Campaign Act II (Missions 4\u20136) & Multi-Warden Boss Isles"
 };

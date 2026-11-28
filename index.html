@@ -459,6 +459,16 @@
     .atlas-node-btn.completed {
       border-color: #34d399;
     }
+
+    @media (max-width: 640px) {
+      .atlas-node-btn {
+        font-size: 10px;
+        padding: 4px 7px;
+        max-width: 116px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    }
   </style>
 </head>
 <body>
@@ -509,9 +519,9 @@
         <button class="hud-btn" id="btn-declutter-hud" title="Collapse / Restore Secondary HUD Drawers [H]">📐 Compact HUD</button>
         <button class="hud-btn" id="btn-center-camera" title="Center Camera on Warden [Space]">Center [Space]</button>
         <button class="hud-btn" id="btn-capture-warden" title="Dispatch Transport to Capture Stunned Enemy Warden [C]">Capture [C]</button>
-        <span id="gate-status-pill" style="font-size:11px;font-weight:700;padding:4px 8px;border-radius:6px;background:rgba(245,158,11,0.2);color:#fbbf24;border:1px solid rgba(245,158,11,0.4);">⏸ AWAITING GATE P15 APPROVAL</span>
+        <span id="gate-status-pill" style="font-size:11px;font-weight:700;padding:4px 8px;border-radius:6px;background:rgba(245,158,11,0.2);color:#fbbf24;border:1px solid rgba(245,158,11,0.4);">⏸ AWAITING GATE P18 APPROVAL</span>
         <button class="hud-btn" id="btn-approve-gate" style="border-color:#34d399;color:#34d399;" title="Approve Current Gate">✓ Approve</button>
-        <button class="hud-btn active" id="btn-toggle-steer-drawer">🧭 Steer [<span id="hud-gate-badge">P15</span>]</button>
+        <button class="hud-btn active" id="btn-toggle-steer-drawer">🧭 Steer [<span id="hud-gate-badge">P18</span>]</button>
       </div>
     </header>
 
@@ -668,11 +678,14 @@
       </div>
 
       <div class="steer-field">
-        <label for="steer-scenario">Campaign / Skirmish Scenario (Gate G8)</label>
+        <label for="steer-scenario">Campaign / Skirmish Scenario (Act I &amp; Act II)</label>
         <select id="steer-scenario">
-          <option value="mission_1_stone_haven">Mission 1: Stone Haven Awakening (4 Isles)</option>
-          <option value="mission_2_tempest_crossing">Mission 2: Tempest Crossing (5 Isles)</option>
-          <option value="mission_3_four_aspects">Mission 3: Duel of the Four Aspects (6 Isles)</option>
+          <option value="mission_1_stone_haven">M1: Stone Haven Awakening (4 Isles)</option>
+          <option value="mission_2_tempest_crossing">M2: Tempest Crossing (5 Isles)</option>
+          <option value="mission_3_four_aspects">M3: Duel of the Four Aspects (6 Isles)</option>
+          <option value="mission_4_rimeveil_conflux">M4 [Act II]: Rimeveil Conflux (6 Isles, 2 AI)</option>
+          <option value="mission_5_vortex_gauntlet">M5 [Act II]: Vortex Gauntlet (7 Isles, 2 AI)</option>
+          <option value="mission_6_spire_of_dominion">M6 [Boss]: Spire of Dominion (8 Isles, Dual Binding)</option>
         </select>
       </div>
 

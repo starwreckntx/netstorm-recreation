@@ -1,6 +1,6 @@
-// Squall Atlas — Persistent Campaign World Map, Knowledge Tree & Cross-Mission Relics — Gate G13 & P15
-// Tracks mission unlocks, Warden Rank progression (Initiate -> Bridgewright -> Squallkeeper -> Arch-Warden),
-// cross-mission Driftspire Relics, Aspect Knowledge Tree unlocks, and persistent JSON/localStorage saves.
+// Squall Atlas — Persistent Campaign World Map, Knowledge Tree & Cross-Mission Relics — Gates G13, P15 & P18
+// Tracks Act I & Act II mission unlocks, Warden Rank progression (Initiate -> Bridgewright -> Squallkeeper -> Arch-Warden),
+// cross-mission Driftspire Relics + Act II Boss Relics, Aspect Knowledge Tree unlocks, and JSON/localStorage saves.
 
 import { addAetherShards } from '../systems/ResourceGatheringSystem.js';
 
@@ -15,6 +15,7 @@ export const RELIC_CATALOG = {
   basalt_heartstone: {
     id: 'basalt_heartstone',
     name: 'Basalt Heartstone',
+    tier: 1,
     aspect: 'stone',
     description: '+120 starting Aether Shards and +30 bonus HP on starting player structures.',
     startingShardsBonus: 120,
@@ -23,6 +24,7 @@ export const RELIC_CATALOG = {
   kestrel_compass: {
     id: 'kestrel_compass',
     name: 'Kestrel Compass',
+    tier: 1,
     aspect: 'wind',
     description: '+0.45 speed on player Haulers and Aerial Siege Units.',
     unitSpeedBonus: 0.45,
@@ -30,6 +32,7 @@ export const RELIC_CATALOG = {
   frostlens_prism: {
     id: 'frostlens_prism',
     name: 'Frostlens Prism',
+    tier: 1,
     aspect: 'rain',
     description: '+1 Aether Generator power radius across island and bridge networks.',
     generatorRadiusBonus: 1,
@@ -37,10 +40,51 @@ export const RELIC_CATALOG = {
   fulcrum_coil: {
     id: 'fulcrum_coil',
     name: 'Fulcrum Coil',
+    tier: 1,
     aspect: 'thunder',
     description: '20% faster Aspect Spell recharge cooldown.',
     spellCooldownMultiplier: 0.8,
   },
+};
+
+export const ACT2_RELIC_CATALOG = {
+  glacier_aegis_core: {
+    id: 'glacier_aegis_core',
+    name: 'Glacier Aegis Core',
+    tier: 2,
+    aspect: 'rain',
+    description: '+160 starting Aether Shards, +55 structure HP, and +1 Aether Generator radius.',
+    startingShardsBonus: 160,
+    structureHpBonus: 55,
+    generatorRadiusBonus: 1,
+  },
+  galewing_astrolabe: {
+    id: 'galewing_astrolabe',
+    name: 'Galewing Astrolabe',
+    tier: 2,
+    aspect: 'wind',
+    description: '+0.65 unit & aerial speed, +150 starting Aether Shards, and 15% faster Aspect Spells.',
+    startingShardsBonus: 150,
+    unitSpeedBonus: 0.65,
+    spellCooldownMultiplier: 0.85,
+  },
+  tempest_sovereign_crown: {
+    id: 'tempest_sovereign_crown',
+    name: 'Tempest Sovereign Crown',
+    tier: 3,
+    aspect: 'thunder',
+    description: 'Boss Relic: +220 starting Shards, +75 structure HP, +1 Generator radius, +0.5 speed & 25% faster Spells.',
+    startingShardsBonus: 220,
+    structureHpBonus: 75,
+    generatorRadiusBonus: 1,
+    unitSpeedBonus: 0.5,
+    spellCooldownMultiplier: 0.75,
+  },
+};
+
+export const ALL_RELIC_CATALOG = {
+  ...RELIC_CATALOG,
+  ...ACT2_RELIC_CATALOG,
 };
 
 export const KNOWLEDGE_TREE = {
@@ -90,7 +134,7 @@ export const CAMPAIGN_REGIONS = [
     rewardXp: 120,
     rewardKnowledgePoints: 2,
     rewardRelicId: 'basalt_heartstone',
-    mapCoords: { x: 0.16, y: 0.72 },
+    mapCoords: { x: 0.12, y: 0.74 },
   },
   {
     regionId: 'region_tempest_crossing',
@@ -102,7 +146,7 @@ export const CAMPAIGN_REGIONS = [
     rewardXp: 160,
     rewardKnowledgePoints: 2,
     rewardRelicId: 'kestrel_compass',
-    mapCoords: { x: 0.38, y: 0.48 },
+    mapCoords: { x: 0.28, y: 0.50 },
   },
   {
     regionId: 'region_four_aspects',
@@ -114,8 +158,53 @@ export const CAMPAIGN_REGIONS = [
     rewardXp: 220,
     rewardKnowledgePoints: 3,
     rewardRelicId: 'fulcrum_coil',
-    mapCoords: { x: 0.56, y: 0.28 },
+    mapCoords: { x: 0.44, y: 0.28 },
   },
+];
+
+export const ACT2_CAMPAIGN_REGIONS = [
+  {
+    regionId: 'region_rimeveil_conflux',
+    scenarioId: 'mission_4_rimeveil_conflux',
+    name: 'Rimeveil Conflux',
+    act: 2,
+    aspect: 'rain',
+    prerequisiteRegionId: 'region_four_aspects',
+    rewardXp: 260,
+    rewardKnowledgePoints: 3,
+    rewardRelicId: 'glacier_aegis_core',
+    mapCoords: { x: 0.60, y: 0.60 },
+  },
+  {
+    regionId: 'region_vortex_gauntlet',
+    scenarioId: 'mission_5_vortex_gauntlet',
+    name: 'Vortex Gauntlet',
+    act: 2,
+    aspect: 'wind',
+    prerequisiteRegionId: 'region_rimeveil_conflux',
+    rewardXp: 310,
+    rewardKnowledgePoints: 3,
+    rewardRelicId: 'galewing_astrolabe',
+    mapCoords: { x: 0.75, y: 0.38 },
+  },
+  {
+    regionId: 'region_spire_of_dominion',
+    scenarioId: 'mission_6_spire_of_dominion',
+    name: 'Spire of Dominion',
+    act: 2,
+    isBossIsle: true,
+    aspect: 'thunder',
+    prerequisiteRegionId: 'region_vortex_gauntlet',
+    rewardXp: 420,
+    rewardKnowledgePoints: 4,
+    rewardRelicId: 'tempest_sovereign_crown',
+    mapCoords: { x: 0.90, y: 0.20 },
+  },
+];
+
+export const ALL_CAMPAIGN_REGIONS = [
+  ...CAMPAIGN_REGIONS,
+  ...ACT2_CAMPAIGN_REGIONS,
 ];
 
 const DEFAULT_STORAGE_KEY = 'driftspire_squall_atlas_v1';
@@ -124,6 +213,7 @@ export class CampaignWorldMap {
   constructor(options = {}) {
     this.storageKey = options.storageKey || DEFAULT_STORAGE_KEY;
     this.autoSave = options.autoSave !== false;
+    this.includeAct2 = Boolean(options.includeAct2);
     this.reset();
     if (options.loadSaved) {
       this.loadFromStorage();
@@ -151,29 +241,50 @@ export class CampaignWorldMap {
     return rank;
   }
 
+  isAct2Revealed() {
+    if (this.includeAct2) return true;
+    if (this.completedRegions.includes('region_four_aspects')) return true;
+    return ACT2_CAMPAIGN_REGIONS.some(
+      (r) => this.unlockedRegions.includes(r.regionId) || this.completedRegions.includes(r.regionId)
+    );
+  }
+
   _getAllRegionDefs() {
+    return ALL_CAMPAIGN_REGIONS;
+  }
+
+  _getVisibleRegionDefs(options = {}) {
+    if (options.includeAct2 || this.isAct2Revealed()) {
+      return ALL_CAMPAIGN_REGIONS;
+    }
     return CAMPAIGN_REGIONS;
   }
 
   _getAllRelicDefs() {
-    return RELIC_CATALOG;
+    return ALL_RELIC_CATALOG;
   }
 
   _getRelicDef(relicId) {
-    const all = this._getAllRelicDefs();
-    return all[relicId] || null;
+    return ALL_RELIC_CATALOG[relicId] || null;
   }
 
-  listRegions() {
-    return this._getAllRegionDefs().map((r) => ({
+  listRegions(options = {}) {
+    return this._getVisibleRegionDefs(options).map((r) => ({
       ...r,
       unlocked: this.unlockedRegions.includes(r.regionId),
       completed: this.completedRegions.includes(r.regionId),
     }));
   }
 
-  listRelics() {
-    return Object.values(this._getAllRelicDefs()).map((rel) => ({
+  listAllRegions() {
+    return this.listRegions({ includeAct2: true });
+  }
+
+  listRelics(options = {}) {
+    const catalog = (options.includeAct2 || this.isAct2Revealed() || this.ownedRelics.some((id) => Boolean(ACT2_RELIC_CATALOG[id])))
+      ? ALL_RELIC_CATALOG
+      : RELIC_CATALOG;
+    return Object.values(catalog).map((rel) => ({
       ...rel,
       owned: this.ownedRelics.includes(rel.id),
       equipped: this.equippedRelics.includes(rel.id),
@@ -201,7 +312,7 @@ export class CampaignWorldMap {
 
   _findRegion(regionIdOrScenarioId) {
     return (
-      this._getAllRegionDefs().find(
+      ALL_CAMPAIGN_REGIONS.find(
         (r) => r.regionId === regionIdOrScenarioId || r.scenarioId === regionIdOrScenarioId
       ) || null
     );
@@ -211,13 +322,13 @@ export class CampaignWorldMap {
     const cur = this._findRegion(currentScenarioOrRegionId);
     if (!cur) return null;
     return (
-      this._getAllRegionDefs().find((r) => r.prerequisiteRegionId === cur.regionId) || null
+      ALL_CAMPAIGN_REGIONS.find((r) => r.prerequisiteRegionId === cur.regionId) || null
     );
   }
 
   /**
    * Records a campaign mission victory, awarding XP, Knowledge Points, Relics,
-   * and unlocking downstream Squall Atlas regions.
+   * and unlocking downstream Squall Atlas regions across Act I & Act II.
    */
   recordMissionVictory(regionIdOrScenarioId, metrics = {}) {
     const region = this._findRegion(regionIdOrScenarioId);
@@ -249,7 +360,7 @@ export class CampaignWorldMap {
 
     // Unlock any downstream regions whose prerequisite is now completed
     const newlyUnlocked = [];
-    for (const candidate of this._getAllRegionDefs()) {
+    for (const candidate of ALL_CAMPAIGN_REGIONS) {
       if (
         candidate.prerequisiteRegionId === region.regionId &&
         !this.unlockedRegions.includes(candidate.regionId)
@@ -276,6 +387,7 @@ export class CampaignWorldMap {
     return {
       ok: true,
       regionId: region.regionId,
+      act: region.act || 1,
       firstClear,
       xpGain,
       kpGain,
@@ -433,8 +545,13 @@ export class CampaignWorldMap {
   applyBonusesToWorld(world, owner = 'player') {
     const bonuses = this.computeActiveBonuses();
 
-    if (bonuses.startingShardsBonus > 0) {
-      addAetherShards(world, owner, bonuses.startingShardsBonus);
+    const prevShardsMap = world.getResource('campaignShardsApplied') || {};
+    const prevShards = Number(prevShardsMap[owner]) || 0;
+    const shardDelta = bonuses.startingShardsBonus - prevShards;
+    if (shardDelta > 0) {
+      addAetherShards(world, owner, shardDelta);
+      prevShardsMap[owner] = bonuses.startingShardsBonus;
+      world.setResource('campaignShardsApplied', prevShardsMap);
     }
 
     if (bonuses.structureHpBonus > 0) {
@@ -442,8 +559,13 @@ export class CampaignWorldMap {
         const st = world.getComponent(sid, 'Structure');
         if (st.owner !== owner) continue;
         const hp = world.getComponent(sid, 'Health');
-        hp.maxHp += bonuses.structureHpBonus;
-        hp.hp += bonuses.structureHpBonus;
+        const prevHpBonus = Number(hp._campaignHpApplied) || 0;
+        const hpDelta = bonuses.structureHpBonus - prevHpBonus;
+        if (hpDelta > 0) {
+          hp.maxHp += hpDelta;
+          hp.hp += hpDelta;
+          hp._campaignHpApplied = bonuses.structureHpBonus;
+        }
       }
     }
 
@@ -451,7 +573,12 @@ export class CampaignWorldMap {
       for (const gid of world.query(['EnergySource'])) {
         const src = world.getComponent(gid, 'EnergySource');
         if (src.owner !== owner) continue;
-        src.radius += bonuses.generatorRadiusBonus;
+        const prevRadBonus = Number(src._campaignRadiusApplied) || 0;
+        const radDelta = bonuses.generatorRadiusBonus - prevRadBonus;
+        if (radDelta > 0) {
+          src.radius += radDelta;
+          src._campaignRadiusApplied = bonuses.generatorRadiusBonus;
+        }
       }
     }
 
@@ -462,13 +589,23 @@ export class CampaignWorldMap {
         const uOwner = rg ? rg.owner : (wd ? wd.owner : null);
         if (uOwner !== owner) continue;
         const mov = world.getComponent(uid, 'Movement');
-        mov.speed = Number((mov.speed + bonuses.unitSpeedBonus).toFixed(2));
+        const prevSpdBonus = Number(mov._campaignSpeedApplied) || 0;
+        const spdDelta = bonuses.unitSpeedBonus - prevSpdBonus;
+        if (spdDelta > 0) {
+          mov.speed = Number((mov.speed + spdDelta).toFixed(2));
+          mov._campaignSpeedApplied = bonuses.unitSpeedBonus;
+        }
       }
       for (const aid of world.query(['AerialUnit'])) {
         const au = world.getComponent(aid, 'AerialUnit');
         if (!au || au.owner !== owner) continue;
-        au.speed = Number((au.speed + bonuses.unitSpeedBonus).toFixed(2));
-        au.baseSpeed = Number(((au.baseSpeed || au.speed) + bonuses.unitSpeedBonus).toFixed(2));
+        const prevSpdBonus = Number(au._campaignSpeedApplied) || 0;
+        const spdDelta = bonuses.unitSpeedBonus - prevSpdBonus;
+        if (spdDelta > 0) {
+          au.speed = Number((au.speed + spdDelta).toFixed(2));
+          au.baseSpeed = Number(((au.baseSpeed || au.speed) + spdDelta).toFixed(2));
+          au._campaignSpeedApplied = bonuses.unitSpeedBonus;
+        }
       }
     }
 
@@ -478,7 +615,7 @@ export class CampaignWorldMap {
 
   serialize() {
     return {
-      version: '1.0.0',
+      version: '1.1.0',
       wardenXp: this.wardenXp,
       knowledgePoints: this.knowledgePoints,
       completedRegions: this.completedRegions.slice(),
