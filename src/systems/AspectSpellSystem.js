@@ -428,7 +428,11 @@ export class AspectSpellSystem {
       }
     }
 
-    this._setCooldown(owner, resolvedId, spec.cooldown);
+    const bonuses = owner === 'player' ? world.getResource('campaignBonuses') : null;
+    const cdMult = bonuses && Number.isFinite(bonuses.spellCooldownMultiplier)
+      ? bonuses.spellCooldownMultiplier
+      : 1.0;
+    this._setCooldown(owner, resolvedId, Number((spec.cooldown * cdMult).toFixed(3)));
     this.castHistory.push({
       tick: world.tickCount,
       owner,

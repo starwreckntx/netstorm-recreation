@@ -297,26 +297,52 @@ export class WardenBindingSystem {
         }
 
         // Increment bindingsCompleted on friendly Warden
+        let totalOwnerBindings = 0;
         for (const pid of world.query(['Warden'])) {
           const pr = world.getComponent(pid, 'Warden');
           if (pr.owner === altar.owner) {
             pr.bindingsCompleted += 1;
+            totalOwnerBindings = Math.max(totalOwnerBindings, pr.bindingsCompleted);
           }
         }
+        if (totalOwnerBindings === 0) {
+          totalOwnerBindings = altar.bindingsCount;
+        }
 
-        world.setResource('matchResult', {
-          status: 'victory',
-          winner: altar.owner,
-          loser: boundOwner,
-          bindingsCount: altar.bindingsCount,
-        });
+        const scenario = world.getResource('scenario');
+        const requiredBindings = scenario && Number.isFinite(scenario.victoryBindingsRequired)
+          ? scenario.victoryBindingsRequired
+          : 1;
+
+        if (boundOwner === 'player' && altar.owner !== 'player') {
+          world.setResource('matchResult', {
+            status: 'defeat',
+            winner: altar.owner,
+            loser: 'player',
+            bindingsCount: totalOwnerBindings,
+          });
+        } else if (altar.owner === 'player' && totalOwnerBindings >= requiredBindings) {
+          world.setResource('matchResult', {
+            status: 'victory',
+            winner: 'player',
+            loser: boundOwner,
+            bindingsCount: totalOwnerBindings,
+          });
+        } else if (altar.owner !== 'player' && !scenario) {
+          world.setResource('matchResult', {
+            status: 'victory',
+            winner: altar.owner,
+            loser: boundOwner,
+            bindingsCount: totalOwnerBindings,
+          });
+        }
 
         world.emit('warden:bound', {
           altarId: aid,
           wardenId: captiveId,
           victorOwner: altar.owner,
           boundOwner,
-          bindingsCount: altar.bindingsCount,
+          bindingsCount: totalOwnerBindings,
         });
       }
     }

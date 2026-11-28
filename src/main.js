@@ -74,6 +74,7 @@ import {
 } from './net/MatchmakingLobbySystem.js';
 import { WebGLStormPipeline } from './render/WebGLStormPipeline.js';
 import { IsometricRenderer } from './render/IsometricRenderer.js';
+import { GameFlowController } from './ui/GameFlowController.js';
 
 export function createDriftspireSession(options = {}) {
   const scenarioId = options.scenarioId || steerConfig.activeScenario || 'mission_1_stone_haven';
@@ -147,9 +148,10 @@ export function createDriftspireSession(options = {}) {
       ? steerConfig.startingAetherShards
       : scenarioSpec.startingCrystals);
 
+  const playerFaction = options.faction || steerConfig.defaultFaction || 'stone';
   initEconomy(world, {
     startingCrystals,
-    playerFaction: steerConfig.defaultFaction,
+    playerFaction,
     enemyFaction: scenarioSpec.enemyStart?.faction || 'thunder',
   });
 
@@ -157,7 +159,7 @@ export function createDriftspireSession(options = {}) {
   const pStart = scenarioSpec.playerStart;
   const playerWardenId = spawnWarden(world, pStart.wardenQ, pStart.wardenR, {
     owner: 'player',
-    faction: steerConfig.defaultFaction,
+    faction: playerFaction,
   });
   let playerHaulerId = null;
   for (const g of pStart.haulers || []) {
@@ -167,7 +169,7 @@ export function createDriftspireSession(options = {}) {
   for (const st of pStart.structures || []) {
     constructStructure(world, grid, st.q, st.r, st.type, {
       owner: 'player',
-      faction: st.type === 'altar' ? steerConfig.defaultFaction : (st.faction || steerConfig.defaultFaction),
+      faction: st.type === 'altar' ? playerFaction : (st.faction || playerFaction),
       free: true,
     });
   }
@@ -201,9 +203,18 @@ export function createDriftspireSession(options = {}) {
   if (options.applyCampaignBonuses) {
     campaignMap.applyBonusesToWorld(world, 'player');
   }
+  let sessionRef = null;
   world.on('warden:bound', (payload) => {
     if (payload && payload.victorOwner === 'player') {
-      campaignMap.recordMissionVictory(scenarioSpec.id, { bindings: 1 });
+      const obj = evaluateScenarioObjectives(world, scenarioSpec.id);
+      if (obj.status === 'victory') {
+        const reward = campaignMap.recordMissionVictory(scenarioSpec.id, {
+          bindings: obj.playerBindings || 1,
+        });
+        if (sessionRef && sessionRef.gameFlow) {
+          sessionRef.gameFlow.lastCampaignReward = reward;
+        }
+      }
     }
   });
 
@@ -238,6 +249,7 @@ export function createDriftspireSession(options = {}) {
     multiplayerAdapter: null,
     snapshotManager: null,
     campaignMap,
+    gameFlow: null,
     scenarioSpec,
     listScenarios,
     evaluateObjectives: () => evaluateScenarioObjectives(world, scenarioSpec.id),
@@ -248,6 +260,14 @@ export function createDriftspireSession(options = {}) {
     GATE_META,
     updateSteerConfig,
   };
+  sessionRef = session;
+
+  const gameFlow = options.gameFlow
+    ? options.gameFlow.attachSession(session, { preserveSelection: Boolean(options.preserveFlowSelection) })
+    : new GameFlowController(session, {
+        initialScreen: options.initialScreen || 'playing',
+      });
+  session.gameFlow = gameFlow;
 
   const multiplayerAdapter = new MultiplayerRoomAdapter(session, lockstep, {
     peerId: options.peerId,
@@ -375,13 +395,24 @@ function mountBrowserUI(session) {
   };
   bindSessionEvents(activeSession);
 
-  const switchScenario = (scenarioId) => {
+  const switchScenario = (scenarioId, deployOpts = {}) => {
     const prevRoom = activeSession.multiplayerAdapter?.roomCode || steerConfig.roomCode || 'squall-room-1';
+    const sharedCampaignMap = deployOpts.campaignMap || activeSession.campaignMap;
+    const sharedGameFlow = activeSession.gameFlow;
     if (activeSession.multiplayerAdapter) {
       activeSession.multiplayerAdapter.leaveRoom();
     }
-    updateSteerConfig({ activeScenario: scenarioId });
-    activeSession = createDriftspireSession({ scenarioId, fxCanvas, roomCode: prevRoom });
+    const nextFaction = deployOpts.faction || steerConfig.defaultFaction || 'stone';
+    updateSteerConfig({ activeScenario: scenarioId, defaultFaction: nextFaction });
+    activeSession = createDriftspireSession({
+      scenarioId,
+      faction: nextFaction,
+      fxCanvas,
+      roomCode: prevRoom,
+      campaignMap: sharedCampaignMap,
+      applyCampaignBonuses: Boolean(deployOpts.applyCampaignBonuses),
+      gameFlow: sharedGameFlow,
+    });
     window.driftspireSession = activeSession;
     activeSession.assetManager.preloadImageSprites();
     renderer.grid = activeSession.grid;
@@ -404,8 +435,286 @@ function mountBrowserUI(session) {
       inspEl.textContent = `🎯 ${activeSession.scenarioSpec.title} — ${activeSession.scenarioSpec.objectiveText}`;
     }
     showBanner(`🗺️ Loaded ${activeSession.scenarioSpec.title}`);
+    return activeSession;
   };
   window.reloadDriftspireScenario = switchScenario;
+
+  // P15: Wire Title Screen, Squall Atlas Overworld & Victory/Defeat Modal UI
+  const gameFlow = activeSession.gameFlow;
+  if (gameFlow) {
+    gameFlow.onDeployMission = (scenarioId, deployOpts) => switchScenario(scenarioId, deployOpts);
+  }
+
+  const titleModal = document.getElementById('title-screen-modal');
+  const atlasModal = document.getElementById('squall-atlas-modal');
+  const resultModal = document.getElementById('match-result-modal');
+
+  const renderAtlasModal = () => {
+    if (!atlasModal || !gameFlow) return;
+    const vm = gameFlow.getAtlasViewModel();
+    const rankEl = document.getElementById('atlas-rank-badge');
+    if (rankEl) rankEl.textContent = vm.wardenRank.name;
+    const xpEl = document.getElementById('atlas-xp-badge');
+    if (xpEl) xpEl.textContent = String(vm.wardenXp);
+    const kpEl = document.getElementById('atlas-kp-badge');
+    if (kpEl) kpEl.textContent = String(vm.knowledgePoints);
+    const facSel = document.getElementById('atlas-faction-select');
+    if (facSel) facSel.value = vm.selectedFaction;
+
+    // Render SVG routes + Archipelago region buttons
+    const svgEl = document.getElementById('atlas-route-svg');
+    const nodesEl = document.getElementById('atlas-region-nodes');
+    if (svgEl && nodesEl) {
+      const regById = new Map(vm.regions.map((r) => [r.regionId, r]));
+      const linesHtml = [];
+      for (const r of vm.regions) {
+        if (r.prerequisiteRegionId && regById.has(r.prerequisiteRegionId)) {
+          const pre = regById.get(r.prerequisiteRegionId);
+          const color = r.unlocked ? 'rgba(56, 189, 248, 0.7)' : 'rgba(148, 163, 184, 0.28)';
+          const dash = r.unlocked ? '' : 'stroke-dasharray="5,5"';
+          linesHtml.push(
+            `<line x1="${(pre.mapCoords.x * 100).toFixed(1)}%" y1="${(pre.mapCoords.y * 100).toFixed(1)}%" x2="${(r.mapCoords.x * 100).toFixed(1)}%" y2="${(r.mapCoords.y * 100).toFixed(1)}%" stroke="${color}" stroke-width="2" ${dash} />`
+          );
+        }
+      }
+      svgEl.innerHTML = linesHtml.join('');
+
+      nodesEl.innerHTML = vm.regions
+        .map((r) => {
+          const statusIcon = r.completed ? '✓' : (r.unlocked ? '⚡' : '🔒');
+          const cls = [
+            'atlas-node-btn',
+            r.selected ? 'selected' : '',
+            !r.unlocked ? 'locked' : '',
+            r.completed ? 'completed' : '',
+          ].filter(Boolean).join(' ');
+          return `<button class="${cls}" data-atlas-scenario="${r.scenarioId}" style="left:${(r.mapCoords.x * 100).toFixed(1)}%;top:${(r.mapCoords.y * 100).toFixed(1)}%;">${statusIcon} ${r.name}</button>`;
+        })
+        .join('');
+
+      nodesEl.querySelectorAll('[data-atlas-scenario]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const scenId = btn.dataset.atlasScenario;
+          const res = gameFlow.selectMission(scenId, { enforceLock: false, autoRecommendFaction: true });
+          if (!res.ok) showBanner(`⚠️ ${res.reason}`);
+          renderAtlasModal();
+        });
+      });
+    }
+
+    const selReg = vm.regions.find((r) => r.scenarioId === vm.selectedScenarioId) || vm.regions[0];
+    const titleEl = document.getElementById('atlas-mission-title');
+    if (titleEl && vm.selectedScenario) titleEl.textContent = vm.selectedScenario.title;
+    const objEl = document.getElementById('atlas-mission-objective');
+    if (objEl && vm.selectedScenario) objEl.textContent = vm.selectedScenario.objectiveText;
+    const lockBadge = document.getElementById('atlas-mission-lock-badge');
+    if (lockBadge && selReg) {
+      lockBadge.textContent = selReg.completed ? 'COMPLETED' : (selReg.unlocked ? 'UNLOCKED' : 'LOCKED');
+      lockBadge.style.color = selReg.unlocked ? '#34d399' : '#f87171';
+    }
+    const rewEl = document.getElementById('atlas-mission-rewards');
+    if (rewEl && selReg) {
+      rewEl.textContent = `Rewards: +${selReg.rewardXp} XP • +${selReg.rewardKnowledgePoints} KP${selReg.rewardRelicId ? ` • Relic: ${selReg.rewardRelicId.replace(/_/g, ' ')}` : ''}`;
+    }
+
+    const eqCount = document.getElementById('atlas-equipped-count');
+    if (eqCount) eqCount.textContent = `${vm.equippedRelics.length} / 2`;
+    const relicList = document.getElementById('atlas-relic-list');
+    if (relicList) {
+      relicList.innerHTML = vm.relics
+        .map((rel) => {
+          const btnLabel = !rel.owned ? '🔒 Unowned' : (rel.equipped ? '✓ Equipped' : 'Equip');
+          const border = rel.equipped ? 'border-color:#38bdf8;background:rgba(56,189,248,0.16);' : '';
+          return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:6px;border:1px solid rgba(148,163,184,0.2);${border}">
+            <div style="min-width:0;">
+              <div style="font-size:12px;font-weight:700;color:#f8fafc;">${rel.name}</div>
+              <div style="font-size:10px;color:var(--text-dim);">${rel.description}</div>
+            </div>
+            <button class="hud-btn" data-toggle-relic="${rel.id}" ${!rel.owned ? 'disabled style="opacity:0.45;cursor:not-allowed;"' : ''}>${btnLabel}</button>
+          </div>`;
+        })
+        .join('');
+      relicList.querySelectorAll('[data-toggle-relic]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const r = gameFlow.toggleRelicLoadout(btn.dataset.toggleRelic);
+          if (!r.ok) showBanner(`⚠️ ${r.reason}`);
+          renderAtlasModal();
+        });
+      });
+    }
+
+    const knList = document.getElementById('atlas-knowledge-list');
+    if (knList) {
+      knList.innerHTML = vm.knowledge
+        .map((kn) => {
+          const btnText = kn.unlocked ? '✓ Mastered' : `Unlock (${kn.cost} KP)`;
+          return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:6px;border:1px solid rgba(148,163,184,0.2);">
+            <div style="min-width:0;">
+              <div style="font-size:12px;font-weight:700;color:#f8fafc;">${kn.name}</div>
+              <div style="font-size:10px;color:var(--text-dim);">${kn.description}</div>
+            </div>
+            <button class="hud-btn" data-unlock-kn="${kn.id}" ${!kn.canUnlock ? 'disabled style="opacity:0.5;cursor:not-allowed;"' : ''}>${btnText}</button>
+          </div>`;
+        })
+        .join('');
+      knList.querySelectorAll('[data-unlock-kn]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const r = gameFlow.unlockKnowledge(btn.dataset.unlockKn);
+          if (!r.ok) showBanner(`⚠️ ${r.reason}`);
+          renderAtlasModal();
+        });
+      });
+    }
+
+    const bonusEl = document.getElementById('atlas-bonus-summary');
+    if (bonusEl && vm.activeBonuses) {
+      const b = vm.activeBonuses;
+      bonusEl.textContent = `Active Loadout Bonuses: +${b.startingShardsBonus}💎 Shards • +${b.structureHpBonus} Structure HP • +${b.generatorRadiusBonus} Gen Radius • +${b.unitSpeedBonus} Speed • ${Math.round((1 - b.spellCooldownMultiplier) * 100)}% Faster Spells`;
+    }
+  };
+
+  const renderResultModal = () => {
+    if (!resultModal || !gameFlow || !gameFlow.lastMatchSummary) return;
+    const s = gameFlow.lastMatchSummary;
+    const isWin = s.outcome === 'victory';
+    const kicker = document.getElementById('match-result-kicker');
+    if (kicker) {
+      kicker.textContent = isWin ? 'Altar Binding Complete' : 'Haven Breached';
+      kicker.style.color = isWin ? '#34d399' : '#f87171';
+    }
+    const title = document.getElementById('match-result-title');
+    if (title) title.textContent = isWin ? '🏆 VICTORY IN THE SQUALL' : '⚠️ DEFEAT — WARDEN BOUND';
+    const sub = document.getElementById('match-result-subtitle');
+    if (sub) sub.textContent = s.scenarioTitle;
+
+    const statsEl = document.getElementById('match-result-stats');
+    if (statsEl) {
+      const cells = [
+        ['Duration', `${s.durationSeconds}s`],
+        ['Shards Harvested', `${s.shardsCollected} 💎`],
+        ['Ending Reserve', `${s.endingShards} 💎`],
+        ['Bridges Spanned', String(s.bridgesBuilt)],
+        ['Structures Standing', String(s.structuresStanding)],
+        ['Altar Bindings', String(s.bindingsCompleted)],
+      ];
+      statsEl.innerHTML = cells
+        .map(
+          ([lbl, val]) => `<div class="stat-pill" style="flex-direction:column;align-items:flex-start;gap:2px;">
+            <span class="stat-label">${lbl}</span>
+            <span class="stat-value">${val}</span>
+          </div>`
+        )
+        .join('');
+    }
+
+    const rewardsEl = document.getElementById('match-result-rewards');
+    if (rewardsEl) {
+      if (isWin) {
+        const relicLine = s.awardedRelic ? `<div>🏺 <strong>Relic Unlocked:</strong> ${s.awardedRelic.name} — ${s.awardedRelic.description}</div>` : '';
+        rewardsEl.innerHTML = `
+          <div style="color:#fde68a;font-weight:700;margin-bottom:4px;">👑 Warden Rank: ${s.wardenRank.name} (+${s.xpGain} XP • +${s.kpGain} Knowledge Points)</div>
+          ${relicLine}
+        `;
+      } else {
+        rewardsEl.innerHTML = '<div style="color:var(--text-dim);">Your Warden was bound at a rival Altar. Adjust your Relic loadout in the Squall Atlas or retry this isle!</div>';
+      }
+    }
+
+    const nextBtn = document.getElementById('btn-result-next');
+    if (nextBtn) {
+      nextBtn.style.display = isWin && s.nextScenarioId ? 'inline-block' : 'none';
+    }
+  };
+
+  const syncFlowModalsAndDrawers = () => {
+    if (!gameFlow) return;
+    const rankTitleEl = document.getElementById('title-warden-rank');
+    if (rankTitleEl && activeSession.campaignMap) {
+      rankTitleEl.textContent = activeSession.campaignMap.getWardenRank().name;
+    }
+    const titleFacSel = document.getElementById('title-faction-select');
+    if (titleFacSel) titleFacSel.value = gameFlow.selectedFaction;
+
+    if (titleModal) titleModal.classList.toggle('hidden', gameFlow.screen !== 'title');
+    if (atlasModal) {
+      const showAtlas = gameFlow.screen === 'atlas';
+      atlasModal.classList.toggle('hidden', !showAtlas);
+      if (showAtlas) renderAtlasModal();
+    }
+    if (resultModal) {
+      const showRes = gameFlow.screen === 'victory' || gameFlow.screen === 'defeat';
+      resultModal.classList.toggle('hidden', !showRes);
+      if (showRes) renderResultModal();
+    }
+
+    document.querySelectorAll('[data-drawer]').forEach((card) => {
+      const id = card.dataset.drawer;
+      if (id && id in gameFlow.drawers) {
+        const open = Boolean(gameFlow.drawers[id]);
+        card.classList.toggle('collapsed', !open);
+        const btn = card.querySelector('[data-drawer-toggle]');
+        if (btn) btn.textContent = open ? '▾' : '▸';
+      }
+    });
+  };
+
+  if (gameFlow) {
+    gameFlow.onChange(() => syncFlowModalsAndDrawers());
+    if (titleModal && steerConfig.showTitleOnBoot !== false) {
+      gameFlow.openTitleScreen();
+    } else {
+      syncFlowModalsAndDrawers();
+    }
+  }
+
+  document.querySelectorAll('[data-drawer-toggle]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      gameFlow?.toggleDrawer(btn.dataset.drawerToggle);
+    });
+  });
+
+  document.getElementById('btn-declutter-hud')?.addEventListener('click', () => {
+    if (!gameFlow) return;
+    const anyOpen = gameFlow.drawers.tutorial || gameFlow.drawers.techPanel;
+    if (anyOpen) {
+      gameFlow.collapseSecondaryDrawers();
+      showBanner('📐 Secondary HUD drawers collapsed for maximum Squall viewport');
+    } else {
+      gameFlow.toggleDrawer('tutorial', true);
+      gameFlow.toggleDrawer('techPanel', true);
+      showBanner('📐 Restored Tutorial & Faction Tech drawers');
+    }
+  });
+
+  document.getElementById('btn-open-title')?.addEventListener('click', () => gameFlow?.openTitleScreen());
+  document.getElementById('btn-open-atlas')?.addEventListener('click', () => gameFlow?.openSquallAtlas());
+  document.getElementById('title-faction-select')?.addEventListener('change', (e) => {
+    gameFlow?.selectFaction(e.target.value);
+  });
+  document.getElementById('atlas-faction-select')?.addEventListener('change', (e) => {
+    gameFlow?.selectFaction(e.target.value);
+  });
+  document.getElementById('btn-title-atlas')?.addEventListener('click', () => gameFlow?.openSquallAtlas());
+  document.getElementById('btn-title-skirmish')?.addEventListener('click', () => {
+    gameFlow?.startQuickSkirmish(gameFlow.selectedScenarioId, gameFlow.selectedFaction);
+  });
+  document.getElementById('btn-title-resume')?.addEventListener('click', () => gameFlow?.resumePlaying());
+  document.getElementById('btn-atlas-close')?.addEventListener('click', () => gameFlow?.resumePlaying());
+  document.getElementById('btn-atlas-deploy')?.addEventListener('click', () => {
+    const res = gameFlow?.launchMission(gameFlow.selectedScenarioId, { faction: gameFlow.selectedFaction });
+    if (res && !res.ok) showBanner(`⚠️ ${res.reason}`);
+  });
+  document.getElementById('btn-atlas-skirmish')?.addEventListener('click', () => {
+    const res = gameFlow?.startQuickSkirmish(gameFlow.selectedScenarioId, gameFlow.selectedFaction);
+    if (res && !res.ok) showBanner(`⚠️ ${res.reason}`);
+  });
+  document.getElementById('btn-result-next')?.addEventListener('click', () => {
+    const res = gameFlow?.advanceToNextMission();
+    if (res && !res.ok) showBanner(`⚠️ ${res.reason}`);
+  });
+  document.getElementById('btn-result-retry')?.addEventListener('click', () => gameFlow?.retryMission());
+  document.getElementById('btn-result-atlas')?.addEventListener('click', () => gameFlow?.returnToAtlas());
+  document.getElementById('btn-result-dismiss')?.addEventListener('click', () => gameFlow?.resumePlaying());
 
   // Tool Palette Selection
   const setActiveTool = (toolName) => {
@@ -946,6 +1255,13 @@ function mountBrowserUI(session) {
       activeSession.bridgeSystem.cycleQueue();
     } else if (e.key.toLowerCase() === 'c') {
       activeSession.lockstep.issueCommand('CAPTURE_WARDEN', {}, 'player');
+    } else if (e.key.toLowerCase() === 'o') {
+      if (gameFlow?.screen === 'atlas') gameFlow.resumePlaying();
+      else gameFlow?.openSquallAtlas();
+    } else if (e.key.toLowerCase() === 'h') {
+      document.getElementById('btn-declutter-hud')?.click();
+    } else if (e.key === 'Escape') {
+      if (gameFlow && gameFlow.screen !== 'playing') gameFlow.resumePlaying();
     } else if (e.key === ' ') {
       const pos = activeSession.world.getComponent(activeSession.playerWardenId, 'Position');
       if (pos) renderer.centerOnTile(pos.q, pos.r, 1);
@@ -968,8 +1284,16 @@ function mountBrowserUI(session) {
     lastTime = now;
 
     const { world, bridgeSystem, progressionSystem, tutorialSystem, aspectSpellSystem, multiplayerAdapter, lockstep, telemetry } = activeSession;
+    const modalBlockingSim = Boolean(
+      gameFlow &&
+      gameFlow.isSimulationPaused() &&
+      ((gameFlow.screen === 'title' && titleModal && !titleModal.classList.contains('hidden')) ||
+        (gameFlow.screen === 'atlas' && atlasModal && !atlasModal.classList.contains('hidden')))
+    );
     const tickStart = performance.now();
-    world.tick(dt);
+    if (!modalBlockingSim) {
+      world.tick(dt);
+    }
     const tickMs = performance.now() - tickStart;
     if (telemetry) {
       telemetry.recordFrame(world, frameDeltaMs, tickMs);

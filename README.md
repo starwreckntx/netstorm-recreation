@@ -12,18 +12,18 @@
 
 # Driftspire — Gate/Steer Continuity Repo
 
-**Driftspire** is an original real-time strategy game about warring elemental sky-isles: span the void with bridges, power towers with Aether, haul shards, and bind the rival Warden. It is a zero-dependency ES Module browser game built gate by gate as an agentic exercise, paired with a deterministic **Gate & Steer Continuity Engine** (`scripts/gate.py`, `gates/STATE.json`, `gates/STEER.md`, `gates/CONTEXT_LEDGER.md`).
+**Driftspire** is an original real-time strategy game about warring elemental sky-isles: span the Squall with bridges, power towers with Aether, haul shards, command aerial siege craft, and bind rival Wardens. It is a zero-dependency ES Module browser game built gate by gate (`G0`–`G14`, `H8`–`H14`, `P15`–`P18`), paired with a deterministic **Gate & Steer Continuity Engine** (`scripts/gate.py`, `gates/STATE.json`, `gates/STEER.md`, `gates/CONTEXT_LEDGER.md`).
 
 ---
 
 ## Quick Start
 
 ### 1. Run the Browser Game
-Serve the repository root with any static HTTP server:
+Launch the pipe-safe, multi-threaded development server (`scripts/serve.py`, port `8087` by default, with explicit MIME headers for ES modules and `.ogg` audio samples):
 ```bash
-python3 -m http.server 8080
+python3 scripts/serve.py 8087
 ```
-Then open `http://localhost:8080` in your browser.
+Then open `http://localhost:8087` in your browser. *(You can also serve the root with `python3 -m http.server 8080` or open the self-contained bundle at `docs/driftspire_live_gate_approval.html`.)*
 
 ### 2. Gate & Steer Continuity CLI (`scripts/gate.py`)
 ```bash
@@ -33,12 +33,18 @@ python3 scripts/gate.py status
 # Generate a full context continuity handoff briefing packet
 python3 scripts/gate.py brief
 
+# Validate Original-IP Naming Canon across all tracked files
+python3 scripts/gate.py lint-names
+
 # Run JavaScriptCore (jsc) verification suite for the current (or specified) gate
 python3 scripts/gate.py verify
-python3 scripts/gate.py verify --gate G7
+python3 scripts/gate.py verify --gate P15
 
 # Steer architectural or gameplay parameters (syncs STATE.json, STEER.md, and src/config/steerConfig.js)
 python3 scripts/gate.py steer --set gridTopology=hex-isometric --set defaultFaction=stone --note "Use 6-way axial hex topology"
+
+# Rebuild the self-contained single-file live artifact
+python3 scripts/build_live_artifact.py
 
 # Advance to the next gate (runs verification, appends handoff to CONTEXT_LEDGER.md, commits & tags git)
 python3 scripts/gate.py advance --summary "Completed gate deliverables"
@@ -46,31 +52,63 @@ python3 scripts/gate.py advance --summary "Completed gate deliverables"
 
 ---
 
-## Piece-by-Piece Gate Architecture (`G0`–`G7`)
+## Piece-by-Piece Gate Architecture (`G0`–`G14`, `H8`–`H14`, `P15`–`P18`)
 
-| Gate | Name | Design Sections | Core Modules | Verification Suite |
-| :--- | :--- | :--- | :--- | :--- |
-| **G0** | Repo Scaffold, ECS Kernel & Gate/Steer Continuity Engine | §1, §3, §4, §5 | `src/ecs/World.js`, `src/grid/IsometricGrid.js`, `src/config/steerConfig.js` | `tests/g0_ecs_and_grid.test.js` |
-| **G1** | World of Squall: Floating Islands, Elevation & Aether Vents | §2.1, §2.2, §4.1–4.3 | `src/world/IslandGenerator.js`, `src/ecs/components.js` | `tests/g1_islands_and_vents.test.js` |
-| **G2** | Tetromino-Style Bridge-Building & Structural Stability System | §1, §2.1, §4.2, §5 | `src/systems/BridgeBuildingSystem.js` | `tests/g2_bridge_mechanics.test.js` |
-| **G3** | Bridge-Aware A* Pathfinding & Dynamic Obstacle Navigation | §6.1–6.5 | `src/pathfinding/AStarPathfinder.js` | `tests/g3_pathfinding.test.js` |
-| **G4** | Warden, Haulers/Transports & Aether Shard Economy | §2.1, §5 | `src/systems/ResourceGatheringSystem.js` | `tests/g4_economy_and_units.test.js` |
-| **G5** | Elemental Factions, Energy Grid & Stationary Combat Structures | §1, §2.1, §5 | `src/systems/EnergyManagementSystem.js`, `src/systems/CombatSystem.js` | `tests/g5_factions_and_combat.test.js` |
-| **G6** | Warden Capture, Altar Binding & Tech Progression | §1, §2.1, §2.3, §5 | `src/systems/WardenBindingSystem.js`, `src/systems/ProgressionSystem.js` | `tests/g6_capture_and_progression.test.js` |
-| **G7** | Web Audio Soundscape, Asset Atlas Pipeline & Multiplayer Lockstep | §7, §8, §9 | `src/audio/WebAudioSystem.js`, `src/assets/AssetManager.js`, `src/render/IsometricRenderer.js`, `src/main.js` | `tests/g7_audio_and_netcode.test.js` |
+### Core & Production Gates (`G0`–`G14`)
+
+| Gate | Name | Core Modules | Verification Suite |
+| :--- | :--- | :--- | :--- |
+| **G0** | Repo Scaffold, ECS Kernel & Gate/Steer Continuity Engine | `src/ecs/World.js`, `src/grid/IsometricGrid.js`, `src/config/steerConfig.js` | `tests/g0_ecs_and_grid.test.js` |
+| **G1** | World of Squall: Floating Islands, Elevation & Aether Vents | `src/world/IslandGenerator.js`, `src/ecs/components.js` | `tests/g1_islands_and_vents.test.js` |
+| **G2** | Tetromino-Style Bridge-Building & Structural Stability System | `src/systems/BridgeBuildingSystem.js` | `tests/g2_bridge_mechanics.test.js` |
+| **G3** | Bridge-Aware A* Pathfinding & Dynamic Obstacle Navigation | `src/pathfinding/AStarPathfinder.js` | `tests/g3_pathfinding.test.js` |
+| **G4** | Warden, Haulers/Transports & Aether Shard Economy | `src/systems/ResourceGatheringSystem.js` | `tests/g4_economy_and_units.test.js` |
+| **G5** | Elemental Factions, Energy Grid & Stationary Combat Structures | `src/systems/EnergyManagementSystem.js`, `src/systems/CombatSystem.js` | `tests/g5_factions_and_combat.test.js` |
+| **G6** | Warden Capture, Altar Binding & Tech Progression | `src/systems/WardenBindingSystem.js`, `src/systems/ProgressionSystem.js` | `tests/g6_capture_and_progression.test.js` |
+| **G7** | Web Audio Soundscape, Asset Atlas Pipeline & Multiplayer Lockstep | `src/audio/WebAudioSystem.js`, `src/assets/AssetManager.js`, `src/render/IsometricRenderer.js` | `tests/g7_audio_and_netcode.test.js` |
+| **G8** | WebGL2 GPU Shader Pipeline, Multi-Island Campaign Scenarios & Gate-Steer Studio | `src/render/WebGLStormPipeline.js`, `src/world/CampaignScenarios.js` | `tests/g8_webgl_and_campaign.test.js` |
+| **G9** | Autonomous AI Bridge & Siege Planner, Interactive Tutorial & State Save/Replay | `src/systems/AISiegePlannerSystem.js`, `src/systems/TutorialCoachSystem.js`, `src/net/StateSnapshotManager.js` | `tests/g9_ai_tutorial_snapshot.test.js` |
+| **G10** | Online Multiplayer Room Adapter, Aspect Active Spells & Map Editor | `src/systems/AspectSpellSystem.js`, `src/net/MultiplayerRoomAdapter.js`, `src/world/MapEditorSystem.js` | `tests/g10_spells_multiplayer_editor.test.js` |
+| **G11** | Elemental Faction Unit Roster, Outpost Bridge Relays & Aerial Siege Units | `src/systems/AerialSiegeSystem.js`, `src/systems/CombatSystem.js` | `tests/g11_faction_units_and_aerial.test.js` |
+| **G12** | Dynamic Squall Weather Hazards, Island Edge Erosion & Sky Whirlwinds | `src/systems/WeatherHazardSystem.js` | `tests/g12_weather_hazards.test.js` |
+| **G13** | Persistent Campaign World Map (Squall Atlas), Knowledge Tree & Relics | `src/world/CampaignWorldMap.js` | `tests/g13_campaign_persistence.test.js` |
+| **G14** | WebRTC Signaling & Matchmaking Lobby, Replay Theater & Pulse Telemetry | `src/net/MatchmakingLobbySystem.js` | `tests/g14_matchmaking_and_telemetry.test.js` |
+
+### Horizon Graphics & Audio Upgrade Gates (`H8`–`H14`)
+
+| Gate | Name | Core Modules | Verification Suite |
+| :--- | :--- | :--- | :--- |
+| **H8** | Audio Foundation (Sample-Based OGG Playback & Master SFX Controls) | `src/audio/WebAudioSystem.js`, `src/assets/AssetManager.js`, `assets/audio/*.ogg` | `tests/h8_audio_foundation.test.js` |
+| **H9** | Bridge Stress & Collapse Audio | `src/systems/BridgeBuildingSystem.js`, `src/audio/WebAudioSystem.js` | `tests/h9_bridge_stress_audio.test.js` |
+| **H10** | Unit & Hauler Audio (Selection, Hit, Death & Ambient Idle Loops) | `src/audio/WebAudioSystem.js`, `src/systems/CombatSystem.js` | `tests/h10_unit_and_hauler_audio.test.js` |
+| **H11** | Spatial Audio (Stereo Pan & Camera-Relative Distance Attenuation) | `src/audio/WebAudioSystem.js`, `src/render/IsometricRenderer.js` | `tests/h11_spatial_audio.test.js` |
+| **H12** | WebGL Particle Upgrade (Transform Feedback 10k–50k GPU Particles) | `src/render/WebGLStormPipeline.js` | `tests/h12_webgl_particles.test.js` |
+| **H13** | Storm & Lightning Fidelity (Multi-Pass Shader & Segmented Bolts) | `src/render/WebGLStormPipeline.js`, `src/systems/WeatherHazardSystem.js` | `tests/h13_storm_lightning_fidelity.test.js` |
+| **H14** | Visual Polish Pass (Island/Bridge Detail, Soft AO & UI Glass Polish) | `src/render/IsometricRenderer.js`, `index.html` | `tests/h14_visual_polish.test.js` |
+
+### Gate Set III — Overworld UX, Ballistic Combat, Adaptive Music & Act II (`P15`–`P18`)
+
+| Gate | Name | Core Modules | Verification Suite |
+| :--- | :--- | :--- | :--- |
+| **P15** | Title Screen, Interactive Squall Atlas Overworld & Victory/Defeat Modal | `src/ui/GameFlowController.js`, `src/world/CampaignWorldMap.js`, `index.html` | `tests/p15_title_atlas_and_modals.test.js` |
+| **P16** | Combat Juice, Ballistic Arcs & Smart Targeting | `src/systems/CombatSystem.js`, `src/render/IsometricRenderer.js`, `src/ecs/components.js` | `tests/p16_combat_ballistics_and_targeting.test.js` |
+| **P17** | Adaptive Procedural Music & Squall Tension Stems | `src/audio/AdaptiveMusicSystem.js`, `src/audio/WebAudioSystem.js` | `tests/p17_adaptive_music.test.js` |
+| **P18** | Campaign Act II (Missions 4–6) & Multi-Warden Boss Isles | `src/world/CampaignScenarios.js`, `src/world/CampaignWorldMap.js`, `src/systems/AISiegePlannerSystem.js` | `tests/p18_campaign_act2_and_boss_isles.test.js` |
 
 ---
 
 ## Controls & Gameplay Summary
 
-- **`[1]` Bridge Mode**: Place randomized Tetromino-style polyomino bridge segments anchored to island rims or existing bridges. Newly placed bridges start `cracked`, transition to `stabilizing`, and become `solid`. Unconnected bridge branches decay and crumble over time.
-- **`[R]` Rotate Bridge Piece / `[Tab]` Cycle Piece**: Rotates the active bridge piece in `60°` steps (`hex-isometric`) or `90°` steps (`square-isometric`).
-- **`[2]` Aether Generator**: Emits neutral, universal Aether energy (or, when attuned, one element's energy at 1.15x) to power nearby offensive/defensive structures. Can be built on islands or bridges.
-- **`[3]` Workshop**: Spawns an automated Hauler/Transport that harvests Aether Shards from reachable Aether Vents across connected bridges.
-- **`[4]` Aspect Offensive Tower**: Stationary autonomous combat tower (`Stone Mortar`, `Gale Repeater`, `Hailcaster`, `Arc Pylon`). Can be built on islands or bridges.
-- **`[5]` Elemental Shield Tower**: Projects protective armor/shields to nearby structures and units.
-- **`[6]` Binding Altar**: Ritual structure where captured enemy Wardens are bound to unlock higher technology tiers and win the match.
-- **`[P]` Command Warden / `[C]` Capture Stunned Enemy Warden**: Move your Warden across islands and bridges, or dispatch a Transport to pick up a stunned enemy Warden and carry them back to your Altar.
+- **Title Screen & Squall Atlas Overworld**: Choose **Campaign (Squall Atlas)** to inspect unlocked regions across Act I & Act II, equip up to 2 cross-mission Relics, unlock Knowledge Tree nodes, and deploy into battle — or jump straight into **Quick Skirmish**.
+- **`[1]` Bridge Mode (`[R]` Rotate / `[Tab]` Cycle Piece)**: Place randomized polyomino bridge segments anchored to island rims or existing bridges (`cracked` -> `stabilizing` -> `solid`; unconnected branches decay unless anchored by an Outpost Relay).
+- **`[2]` Aether Generator**: Emits universal Aether energy (or attuned Aspect energy at 1.15x) to power nearby offensive/defensive structures on islands and bridges.
+- **`[3]` Hauler Workshop**: Spawns an automated Hauler/Transport that harvests Aether Shards from reachable Aether Vents.
+- **`[4]` Aspect Offensive Tower (`[T]` Cycle Target Priority)**: Autonomous turret (`Stone Mortar`, `Gale Repeater`, `Hailcaster`, `Arc Pylon`) with switchable `Warden` / `Closest` / `Aerial` smart targeting.
+- **`[5]` Elemental Shield Tower**: Projects protective shields and damage reduction (`Basalt Ward`, `Whirlwind Barrier`, `Glacier Wall`, `Static Pylon`).
+- **`[6]` Binding Altar**: Ritual structure where captured rival Wardens are bound to unlock higher technology tiers and claim victory.
+- **`[7]` Outpost Relay**: Stabilizes unconnected bridge spans and relays generator power across extended void crossings.
+- **`[8]` Aerial Siege Unit**: Launches faction aircraft (*Basalt Barge*, *Kestrel Wing*, *Sleet Drake*, *Ion Kite*) directly across empty sky void.
+- **`[P]` Command Warden / `[C]` Capture Stunned Rival Warden / `[F]` Cast Aspect Spell / `[M]` Sculpt Island**.
 
 ---
 

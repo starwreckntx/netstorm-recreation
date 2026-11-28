@@ -23,6 +23,7 @@ export const DEFAULT_STEER_CONFIG = {
   "stormIntensity": 1.0,
   "stormBloom": true,
   "softShadowsAO": true,
+  "showTitleOnBoot": true,
   "activeScenario": "mission_1_stone_haven",
   "aiDifficulty": "standard",
   "tutorialEnabled": true,
@@ -30,8 +31,8 @@ export const DEFAULT_STEER_CONFIG = {
 };
 
 export const GATE_META = {
-  "currentGate": "H14",
-  "gateStatus": "approved",
+  "currentGate": "P16",
+  "gateStatus": "in_progress",
   "completedGates": [
     "G0",
     "G1",
@@ -54,9 +55,10 @@ export const GATE_META = {
     "H11",
     "H12",
     "H13",
-    "H14"
+    "H14",
+    "P15"
   ],
-  "gateName": "Horizon G14 \u2014 Visual Polish Pass (Island/Bridge Detail, Soft AO & UI Glass Polish)"
+  "gateName": "Combat Juice, Ballistic Arcs & Smart Targeting"
 };
 
 export const steerConfig = {

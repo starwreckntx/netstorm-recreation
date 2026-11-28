@@ -347,6 +347,118 @@
     #event-banner.hidden {
       opacity: 0;
     }
+
+    /* P15: Decluttered Collapsible HUD Drawers & Frosted-Glass Entry/Overworld/Result Modals */
+    .dock-card.collapsed .card-body {
+      display: none;
+    }
+
+    .dock-card.collapsed .card-header {
+      margin-bottom: 0;
+    }
+
+    .drawer-collapse-btn {
+      background: transparent;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: var(--text-dim);
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-size: 10px;
+      cursor: pointer;
+    }
+
+    .drawer-collapse-btn:hover {
+      color: #fff;
+      border-color: var(--crystal-cyan);
+    }
+
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(6, 10, 22, 0.78);
+      backdrop-filter: blur(12px) saturate(130%);
+      -webkit-backdrop-filter: blur(12px) saturate(130%);
+      padding: 20px;
+      transition: opacity 0.2s ease;
+    }
+
+    .modal-backdrop.hidden {
+      display: none;
+    }
+
+    .modal-shell {
+      width: 100%;
+      max-width: 980px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: rgba(11, 17, 34, 0.94);
+      border: 1px solid rgba(0, 229, 255, 0.32);
+      border-radius: 16px;
+      padding: 22px 26px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(0, 229, 255, 0.2);
+    }
+
+    .cta-primary {
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.35), rgba(56, 189, 248, 0.2));
+      color: #f8fafc;
+      border: 1px solid #38bdf8;
+      padding: 9px 18px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .cta-primary:hover {
+      background: rgba(56, 189, 248, 0.38);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.35);
+    }
+
+    .atlas-map-stage {
+      position: relative;
+      width: 100%;
+      height: 220px;
+      border-radius: 12px;
+      background: radial-gradient(circle at 50% 45%, rgba(14, 116, 144, 0.22), rgba(7, 11, 24, 0.95));
+      border: 1px solid rgba(56, 189, 248, 0.24);
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+
+    .atlas-node-btn {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      background: rgba(15, 23, 42, 0.92);
+      color: var(--text-main);
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+
+    .atlas-node-btn.selected {
+      border-color: #38bdf8;
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.5);
+      background: rgba(14, 116, 144, 0.55);
+    }
+
+    .atlas-node-btn.locked {
+      opacity: 0.52;
+      border-style: dashed;
+    }
+
+    .atlas-node-btn.completed {
+      border-color: #34d399;
+    }
   </style>
 </head>
 <body>
@@ -392,120 +504,142 @@
       </div>
 
       <div class="hud-actions">
-        <span id="gate-status-pill" style="font-size:11px;font-weight:700;padding:4px 8px;border-radius:6px;background:rgba(245,158,11,0.2);color:#fbbf24;border:1px solid rgba(245,158,11,0.4);">⏸ AWAITING GATE G11 APPROVAL</span>
-        <button class="hud-btn" id="btn-approve-gate" style="border-color:#34d399;color:#34d399;" title="Approve Current Gate">✓ Approve Gate</button>
-        <button class="hud-btn" id="btn-steer-rebuild" style="border-color:#38bdf8;color:#38bdf8;" title="Apply Steer &amp; Rebuild Active Scenario">↻ Steer &amp; Rebuild</button>
-        <button class="hud-btn" id="room-sync-pill" style="border-color:#38bdf8;color:#7dd3fc;" title="BroadcastChannel &amp; Lockstep Room Sync Status">🌐 Room Sync</button>
-        <button class="hud-btn" id="btn-save-checkpoint" style="border-color:#a78bfa;color:#c4b5fd;" title="Save Deterministic World Snapshot Checkpoint">💾 Save Checkpoint</button>
-        <button class="hud-btn" id="btn-restore-checkpoint" style="border-color:#f472b6;color:#f9a8d4;" title="Restore Saved World Snapshot Checkpoint">⏪ Restore Checkpoint</button>
+        <button class="hud-btn" id="btn-open-title" title="Open Driftspire Title Screen">🏛️ Title</button>
+        <button class="hud-btn" id="btn-open-atlas" style="border-color:#38bdf8;color:#7dd3fc;" title="Open Squall Atlas Campaign &amp; Relic Loadout [O]">🗺️ Squall Atlas</button>
+        <button class="hud-btn" id="btn-declutter-hud" title="Collapse / Restore Secondary HUD Drawers [H]">📐 Compact HUD</button>
         <button class="hud-btn" id="btn-center-camera" title="Center Camera on Warden [Space]">Center [Space]</button>
-        <button class="hud-btn" id="btn-capture-warden" title="Dispatch Transport to Capture Stunned Enemy Warden [C]">Capture Warden [C]</button>
-        <button class="hud-btn active" id="btn-toggle-steer-drawer">🧭 Gate &amp; Steer [<span id="hud-gate-badge">G11</span>]</button>
+        <button class="hud-btn" id="btn-capture-warden" title="Dispatch Transport to Capture Stunned Enemy Warden [C]">Capture [C]</button>
+        <span id="gate-status-pill" style="font-size:11px;font-weight:700;padding:4px 8px;border-radius:6px;background:rgba(245,158,11,0.2);color:#fbbf24;border:1px solid rgba(245,158,11,0.4);">⏸ AWAITING GATE P15 APPROVAL</span>
+        <button class="hud-btn" id="btn-approve-gate" style="border-color:#34d399;color:#34d399;" title="Approve Current Gate">✓ Approve</button>
+        <button class="hud-btn active" id="btn-toggle-steer-drawer">🧭 Steer [<span id="hud-gate-badge">P15</span>]</button>
       </div>
     </header>
 
     <div id="event-banner" class="hidden">Welcome to Squall</div>
 
-    <!-- Left Dock -->
-    <aside id="left-dock">
-      <div class="dock-card" id="tutorial-step-bar">
+    <!-- Left Dock (Decluttered Collapsible Drawers) -->
+    <aside id="left-dock" style="overflow-y:auto;">
+      <div class="dock-card" id="tutorial-step-bar" data-drawer="tutorial">
         <div class="card-header">
-          <span>🎓 Interactive Tutorial Coach</span>
-          <span id="tutorial-progress-badge">🎓 STEP 1/5</span>
+          <span>🎓 Tutorial Coach</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span id="tutorial-progress-badge">🎓 STEP 1/5</span>
+            <button class="drawer-collapse-btn" data-drawer-toggle="tutorial" title="Toggle Tutorial Drawer">▾</button>
+          </div>
         </div>
-        <div id="tutorial-step-title" style="font-size:12px;font-weight:700;color:#fde68a;margin-bottom:3px;">
-          Step 1: Select &amp; Rotate a Tetromino Bridge Piece
+        <div class="card-body">
+          <div id="tutorial-step-title" style="font-size:12px;font-weight:700;color:#fde68a;margin-bottom:3px;">
+            Step 1: Select &amp; Rotate a Bridge Piece
+          </div>
+          <div id="tutorial-step-instruction" style="font-size:11px;color:var(--text-dim);line-height:1.35;margin-bottom:6px;">
+            Select the Bridge tool [1] and press [R] (or click Rotate) to orient your polyomino bridge segment.
+          </div>
+          <div id="tutorial-step-pills" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
         </div>
-        <div id="tutorial-step-instruction" style="font-size:11px;color:var(--text-dim);line-height:1.35;margin-bottom:6px;">
-          Select the Bridge tool [1] and press [R] (or click Rotate) to orient your polyomino bridge segment.
-        </div>
-        <div id="tutorial-step-pills" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
       </div>
 
-      <div class="dock-card" id="bridge-queue-panel">
+      <div class="dock-card" id="bridge-queue-panel" data-drawer="bridgeQueue">
         <div class="card-header">
           <span>🧩 Bridge Polyomino Queue</span>
-          <span id="bridge-rot-label">Rot: 0°</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span id="bridge-rot-label">Rot: 0°</span>
+            <button class="drawer-collapse-btn" data-drawer-toggle="bridgeQueue" title="Toggle Bridge Queue">▾</button>
+          </div>
         </div>
-        <canvas id="bridge-preview-canvas" width="240" height="76" style="width:100%;height:76px;background:#070b16;border-radius:6px;border:1px solid rgba(148,163,184,0.2);"></canvas>
-        <div style="display:flex;gap:6px;margin-top:8px;">
-          <button class="hud-btn" id="btn-rotate-bridge" style="flex:1;">Rotate [R]</button>
-          <button class="hud-btn" id="btn-reroll-bridge" style="flex:1;">Cycle Piece [Tab]</button>
+        <div class="card-body">
+          <canvas id="bridge-preview-canvas" width="240" height="76" style="width:100%;height:76px;background:#070b16;border-radius:6px;border:1px solid rgba(148,163,184,0.2);"></canvas>
+          <div style="display:flex;gap:6px;margin-top:8px;">
+            <button class="hud-btn" id="btn-rotate-bridge" style="flex:1;">Rotate [R]</button>
+            <button class="hud-btn" id="btn-reroll-bridge" style="flex:1;">Cycle Piece [Tab]</button>
+          </div>
         </div>
       </div>
 
-      <div class="dock-card">
+      <div class="dock-card" id="build-command-panel" data-drawer="buildCommand">
         <div class="card-header">
           <span>🏰 Build &amp; Command</span>
-          <span id="active-tool-label">BRIDGE</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span id="active-tool-label">BRIDGE</span>
+            <button class="drawer-collapse-btn" data-drawer-toggle="buildCommand" title="Toggle Build Palette">▾</button>
+          </div>
         </div>
-        <div class="tool-grid" id="tool-palette">
-          <button class="tool-btn active" data-tool="bridge">
-            <span>[1] Bridge Segment</span>
-            <span class="tool-cost">20 💎</span>
-          </button>
-          <button class="tool-btn" data-tool="generator">
-            <span>[2] Aether Generator</span>
-            <span class="tool-cost">100 💎</span>
-          </button>
-          <button class="tool-btn" data-tool="workshop">
-            <span>[3] Workshop (+Hauler)</span>
-            <span class="tool-cost">150 💎</span>
-          </button>
-          <button class="tool-btn" data-tool="tower">
-            <span>[4] Aspect Attack Tower</span>
-            <span class="tool-cost">140 💎</span>
-          </button>
-          <button class="tool-btn" data-tool="barricade">
-            <span>[5] Shield Barrier</span>
-            <span class="tool-cost">90 💎</span>
-          </button>
-          <button class="tool-btn" data-tool="altar">
-            <span>[6] Binding Altar</span>
-            <span class="tool-cost">220 💎</span>
-          </button>
-          <button class="tool-btn" data-tool="outpost">
-            <span>[7] Outpost Relay</span>
-            <span class="tool-cost">80 💎</span>
-          </button>
-          <button class="tool-btn" data-tool="aerial" id="btn-spawn-aerial">
-            <span>🦅 [8] Basalt Barge</span>
-            <span class="tool-cost">160 💎</span>
-          </button>
-          <button class="tool-btn" data-tool="warden">
-            <span>[P] Move Warden</span>
-            <span class="tool-cost">CMD</span>
-          </button>
-          <button class="tool-btn" data-tool="spell" id="btn-cast-spell">
-            <span>⚡ Cast Aspect Spell [F]</span>
-            <span class="tool-cost">120 💎</span>
-          </button>
-          <button class="tool-btn" data-tool="sculpt" id="btn-cycle-sculpt">
-            <span>🗺️ Sculpt Island [M]</span>
-            <span class="tool-cost" id="sculpt-brush-label">paint</span>
-          </button>
+        <div class="card-body">
+          <div class="tool-grid" id="tool-palette">
+            <button class="tool-btn active" data-tool="bridge">
+              <span>[1] Bridge Segment</span>
+              <span class="tool-cost">20 💎</span>
+            </button>
+            <button class="tool-btn" data-tool="generator">
+              <span>[2] Aether Generator</span>
+              <span class="tool-cost">100 💎</span>
+            </button>
+            <button class="tool-btn" data-tool="workshop">
+              <span>[3] Workshop (+Hauler)</span>
+              <span class="tool-cost">150 💎</span>
+            </button>
+            <button class="tool-btn" data-tool="tower">
+              <span>[4] Aspect Attack Tower</span>
+              <span class="tool-cost">140 💎</span>
+            </button>
+            <button class="tool-btn" data-tool="barricade">
+              <span>[5] Shield Barrier</span>
+              <span class="tool-cost">90 💎</span>
+            </button>
+            <button class="tool-btn" data-tool="altar">
+              <span>[6] Binding Altar</span>
+              <span class="tool-cost">220 💎</span>
+            </button>
+            <button class="tool-btn" data-tool="outpost">
+              <span>[7] Outpost Relay</span>
+              <span class="tool-cost">80 💎</span>
+            </button>
+            <button class="tool-btn" data-tool="aerial" id="btn-spawn-aerial">
+              <span>🦅 [8] Basalt Barge</span>
+              <span class="tool-cost">160 💎</span>
+            </button>
+            <button class="tool-btn" data-tool="warden">
+              <span>[P] Move Warden</span>
+              <span class="tool-cost">CMD</span>
+            </button>
+            <button class="tool-btn" data-tool="spell" id="btn-cast-spell">
+              <span>⚡ Cast Aspect Spell [F]</span>
+              <span class="tool-cost">120 💎</span>
+            </button>
+            <button class="tool-btn" data-tool="sculpt" id="btn-cycle-sculpt">
+              <span>🗺️ Sculpt Island [M]</span>
+              <span class="tool-cost" id="sculpt-brush-label">paint</span>
+            </button>
+          </div>
         </div>
       </div>
 
-      <div class="dock-card" style="flex:1;overflow-y:auto;">
+      <div class="dock-card collapsed" id="tech-panel" data-drawer="techPanel">
         <div class="card-header">
-          <span>📜 Unlocked Faction Tech</span>
-          <span id="tech-tier-badge">Tier 1</span>
+          <span>📜 Faction Tech</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span id="tech-tier-badge">Tier 1</span>
+            <button class="drawer-collapse-btn" data-drawer-toggle="techPanel" title="Toggle Tech Drawer">▸</button>
+          </div>
         </div>
-        <div id="tech-list" style="font-size:12px;color:var(--text-dim);line-height:1.45;">
-          Binding captured enemy Wardens at an Altar to unlock higher-tier Aspect technologies.
+        <div class="card-body" id="tech-list" style="font-size:12px;color:var(--text-dim);line-height:1.45;">
+          Binding captured enemy Wardens at an Altar unlocks higher-tier Aspect technologies.
         </div>
       </div>
     </aside>
 
     <!-- Bottom-Right Minimap & Tile Inspector -->
     <aside id="bottom-right-dock">
-      <div class="dock-card">
+      <div class="dock-card" id="radar-panel" data-drawer="radar">
         <div class="card-header">
           <span>🗺️ Squall Radar</span>
-          <span id="topology-badge">HEX-ISO</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span id="topology-badge">HEX-ISO</span>
+            <button class="drawer-collapse-btn" data-drawer-toggle="radar" title="Toggle Radar">▾</button>
+          </div>
         </div>
-        <canvas id="minimap-canvas" width="224" height="140"></canvas>
+        <div class="card-body">
+          <canvas id="minimap-canvas" width="224" height="140"></canvas>
+        </div>
       </div>
       <div class="dock-card">
         <div class="card-header">
@@ -652,6 +786,13 @@
         </label>
       </div>
 
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">
+        <button class="hud-btn" id="btn-steer-rebuild" style="border-color:#38bdf8;color:#38bdf8;flex:1;" title="Apply Steer &amp; Rebuild Active Scenario">↻ Rebuild</button>
+        <button class="hud-btn" id="room-sync-pill" style="border-color:#38bdf8;color:#7dd3fc;flex:1;" title="BroadcastChannel &amp; Lockstep Room Sync Status">🌐 Room Sync</button>
+        <button class="hud-btn" id="btn-save-checkpoint" style="border-color:#a78bfa;color:#c4b5fd;flex:1;" title="Save Deterministic World Snapshot Checkpoint">💾 Save</button>
+        <button class="hud-btn" id="btn-restore-checkpoint" style="border-color:#f472b6;color:#f9a8d4;flex:1;" title="Restore Saved World Snapshot Checkpoint">⏪ Restore</button>
+      </div>
+
       <div class="steer-field">
         <label>Persist via CLI (`scripts/gate.py steer`):</label>
         <div class="cli-box" id="steer-cli-preview">python3 scripts/gate.py steer --set gridTopology=hex-isometric</div>
@@ -662,6 +803,130 @@
         <div class="cli-box" id="lockstep-log-preview" style="max-height:96px;overflow-y:auto;">[Tick 0] World initialized</div>
       </div>
     </aside>
+
+    <!-- P15: Driftspire Title Screen Overlay -->
+    <div id="title-screen-modal" class="modal-backdrop">
+      <div class="modal-shell" style="max-width:640px;text-align:center;">
+        <div style="font-size:12px;font-weight:700;letter-spacing:0.18em;color:#38bdf8;text-transform:uppercase;margin-bottom:6px;">
+          Warring Elemental Sky-Archipelagos
+        </div>
+        <h1 style="margin:0 0 8px 0;font-size:38px;letter-spacing:0.06em;color:#f8fafc;">⚡ DRIFTSPIRE</h1>
+        <p style="margin:0 auto 18px auto;max-width:480px;font-size:13px;line-height:1.55;color:var(--text-dim);">
+          Span the Squall void with polyomino bridges, channel Aether to Aspect towers, command aerial siege craft, and bind rival Wardens at your Altar.
+        </p>
+
+        <div style="display:inline-flex;align-items:center;gap:10px;padding:6px 14px;border-radius:999px;background:rgba(15,23,42,0.85);border:1px solid rgba(56,189,248,0.28);font-size:12px;margin-bottom:18px;">
+          <span>👑 Warden Rank: <strong id="title-warden-rank" style="color:#fde047;">Initiate</strong></span>
+          <span>•</span>
+          <span>Choose Patron Aspect:</span>
+          <select id="title-faction-select" style="background:#0f172a;color:#f8fafc;border:1px solid rgba(148,163,184,0.35);border-radius:6px;padding:3px 8px;font-size:12px;">
+            <option value="stone">Order of Stone</option>
+            <option value="wind">Heralds of Wind</option>
+            <option value="rain">Keepers of Rain</option>
+            <option value="thunder">Lords of Thunder</option>
+          </select>
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:12px;">
+          <button id="btn-title-atlas" class="cta-primary">🗺️ Campaign — Squall Atlas</button>
+          <button id="btn-title-skirmish" class="hud-btn" style="padding:9px 18px;font-size:13px;">⚔️ Quick Skirmish</button>
+          <button id="btn-title-resume" class="hud-btn" style="padding:9px 16px;font-size:13px;">▶ Enter Live Haven</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- P15: Interactive Squall Atlas Overworld & Relic Loadout Picker Modal -->
+    <div id="squall-atlas-modal" class="modal-backdrop hidden">
+      <div class="modal-shell">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;">
+          <div>
+            <div style="font-size:11px;font-weight:700;letter-spacing:0.12em;color:#38bdf8;text-transform:uppercase;">Campaign Overworld &amp; Loadout</div>
+            <h2 style="margin:2px 0 0 0;font-size:20px;color:#f8fafc;">🗺️ The Squall Atlas</h2>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;font-size:12px;">
+            <span class="stat-pill">👑 <strong id="atlas-rank-badge" style="color:#fde047;">Initiate</strong> (<span id="atlas-xp-badge">0</span> XP)</span>
+            <span class="stat-pill">📘 Knowledge: <strong id="atlas-kp-badge" style="color:#38bdf8;">1</strong> KP</span>
+            <button class="hud-btn" id="btn-atlas-close">✕ Resume Match</button>
+          </div>
+        </div>
+
+        <!-- Interactive Archipelago Node Map -->
+        <div class="atlas-map-stage" id="atlas-map-stage">
+          <svg id="atlas-route-svg" width="100%" height="100%" style="position:absolute;inset:0;pointer-events:none;"></svg>
+          <div id="atlas-region-nodes"></div>
+        </div>
+
+        <!-- Mission Briefing + Relic Loadout + Knowledge Tree Grid -->
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-bottom:14px;">
+          <div class="dock-card">
+            <div class="card-header">
+              <span>🎯 Selected Isle Briefing</span>
+              <span id="atlas-mission-lock-badge" style="color:#34d399;">UNLOCKED</span>
+            </div>
+            <div id="atlas-mission-title" style="font-size:14px;font-weight:700;color:#f8fafc;margin-bottom:4px;">Mission 1: Stone Haven Awakening</div>
+            <div id="atlas-mission-objective" style="font-size:12px;color:var(--text-dim);line-height:1.45;margin-bottom:8px;"></div>
+            <div id="atlas-mission-rewards" style="font-size:11px;color:#fde68a;margin-bottom:10px;"></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;">
+              <label for="atlas-faction-select" style="color:var(--text-dim);font-weight:600;">Deployment Aspect:</label>
+              <select id="atlas-faction-select" style="background:#0f172a;color:#f8fafc;border:1px solid rgba(148,163,184,0.35);border-radius:6px;padding:4px 8px;font-size:12px;">
+                <option value="stone">Order of Stone</option>
+                <option value="wind">Heralds of Wind</option>
+                <option value="rain">Keepers of Rain</option>
+                <option value="thunder">Lords of Thunder</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="dock-card">
+            <div class="card-header">
+              <span>🏺 Relic Loadout (Max 2)</span>
+              <span id="atlas-equipped-count">0 / 2</span>
+            </div>
+            <div id="atlas-relic-list" style="display:flex;flex-direction:column;gap:6px;max-height:175px;overflow-y:auto;"></div>
+          </div>
+
+          <div class="dock-card">
+            <div class="card-header">
+              <span>📘 Knowledge Tree</span>
+              <span>Passives</span>
+            </div>
+            <div id="atlas-knowledge-list" style="display:flex;flex-direction:column;gap:6px;max-height:175px;overflow-y:auto;"></div>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding-top:10px;border-top:1px solid rgba(148,163,184,0.2);">
+          <div id="atlas-bonus-summary" style="font-size:12px;color:#7dd3fc;">
+            Active Loadout Bonuses: +0 Shards • +0 Structure HP • +0.00 Speed
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button class="hud-btn" id="btn-atlas-skirmish" title="Launch any scenario in Skirmish mode without campaign locks">⚔️ Skirmish Launch</button>
+            <button class="cta-primary" id="btn-atlas-deploy">🚀 Deploy to Selected Isle</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- P15: Victory / Defeat End-of-Match Summary Modal -->
+    <div id="match-result-modal" class="modal-backdrop hidden">
+      <div class="modal-shell" style="max-width:600px;">
+        <div style="text-align:center;margin-bottom:14px;">
+          <div id="match-result-kicker" style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#34d399;text-transform:uppercase;">Altar Binding Complete</div>
+          <h2 id="match-result-title" style="margin:4px 0;font-size:28px;color:#f8fafc;">🏆 VICTORY IN THE SQUALL</h2>
+          <div id="match-result-subtitle" style="font-size:13px;color:var(--text-dim);">Mission 1: Stone Haven Awakening</div>
+        </div>
+
+        <div id="match-result-stats" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;"></div>
+
+        <div id="match-result-rewards" class="dock-card" style="margin-bottom:16px;font-size:12px;line-height:1.5;"></div>
+
+        <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;">
+          <button id="btn-result-next" class="cta-primary">⏭️ Next Campaign Isle</button>
+          <button id="btn-result-atlas" class="hud-btn" style="padding:8px 14px;">🗺️ Squall Atlas</button>
+          <button id="btn-result-retry" class="hud-btn" style="padding:8px 14px;">↻ Retry Isle</button>
+          <button id="btn-result-dismiss" class="hud-btn" style="padding:8px 14px;">👁️ Inspect Map</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script type="module" src="./src/main.js"></script>

@@ -1,8 +1,8 @@
 {
   "project": "Driftspire",
-  "version": "3.0.0",
-  "currentGate": "H14",
-  "gateStatus": "approved",
+  "version": "3.1.0",
+  "currentGate": "P16",
+  "gateStatus": "in_progress",
   "completedGates": [
     "G0",
     "G1",
@@ -25,7 +25,8 @@
     "H11",
     "H12",
     "H13",
-    "H14"
+    "H14",
+    "P15"
   ],
   "steer": {
     "gridTopology": "hex-isometric",
@@ -49,6 +50,7 @@
     "stormIntensity": 1.0,
     "stormBloom": true,
     "softShadowsAO": true,
+    "showTitleOnBoot": true,
     "activeScenario": "mission_1_stone_haven",
     "aiDifficulty": "standard",
     "tutorialEnabled": true,
@@ -532,6 +534,100 @@
         "src/render/IsometricRenderer.js",
         "src/render/WebGLStormPipeline.js",
         "index.html"
+      ]
+    },
+    "P15": {
+      "id": "P15",
+      "name": "Title Screen, Interactive Squall Atlas Overworld & Victory/Defeat Modal",
+      "designSections": [
+        "2.1",
+        "2.3",
+        "5",
+        "7.1"
+      ],
+      "testFiles": [
+        "tests/g0_ecs_and_grid.test.js",
+        "tests/g6_capture_and_progression.test.js",
+        "tests/g13_campaign_persistence.test.js",
+        "tests/p15_title_atlas_and_modals.test.js"
+      ],
+      "requiredFiles": [
+        "src/ui/GameFlowController.js",
+        "src/world/CampaignWorldMap.js",
+        "src/main.js",
+        "index.html",
+        "README.md",
+        "gates/ROADMAP.md"
+      ]
+    },
+    "P16": {
+      "id": "P16",
+      "name": "Combat Juice, Ballistic Arcs & Smart Targeting",
+      "designSections": [
+        "2.1",
+        "3.2",
+        "5",
+        "7.1"
+      ],
+      "testFiles": [
+        "tests/g5_factions_and_combat.test.js",
+        "tests/g11_faction_units_and_aerial.test.js",
+        "tests/p16_combat_ballistics_and_targeting.test.js"
+      ],
+      "requiredFiles": [
+        "src/systems/CombatSystem.js",
+        "src/ecs/components.js",
+        "src/render/IsometricRenderer.js",
+        "src/assets/AssetManager.js",
+        "src/main.js"
+      ]
+    },
+    "P17": {
+      "id": "P17",
+      "name": "Adaptive Procedural Music & Squall Tension Stems",
+      "designSections": [
+        "9.1",
+        "9.2",
+        "9.3"
+      ],
+      "testFiles": [
+        "tests/h8_audio_foundation.test.js",
+        "tests/p17_adaptive_music.test.js"
+      ],
+      "requiredFiles": [
+        "src/audio/AdaptiveMusicSystem.js",
+        "src/audio/WebAudioSystem.js",
+        "src/main.js"
+      ]
+    },
+    "P18": {
+      "id": "P18",
+      "name": "Campaign Act II (Missions 4\u20136) & Multi-Warden Boss Isles",
+      "designSections": [
+        "2.1",
+        "2.2",
+        "2.3",
+        "5",
+        "6.4"
+      ],
+      "testFiles": [
+        "tests/g0_ecs_and_grid.test.js",
+        "tests/g8_webgl_and_campaign.test.js",
+        "tests/g12_weather_hazards.test.js",
+        "tests/g13_campaign_persistence.test.js",
+        "tests/h14_visual_polish.test.js",
+        "tests/p15_title_atlas_and_modals.test.js",
+        "tests/p16_combat_ballistics_and_targeting.test.js",
+        "tests/p17_adaptive_music.test.js",
+        "tests/p18_campaign_act2_and_boss_isles.test.js"
+      ],
+      "requiredFiles": [
+        "src/world/CampaignScenarios.js",
+        "src/world/CampaignWorldMap.js",
+        "src/systems/AISiegePlannerSystem.js",
+        "src/main.js",
+        "docs/NAMING.md",
+        "docs/driftspire_live_gate_approval.html"
       ]
     }
   }

@@ -1,4 +1,4 @@
-// Squall Atlas — Persistent Campaign World Map, Knowledge Tree & Cross-Mission Relics — Gate G13
+// Squall Atlas — Persistent Campaign World Map, Knowledge Tree & Cross-Mission Relics — Gate G13 & P15
 // Tracks mission unlocks, Warden Rank progression (Initiate -> Bridgewright -> Squallkeeper -> Arch-Warden),
 // cross-mission Driftspire Relics, Aspect Knowledge Tree unlocks, and persistent JSON/localStorage saves.
 
@@ -84,34 +84,37 @@ export const CAMPAIGN_REGIONS = [
     regionId: 'region_stone_haven',
     scenarioId: 'mission_1_stone_haven',
     name: 'Stone Haven Reach',
+    act: 1,
     aspect: 'stone',
     prerequisiteRegionId: null,
     rewardXp: 120,
     rewardKnowledgePoints: 2,
     rewardRelicId: 'basalt_heartstone',
-    mapCoords: { x: 0.2, y: 0.65 },
+    mapCoords: { x: 0.16, y: 0.72 },
   },
   {
     regionId: 'region_tempest_crossing',
     scenarioId: 'mission_2_tempest_crossing',
     name: 'Tempest Crossing',
+    act: 1,
     aspect: 'wind',
     prerequisiteRegionId: 'region_stone_haven',
     rewardXp: 160,
     rewardKnowledgePoints: 2,
     rewardRelicId: 'kestrel_compass',
-    mapCoords: { x: 0.52, y: 0.42 },
+    mapCoords: { x: 0.38, y: 0.48 },
   },
   {
     regionId: 'region_four_aspects',
     scenarioId: 'mission_3_four_aspects',
     name: 'Crown of the Four Aspects',
+    act: 1,
     aspect: 'thunder',
     prerequisiteRegionId: 'region_tempest_crossing',
     rewardXp: 220,
     rewardKnowledgePoints: 3,
     rewardRelicId: 'fulcrum_coil',
-    mapCoords: { x: 0.82, y: 0.28 },
+    mapCoords: { x: 0.56, y: 0.28 },
   },
 ];
 
@@ -148,12 +151,46 @@ export class CampaignWorldMap {
     return rank;
   }
 
+  _getAllRegionDefs() {
+    return CAMPAIGN_REGIONS;
+  }
+
+  _getAllRelicDefs() {
+    return RELIC_CATALOG;
+  }
+
+  _getRelicDef(relicId) {
+    const all = this._getAllRelicDefs();
+    return all[relicId] || null;
+  }
+
   listRegions() {
-    return CAMPAIGN_REGIONS.map((r) => ({
+    return this._getAllRegionDefs().map((r) => ({
       ...r,
       unlocked: this.unlockedRegions.includes(r.regionId),
       completed: this.completedRegions.includes(r.regionId),
     }));
+  }
+
+  listRelics() {
+    return Object.values(this._getAllRelicDefs()).map((rel) => ({
+      ...rel,
+      owned: this.ownedRelics.includes(rel.id),
+      equipped: this.equippedRelics.includes(rel.id),
+    }));
+  }
+
+  listKnowledgeNodes() {
+    return Object.values(KNOWLEDGE_TREE).map((node) => {
+      const unlocked = this.unlockedKnowledge.includes(node.id);
+      const prereqMet = !node.prerequisite || this.unlockedKnowledge.includes(node.prerequisite);
+      return {
+        ...node,
+        unlocked,
+        prereqMet,
+        canUnlock: !unlocked && prereqMet && this.knowledgePoints >= node.cost,
+      };
+    });
   }
 
   isRegionUnlocked(regionIdOrScenarioId) {
@@ -164,9 +201,17 @@ export class CampaignWorldMap {
 
   _findRegion(regionIdOrScenarioId) {
     return (
-      CAMPAIGN_REGIONS.find(
+      this._getAllRegionDefs().find(
         (r) => r.regionId === regionIdOrScenarioId || r.scenarioId === regionIdOrScenarioId
       ) || null
+    );
+  }
+
+  getNextCampaignRegion(currentScenarioOrRegionId) {
+    const cur = this._findRegion(currentScenarioOrRegionId);
+    if (!cur) return null;
+    return (
+      this._getAllRegionDefs().find((r) => r.prerequisiteRegionId === cur.regionId) || null
     );
   }
 
@@ -191,10 +236,11 @@ export class CampaignWorldMap {
     this.knowledgePoints += kpGain;
 
     let awardedRelic = null;
-    if (region.rewardRelicId && RELIC_CATALOG[region.rewardRelicId]) {
+    const relicDef = region.rewardRelicId ? this._getRelicDef(region.rewardRelicId) : null;
+    if (relicDef) {
       if (!this.ownedRelics.includes(region.rewardRelicId)) {
         this.ownedRelics.push(region.rewardRelicId);
-        awardedRelic = RELIC_CATALOG[region.rewardRelicId];
+        awardedRelic = relicDef;
         if (this.equippedRelics.length < 2) {
           this.equippedRelics.push(region.rewardRelicId);
         }
@@ -203,7 +249,7 @@ export class CampaignWorldMap {
 
     // Unlock any downstream regions whose prerequisite is now completed
     const newlyUnlocked = [];
-    for (const candidate of CAMPAIGN_REGIONS) {
+    for (const candidate of this._getAllRegionDefs()) {
       if (
         candidate.prerequisiteRegionId === region.regionId &&
         !this.unlockedRegions.includes(candidate.regionId)
@@ -240,7 +286,8 @@ export class CampaignWorldMap {
   }
 
   grantRelic(relicId, autoEquip = true) {
-    if (!RELIC_CATALOG[relicId]) {
+    const relicDef = this._getRelicDef(relicId);
+    if (!relicDef) {
       return { ok: false, reason: `Unknown relic "${relicId}"` };
     }
     if (!this.ownedRelics.includes(relicId)) {
@@ -250,7 +297,7 @@ export class CampaignWorldMap {
       this.equippedRelics.push(relicId);
     }
     if (this.autoSave) this.saveToStorage();
-    return { ok: true, relic: RELIC_CATALOG[relicId] };
+    return { ok: true, relic: relicDef };
   }
 
   equipRelic(relicId) {
@@ -264,6 +311,48 @@ export class CampaignWorldMap {
       this.equippedRelics.shift();
     }
     this.equippedRelics.push(relicId);
+    if (this.autoSave) this.saveToStorage();
+    return { ok: true, equippedRelics: this.equippedRelics.slice() };
+  }
+
+  unequipRelic(relicId) {
+    const idx = this.equippedRelics.indexOf(relicId);
+    if (idx === -1) {
+      return {
+        ok: false,
+        reason: `Relic "${relicId}" is not currently equipped`,
+        equippedRelics: this.equippedRelics.slice(),
+      };
+    }
+    this.equippedRelics.splice(idx, 1);
+    if (this.autoSave) this.saveToStorage();
+    return { ok: true, equippedRelics: this.equippedRelics.slice() };
+  }
+
+  toggleRelic(relicId) {
+    if (this.equippedRelics.includes(relicId)) {
+      return this.unequipRelic(relicId);
+    }
+    return this.equipRelic(relicId);
+  }
+
+  setRelicLoadout(relicIds = []) {
+    if (!Array.isArray(relicIds)) {
+      return { ok: false, reason: 'Relic loadout must be an array of relic IDs' };
+    }
+    const deduped = [];
+    for (const rid of relicIds) {
+      if (!this.ownedRelics.includes(rid)) {
+        return { ok: false, reason: `Relic "${rid}" is not owned` };
+      }
+      if (!deduped.includes(rid)) {
+        deduped.push(rid);
+      }
+    }
+    if (deduped.length > 2) {
+      return { ok: false, reason: 'At most 2 Relics can be equipped simultaneously' };
+    }
+    this.equippedRelics = deduped;
     if (this.autoSave) this.saveToStorage();
     return { ok: true, equippedRelics: this.equippedRelics.slice() };
   }
@@ -306,7 +395,7 @@ export class CampaignWorldMap {
     let spellCooldownMultiplier = 1.0;
 
     for (const rid of this.equippedRelics) {
-      const relic = RELIC_CATALOG[rid];
+      const relic = this._getRelicDef(rid);
       if (!relic) continue;
       startingShardsBonus += relic.startingShardsBonus || 0;
       structureHpBonus += relic.structureHpBonus || 0;
@@ -374,6 +463,12 @@ export class CampaignWorldMap {
         if (uOwner !== owner) continue;
         const mov = world.getComponent(uid, 'Movement');
         mov.speed = Number((mov.speed + bonuses.unitSpeedBonus).toFixed(2));
+      }
+      for (const aid of world.query(['AerialUnit'])) {
+        const au = world.getComponent(aid, 'AerialUnit');
+        if (!au || au.owner !== owner) continue;
+        au.speed = Number((au.speed + bonuses.unitSpeedBonus).toFixed(2));
+        au.baseSpeed = Number(((au.baseSpeed || au.speed) + bonuses.unitSpeedBonus).toFixed(2));
       }
     }
 

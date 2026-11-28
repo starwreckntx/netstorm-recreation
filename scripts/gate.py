@@ -30,6 +30,7 @@ JSC_BIN = "/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/
 GATE_ORDER = [
     "G0", "G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8", "G9", "G10", "G11", "G12", "G13", "G14",
     "H8", "H9", "H10", "H11", "H12", "H13", "H14",
+    "P15", "P16", "P17", "P18",
 ]
 
 
