@@ -1,9 +1,46 @@
-// Stationary & Aerial Combat + Elemental Defense System — Design §1, §2.1, §5
-// Processes autonomous attacks from powered offensive structures (Stone Mortar splash artillery,
-// Gale Repeater multi-bolt repeater, Hailcaster cryo-beam & tower freeze,
-// Arc Pylon 3-jump chain lightning), aerial siege bombardment, defensive shields, and Warden stunning.
+// Stationary & Aerial Combat, Ballistic Trajectories, Smart Targeting & Combat Juice — Gates G5, G11 & P16
+// Processes autonomous attacks from powered offensive structures (Stone Mortar parabolic splash artillery,
+// Gale Repeater twin multi-bolt volleys, Hailcaster cryo-beam & tower freeze,
+// Arc Pylon 3-jump jagged chain lightning), tower target-priority modes (`warden` / `closest` / `aerial`),
+// floating shard/damage indicators, and screen-shake / micro hit-stop polish.
 
 import { tileKey } from '../grid/IsometricGrid.js';
+import { steerConfig } from '../config/steerConfig.js';
+import { TARGET_PRIORITY_MODES } from '../ecs/components.js';
+
+export { TARGET_PRIORITY_MODES };
+
+export const TRAJECTORY_PROFILES = {
+  stone: {
+    trajectoryKind: 'mortar_arc',
+    baseArcHeight: 34,
+    arcPerTile: 6.5,
+    maxArcHeight: 64,
+    speed: 3.2,
+  },
+  wind: {
+    trajectoryKind: 'multi_bolt_volley',
+    baseArcHeight: 4,
+    arcPerTile: 0,
+    maxArcHeight: 4,
+    speed: 6.5,
+    volleySpreadPx: 5.5,
+  },
+  rain: {
+    trajectoryKind: 'cryo_beam',
+    baseArcHeight: 3,
+    arcPerTile: 0,
+    maxArcHeight: 3,
+    speed: 5.2,
+  },
+  thunder: {
+    trajectoryKind: 'chain_arc',
+    baseArcHeight: 0,
+    arcPerTile: 0,
+    maxArcHeight: 0,
+    speed: 7.5,
+  },
+};
 
 export class CombatSystem {
   constructor(grid) {
@@ -11,10 +48,151 @@ export class CombatSystem {
     this.grid = grid;
     this.activeProjectiles = [];
     this.activeEffects = [];
+    this.floatingIndicators = [];
+    this.nextIndicatorId = 1;
+    this.screenShake = {
+      trauma: 0,
+      offsetX: 0,
+      offsetY: 0,
+      phase: 0,
+    };
+    this.hitStopTimer = 0;
+  }
+
+  /**
+   * Pure trajectory sampler returning interpolated grid position, vertical arc lift (px),
+   * and lateral volley offset (px) for progress in [0..1].
+   */
+  static sampleProjectilePoint(proj, progress = proj ? proj.progress : 0) {
+    const p = Math.max(0, Math.min(1, Number(progress) || 0));
+    const q = proj.fromQ + (proj.toQ - proj.fromQ) * p;
+    const r = proj.fromR + (proj.toR - proj.fromR) * p;
+    const kind = proj.trajectoryKind || 'mortar_arc';
+    const arcHeight = Number(proj.arcHeight ?? 18);
+
+    let heightPx = 0;
+    if (kind === 'mortar_arc') {
+      // High parabolic ballistic lob peaking at p = 0.5
+      heightPx = Math.round(4 * p * (1 - p) * arcHeight * 100) / 100;
+    } else if (kind === 'multi_bolt_volley') {
+      // Flat high-velocity crossbow dart with subtle lift
+      heightPx = Math.round(Math.sin(p * Math.PI) * arcHeight * 100) / 100;
+    } else if (kind === 'cryo_beam') {
+      heightPx = Math.round(Math.sin(p * Math.PI) * arcHeight * 100) / 100;
+    } else {
+      heightPx = 0;
+    }
+
+    const envelope = Math.sin(p * Math.PI);
+    const lateralPx = proj.lateralOffset
+      ? Math.round(proj.lateralOffset * (0.35 + 0.65 * envelope) * 100) / 100
+      : 0;
+
+    return {
+      q,
+      r,
+      progress: p,
+      heightPx,
+      lateralPx,
+      trajectoryKind: kind,
+    };
+  }
+
+  sampleProjectilePoint(proj, progress) {
+    return CombatSystem.sampleProjectilePoint(proj, progress);
   }
 
   init(world) {
     world.setResource('combatSystem', this);
+    if (world._p16CombatJuiceBound) return;
+    world._p16CombatJuiceBound = true;
+
+    world.on('combat:hit', (payload) => {
+      if (!payload) return;
+      if (steerConfig.floatingNumbers !== false) {
+        const text = payload.absorbedByShield
+          ? `-${payload.damage} 🛡️`
+          : `-${payload.damage}`;
+        const color = payload.absorbedByShield
+          ? '#38bdf8'
+          : (payload.attackerOwner === 'player' ? '#fbbf24' : '#f87171');
+        this.spawnFloatingIndicator({
+          kind: 'damage',
+          text,
+          amount: payload.damage,
+          absorbedByShield: Boolean(payload.absorbedByShield),
+          q: payload.q ?? 0,
+          r: payload.r ?? 0,
+          color,
+          speed: 1.15,
+          risePx: 26,
+        });
+      }
+    });
+
+    world.on('combat:destroyed', () => {
+      this.triggerScreenShake(0.34);
+    });
+
+    world.on('warden:stunned', (payload) => {
+      if (steerConfig.floatingNumbers !== false && payload) {
+        this.spawnFloatingIndicator({
+          kind: 'status',
+          text: '💫 STUNNED!',
+          amount: 0,
+          q: payload.q ?? 0,
+          r: payload.r ?? 0,
+          color: '#fde047',
+          speed: 0.85,
+          risePx: 34,
+        });
+      }
+      this.triggerScreenShake(0.65);
+      this.triggerHitStop(0.045);
+    });
+
+    world.on('warden:bound', () => {
+      this.triggerScreenShake(0.85);
+      this.triggerHitStop(0.06);
+    });
+
+    world.on('spell:cast', () => {
+      this.triggerScreenShake(0.48);
+      this.triggerHitStop(0.03);
+    });
+
+    world.on('crystal:deposited', (payload) => {
+      if (steerConfig.floatingNumbers === false || !payload || payload.amount <= 0) return;
+      // Anchor floating shard indicator above owner's Altar or Workshop
+      let anchor = null;
+      for (const sid of world.query(['Position', 'Structure'])) {
+        const st = world.getComponent(sid, 'Structure');
+        if (st.owner === payload.owner && (st.structureType === 'workshop' || st.structureType === 'altar')) {
+          anchor = world.getComponent(sid, 'Position');
+          if (st.structureType === 'altar') break;
+        }
+      }
+      if (!anchor) {
+        for (const wid of world.query(['Position', 'Warden'])) {
+          const wd = world.getComponent(wid, 'Warden');
+          if (wd.owner === payload.owner) {
+            anchor = world.getComponent(wid, 'Position');
+            break;
+          }
+        }
+      }
+      this.spawnFloatingIndicator({
+        kind: 'shard',
+        text: `+${Math.round(payload.amount)} 💎`,
+        amount: Math.round(payload.amount),
+        owner: payload.owner,
+        q: anchor ? anchor.q : -8,
+        r: anchor ? anchor.r : 2,
+        color: '#38bdf8',
+        speed: 0.95,
+        risePx: 28,
+      });
+    });
   }
 
   getActiveProjectiles() {
@@ -23,6 +201,178 @@ export class CombatSystem {
 
   getActiveEffects() {
     return this.activeEffects;
+  }
+
+  getFloatingIndicators() {
+    return this.floatingIndicators;
+  }
+
+  getScreenShake() {
+    if (steerConfig.screenShakeEnabled === false) {
+      return { trauma: 0, offsetX: 0, offsetY: 0, phase: this.screenShake.phase };
+    }
+    return { ...this.screenShake };
+  }
+
+  getHitStopRemaining() {
+    if (steerConfig.screenShakeEnabled === false) return 0;
+    return this.hitStopTimer;
+  }
+
+  spawnFloatingIndicator(spec = {}) {
+    if (steerConfig.floatingNumbers === false) return null;
+    const indicator = {
+      id: `ind_${this.nextIndicatorId++}`,
+      kind: spec.kind || 'damage',
+      text: String(spec.text || ''),
+      amount: Number(spec.amount || 0),
+      owner: spec.owner || null,
+      absorbedByShield: Boolean(spec.absorbedByShield),
+      q: Number(spec.q || 0),
+      r: Number(spec.r || 0),
+      color: spec.color || '#f8fafc',
+      progress: 0,
+      speed: Number(spec.speed || 1.1),
+      risePx: Number(spec.risePx || 26),
+    };
+    this.floatingIndicators.push(indicator);
+    if (this.floatingIndicators.length > 64) {
+      this.floatingIndicators.shift();
+    }
+    return indicator;
+  }
+
+  triggerScreenShake(traumaDelta = 0.35) {
+    if (steerConfig.screenShakeEnabled === false) {
+      this.screenShake.trauma = 0;
+      this.screenShake.offsetX = 0;
+      this.screenShake.offsetY = 0;
+      return this.getScreenShake();
+    }
+    const nextTrauma = Math.max(0, Math.min(1.0, this.screenShake.trauma + Number(traumaDelta || 0)));
+    this.screenShake.trauma = nextTrauma;
+    const amp = nextTrauma * nextTrauma * 10;
+    this.screenShake.phase += 1.7;
+    this.screenShake.offsetX = Math.round(Math.sin(this.screenShake.phase * 7.3) * amp * 100) / 100;
+    this.screenShake.offsetY = Math.round(Math.cos(this.screenShake.phase * 5.9) * amp * 0.75 * 100) / 100;
+    return this.getScreenShake();
+  }
+
+  triggerHitStop(durationSec = 0.04) {
+    if (steerConfig.screenShakeEnabled === false) {
+      this.hitStopTimer = 0;
+      return 0;
+    }
+    this.hitStopTimer = Math.max(this.hitStopTimer, Math.min(0.12, Number(durationSec) || 0));
+    return this.hitStopTimer;
+  }
+
+  advanceJuiceTimers(realDt = 0.016) {
+    const dt = Math.max(0, Number(realDt) || 0);
+    if (steerConfig.screenShakeEnabled === false) {
+      this.screenShake.trauma = 0;
+      this.screenShake.offsetX = 0;
+      this.screenShake.offsetY = 0;
+      this.hitStopTimer = 0;
+      return;
+    }
+    if (this.hitStopTimer > 0) {
+      this.hitStopTimer = Math.max(0, Math.round((this.hitStopTimer - dt) * 10000) / 10000);
+    }
+    if (this.screenShake.trauma > 0) {
+      this.screenShake.trauma = Math.max(0, this.screenShake.trauma - dt * 1.85);
+      this.screenShake.phase += dt * 38;
+      const amp = this.screenShake.trauma * this.screenShake.trauma * 10;
+      this.screenShake.offsetX = Math.round(Math.sin(this.screenShake.phase) * amp * 100) / 100;
+      this.screenShake.offsetY = Math.round(Math.cos(this.screenShake.phase * 1.37) * amp * 0.75 * 100) / 100;
+    } else {
+      this.screenShake.offsetX = 0;
+      this.screenShake.offsetY = 0;
+    }
+  }
+
+  setTowerTargetPriority(world, entityId, mode) {
+    if (!TARGET_PRIORITY_MODES.includes(mode)) {
+      return { ok: false, reason: `Unknown target priority mode "${mode}"` };
+    }
+    if (!world || !world.hasEntity(entityId)) {
+      return { ok: false, reason: `Entity ${entityId} does not exist` };
+    }
+    const attack = world.getComponent(entityId, 'Attack');
+    if (!attack) {
+      return { ok: false, reason: `Entity ${entityId} has no Attack component` };
+    }
+    attack.targetPriority = mode;
+    world.emit('combat:priority_changed', {
+      entityId,
+      owner: attack.owner,
+      targetPriority: mode,
+    });
+    return { ok: true, entityId, targetPriority: mode };
+  }
+
+  cycleTowerTargetPriority(world, entityId) {
+    if (!world || !world.hasEntity(entityId)) {
+      return { ok: false, reason: `Entity ${entityId} does not exist` };
+    }
+    const attack = world.getComponent(entityId, 'Attack');
+    if (!attack) {
+      return { ok: false, reason: `Entity ${entityId} has no Attack component` };
+    }
+    const curIdx = TARGET_PRIORITY_MODES.indexOf(attack.targetPriority || 'warden');
+    const nextMode = TARGET_PRIORITY_MODES[(curIdx + 1) % TARGET_PRIORITY_MODES.length];
+    return this.setTowerTargetPriority(world, entityId, nextMode);
+  }
+
+  setOwnerTargetPriority(world, owner = 'player', mode = 'warden') {
+    if (!TARGET_PRIORITY_MODES.includes(mode)) {
+      return { ok: false, reason: `Unknown target priority mode "${mode}"` };
+    }
+    const updatedIds = [];
+    for (const eid of world.query(['Attack', 'Structure'])) {
+      const att = world.getComponent(eid, 'Attack');
+      if (att && att.owner === owner) {
+        att.targetPriority = mode;
+        updatedIds.push(eid);
+      }
+    }
+    world.emit('combat:priority_changed', {
+      owner,
+      targetPriority: mode,
+      updatedCount: updatedIds.length,
+    });
+    return { ok: true, owner, targetPriority: mode, updatedIds };
+  }
+
+  _areOwnersHostile(world, attackerOwner, targetOwner) {
+    if (!targetOwner || targetOwner === attackerOwner || targetOwner === 'neutral') {
+      return false;
+    }
+    const scenario = world ? world.getResource('scenario') : null;
+    if (scenario && scenario.rivalPact) {
+      const aIsRival = attackerOwner === 'enemy' || attackerOwner === 'enemy2';
+      const bIsRival = targetOwner === 'enemy' || targetOwner === 'enemy2';
+      if (aIsRival && bIsRival) return false;
+    }
+    return true;
+  }
+
+  _buildLightningSegments(fromQ, fromR, toQ, toR, seedStep = 1) {
+    const steps = 5;
+    const segments = [];
+    for (let s = 0; s <= steps; s += 1) {
+      const t = s / steps;
+      const baseQ = fromQ + (toQ - fromQ) * t;
+      const baseR = fromR + (toR - fromR) * t;
+      const jag = (s === 0 || s === steps)
+        ? 0
+        : Math.sin((s + seedStep) * 2.35) * 0.22;
+      segments.push({
+        q: Math.round((baseQ + jag) * 1000) / 1000,
+        r: Math.round((baseR - jag * 0.7) * 1000) / 1000,
+      });
+    }
+    return segments;
   }
 
   /**
@@ -152,12 +502,10 @@ export class CombatSystem {
   }
 
   /**
-   * Selects the highest-priority enemy target in range [minRange, range].
-   * Priority:
-   *   1. Active (non-stunned) enemy Warden
-   *   2. Enemy Aerial Siege Units (`AerialUnit`) & offensive towers (`Attack`)
-   *   3. Enemy mobile units (`ResourceGatherer`) & support structures (`Structure`)
-   *   4. Enemy bridges (`BridgeTile`, when `attack.canTargetBridges` is true)
+   * Selects the best enemy target in range [minRange, range] according to `attack.targetPriority`:
+   *   - `'warden'` (default): Active enemy Warden -> Aerial/Towers -> Haulers -> Structures -> Bridges
+   *   - `'closest'`: Nearest valid hostile target by grid distance
+   *   - `'aerial'`: Enemy Aerial Siege Units first, falling back to standard priority when skies are clear
    */
   findTargetInRange(world, attackerId, pos, attack, excludeIds = null) {
     const candidates = world.query(['Position', 'Health']);
@@ -166,12 +514,13 @@ export class CombatSystem {
     const minRange = attack.minRange !== undefined ? attack.minRange : 1;
     const attackerAerial = world.getComponent(attackerId, 'AerialUnit');
     const preferredTargetId = attackerAerial ? attackerAerial.targetEntityId : null;
+    const priorityMode = attack.targetPriority || 'warden';
 
     for (const tid of candidates) {
       if (tid === attackerId) continue;
       if (excludeIds && excludeIds.has(tid)) continue;
       const tOwner = this._getEntityOwner(world, tid);
-      if (!tOwner || tOwner === attack.owner || tOwner === 'neutral') continue;
+      if (!this._areOwnersHostile(world, attack.owner, tOwner)) continue;
 
       // Do not target already stunned/carried/bound Wardens (awaiting capture!)
       const warden = world.getComponent(tid, 'Warden');
@@ -192,26 +541,32 @@ export class CombatSystem {
       const dist = this.grid.distance(pos.q, pos.r, tPos.q, tPos.r);
       if (dist < minRange || dist > attack.range) continue;
 
-      let priority = 10;
+      let basePriority = 10;
       if (warden) {
-        priority = 100;
+        basePriority = 100;
       } else if (isAerialTarget) {
-        priority = attack.faction === 'wind' ? 85 : 68;
+        basePriority = attack.faction === 'wind' ? 85 : 68;
       } else if (world.hasComponent(tid, 'Attack')) {
-        priority = 70;
+        basePriority = 70;
       } else if (world.hasComponent(tid, 'ResourceGatherer')) {
-        priority = 50;
+        basePriority = 50;
       } else if (world.hasComponent(tid, 'Structure')) {
-        priority = 40;
+        basePriority = 40;
       } else if (isBridge) {
-        priority = 25;
+        basePriority = 25;
+      }
+
+      let score = basePriority - dist * 2;
+      if (priorityMode === 'closest') {
+        score = 300 - dist * 40 + basePriority * 0.05;
+      } else if (priorityMode === 'aerial') {
+        score = isAerialTarget ? (320 - dist * 3) : (basePriority - dist * 2);
       }
 
       if (preferredTargetId !== null && tid === preferredTargetId) {
-        priority += 120;
+        score += 400;
       }
 
-      const score = priority - dist * 2;
       if (score > bestScore) {
         bestScore = score;
         bestTargetId = tid;
@@ -252,8 +607,39 @@ export class CombatSystem {
     return { slowed, frozenTower };
   }
 
+  _createProjectileSpec(fromPos, toCoords, attack, options = {}) {
+    const profile = TRAJECTORY_PROFILES[attack.faction] || TRAJECTORY_PROFILES.stone;
+    const dist = this.grid.distance(fromPos.q, fromPos.r, toCoords.q, toCoords.r);
+    const arcHeight = Math.min(
+      profile.maxArcHeight,
+      profile.baseArcHeight + dist * (profile.arcPerTile || 0)
+    );
+    const boltIndex = options.boltIndex ?? 0;
+    const spread = profile.volleySpreadPx || 0;
+    const lateralOffset = options.lateralOffset !== undefined
+      ? options.lateralOffset
+      : (profile.trajectoryKind === 'multi_bolt_volley'
+        ? (boltIndex % 2 === 0 ? -spread : spread)
+        : 0);
+
+    return {
+      fromQ: fromPos.q,
+      fromR: fromPos.r,
+      toQ: toCoords.q,
+      toR: toCoords.r,
+      faction: attack.faction,
+      projectileType: attack.projectileType,
+      trajectoryKind: profile.trajectoryKind,
+      arcHeight: Math.round(arcHeight * 100) / 100,
+      lateralOffset,
+      boltIndex,
+      progress: options.progress ?? 0,
+      speed: options.speed ?? profile.speed,
+    };
+  }
+
   update(world, dt) {
-    // 1. Update visual projectiles & transient combat effects
+    // 1. Update visual projectiles, transient combat effects, floating numbers & camera shake
     for (let i = this.activeProjectiles.length - 1; i >= 0; i -= 1) {
       const p = this.activeProjectiles[i];
       p.progress += dt * p.speed;
@@ -268,6 +654,18 @@ export class CombatSystem {
         this.activeEffects.splice(i, 1);
       }
     }
+    if (steerConfig.floatingNumbers === false) {
+      this.floatingIndicators.length = 0;
+    } else {
+      for (let i = this.floatingIndicators.length - 1; i >= 0; i -= 1) {
+        const ind = this.floatingIndicators[i];
+        ind.progress += dt * (ind.speed || 1.1);
+        if (ind.progress >= 1.0) {
+          this.floatingIndicators.splice(i, 1);
+        }
+      }
+    }
+    this.advanceJuiceTimers(dt);
 
     // 2. Refresh Defense Shields from powered Defense structures
     const healthEntities = world.query(['Position', 'Health']);
@@ -335,16 +733,27 @@ export class CombatSystem {
       const antiAirMult = isTargetAerial ? (attack.antiAirMultiplier || 1.0) : 1.0;
       const primaryDamage = Math.max(1, Math.round(attack.damage * antiAirMult));
 
-      this.activeProjectiles.push({
-        fromQ: pos.q,
-        fromR: pos.r,
-        toQ: targetCoords.q,
-        toR: targetCoords.r,
-        faction: attack.faction,
-        projectileType: attack.projectileType,
+      const primaryProj = this._createProjectileSpec(pos, targetCoords, attack, {
+        boltIndex: 0,
         progress: 0,
-        speed: attack.faction === 'wind' ? 6.0 : 4.5,
       });
+      this.activeProjectiles.push(primaryProj);
+
+      // Arc Pylon primary electrical arc from tower spire to initial target
+      if (attack.faction === 'thunder') {
+        this.activeEffects.push({
+          kind: 'chain_arc',
+          fromQ: pos.q,
+          fromR: pos.r,
+          toQ: targetCoords.q,
+          toR: targetCoords.r,
+          segments: this._buildLightningSegments(pos.q, pos.r, targetCoords.q, targetCoords.r, attack.shotsFired),
+          hopIndex: 0,
+          faction: attack.faction,
+          progress: 0,
+          speed: 3.6,
+        });
+      }
 
       this.applyDamage(world, targetId, primaryDamage, {
         attackerId: aid,
@@ -356,7 +765,7 @@ export class CombatSystem {
       const chainHitIds = [];
       let repeaterTargetId = null;
 
-      // A. Stone Mortar / Basalt Artillery Splash Damage (splashRadius > 0)
+      // A. Stone Mortar / Basalt Artillery Parabolic Splash Damage (splashRadius > 0)
       if (attack.splashRadius && attack.splashRadius > 0) {
         const splashDamage = Math.max(
           1,
@@ -366,7 +775,7 @@ export class CombatSystem {
         for (const sid of allCandidates) {
           if (sid === targetId || sid === aid || !world.hasEntity(sid)) continue;
           const sOwner = this._getEntityOwner(world, sid);
-          if (!sOwner || sOwner === attack.owner || sOwner === 'neutral') continue;
+          if (!this._areOwnersHostile(world, attack.owner, sOwner)) continue;
           const sWarden = world.getComponent(sid, 'Warden');
           if (sWarden && (sWarden.state === 'stunned' || sWarden.state === 'carried' || sWarden.state === 'bound')) {
             continue;
@@ -392,9 +801,10 @@ export class CombatSystem {
           progress: 0,
           speed: 2.8,
         });
+        this.triggerScreenShake(0.24);
       }
 
-      // B. Gale Repeater Multi-Bolt Repeater (burstCount > 1)
+      // B. Gale Repeater Multi-Bolt Volley (burstCount > 1)
       if (attack.burstCount && attack.burstCount > 1) {
         const excludeSet = new Set([targetId]);
         const secondTargetId = this.findTargetInRange(world, aid, pos, attack, excludeSet);
@@ -412,18 +822,14 @@ export class CombatSystem {
             faction: attack.faction,
           });
           repeaterTargetId = secondTargetId;
-          this.activeProjectiles.push({
-            fromQ: pos.q,
-            fromR: pos.r,
-            toQ: secCoords.q,
-            toR: secCoords.r,
-            faction: attack.faction,
-            projectileType: attack.projectileType,
-            progress: -0.15,
-            speed: 6.0,
-          });
+          this.activeProjectiles.push(
+            this._createProjectileSpec(pos, secCoords, attack, {
+              boltIndex: 1,
+              progress: -0.14,
+            })
+          );
         } else if (world.hasEntity(targetId) && !world.hasComponent(targetId, 'Warden')) {
-          // Follow-up repeater bolt on primary non-Warden target
+          // Follow-up twin volley bolt on primary non-Warden target
           const followUpDmg = Math.max(1, Math.round(primaryDamage * 0.5));
           this.applyDamage(world, targetId, followUpDmg, {
             attackerId: aid,
@@ -431,16 +837,20 @@ export class CombatSystem {
             faction: attack.faction,
           });
           repeaterTargetId = targetId;
-          this.activeProjectiles.push({
-            fromQ: pos.q,
-            fromR: pos.r,
-            toQ: targetCoords.q,
-            toR: targetCoords.r,
-            faction: attack.faction,
-            projectileType: attack.projectileType,
-            progress: -0.15,
-            speed: 6.0,
-          });
+          this.activeProjectiles.push(
+            this._createProjectileSpec(pos, targetCoords, attack, {
+              boltIndex: 1,
+              progress: -0.14,
+            })
+          );
+        } else {
+          // Visual twin volley companion bolt even when primary target was just destroyed/stunned
+          this.activeProjectiles.push(
+            this._createProjectileSpec(pos, targetCoords, attack, {
+              boltIndex: 1,
+              progress: -0.14,
+            })
+          );
         }
       }
 
@@ -453,6 +863,7 @@ export class CombatSystem {
           fromR: pos.r,
           toQ: targetCoords.q,
           toR: targetCoords.r,
+          frozenTower: cryoRes.frozenTower,
           faction: attack.faction,
           progress: 0,
           speed: 3.2,
@@ -475,7 +886,7 @@ export class CombatSystem {
           for (const cid of allTargets) {
             if (hitSet.has(cid) || !world.hasEntity(cid)) continue;
             const cOwner = this._getEntityOwner(world, cid);
-            if (!cOwner || cOwner === attack.owner || cOwner === 'neutral') continue;
+            if (!this._areOwnersHostile(world, attack.owner, cOwner)) continue;
             const cWarden = world.getComponent(cid, 'Warden');
             if (cWarden && (cWarden.state === 'stunned' || cWarden.state === 'carried' || cWarden.state === 'bound')) {
               continue;
@@ -509,6 +920,14 @@ export class CombatSystem {
             fromR: arcOrigin.r,
             toQ: nextCoords.q,
             toR: nextCoords.r,
+            segments: this._buildLightningSegments(
+              arcOrigin.q,
+              arcOrigin.r,
+              nextCoords.q,
+              nextCoords.r,
+              attack.shotsFired + jump + 1
+            ),
+            hopIndex: jump + 1,
             faction: attack.faction,
             progress: 0,
             speed: 3.5,
@@ -526,6 +945,8 @@ export class CombatSystem {
         targetId,
         owner: attack.owner,
         faction: attack.faction,
+        trajectoryKind: primaryProj.trajectoryKind,
+        targetPriority: attack.targetPriority || 'warden',
         fromQ: pos.q,
         fromR: pos.r,
         toQ: targetCoords.q,

@@ -41,7 +41,7 @@ import {
   EnergyManagementSystem,
   constructStructure,
 } from './systems/EnergyManagementSystem.js';
-import { CombatSystem } from './systems/CombatSystem.js';
+import { CombatSystem, TARGET_PRIORITY_MODES } from './systems/CombatSystem.js';
 import {
   AerialSiegeSystem,
   AERIAL_UNIT_CATALOG,
@@ -852,6 +852,12 @@ function mountBrowserUI(session) {
     if (stormBloomCheck) stormBloomCheck.checked = steerConfig.stormBloom !== false;
     const softAoCheck = document.getElementById('steer-soft-ao');
     if (softAoCheck) softAoCheck.checked = steerConfig.softShadowsAO !== false;
+    const shakeCheck = document.getElementById('steer-screen-shake');
+    if (shakeCheck) shakeCheck.checked = steerConfig.screenShakeEnabled !== false;
+    const floatCheck = document.getElementById('steer-floating-numbers');
+    if (floatCheck) floatCheck.checked = steerConfig.floatingNumbers !== false;
+    const prioLbl = document.getElementById('target-priority-label');
+    if (prioLbl) prioLbl.textContent = (steerConfig.defaultTargetPriority || 'warden').toUpperCase();
     const rotLbl = document.getElementById('bridge-rot-label');
     if (rotLbl && activeSession?.bridgeSystem) {
       const step = activeSession.bridgeSystem.rotationSteps || 0;
@@ -950,6 +956,52 @@ function mountBrowserUI(session) {
     syncSteerHud();
     showBanner(`🌑 Soft Contact Shadows & AO: ${enabled ? 'ENABLED' : 'DISABLED'}`);
   });
+
+  document.getElementById('steer-screen-shake')?.addEventListener('change', (e) => {
+    const enabled = Boolean(e.target.checked);
+    updateSteerConfig({ screenShakeEnabled: enabled });
+    syncSteerHud();
+    showBanner(`💥 Screen-Shake & Hit-Stop Juice: ${enabled ? 'ENABLED' : 'DISABLED'}`);
+  });
+
+  document.getElementById('steer-floating-numbers')?.addEventListener('change', (e) => {
+    const enabled = Boolean(e.target.checked);
+    updateSteerConfig({ floatingNumbers: enabled });
+    syncSteerHud();
+    showBanner(`💎 Floating Damage & Shard Indicators: ${enabled ? 'ENABLED' : 'DISABLED'}`);
+  });
+
+  const cyclePlayerTowerPriority = () => {
+    const world = activeSession.world;
+    if (uiState.hoverTile) {
+      const rec = getTileRecord(world, uiState.hoverTile.q, uiState.hoverTile.r);
+      if (rec && rec.structureId && world.hasEntity(rec.structureId)) {
+        const st = world.getComponent(rec.structureId, 'Structure');
+        const att = world.getComponent(rec.structureId, 'Attack');
+        if (st && att && st.owner === 'player') {
+          const curIdx = TARGET_PRIORITY_MODES.indexOf(att.targetPriority || 'warden');
+          const nextMode = TARGET_PRIORITY_MODES[(curIdx + 1) % TARGET_PRIORITY_MODES.length];
+          activeSession.lockstep.issueCommand('SET_TARGET_PRIORITY', {
+            entityId: rec.structureId,
+            mode: nextMode,
+          }, 'player');
+          showBanner(`🎯 ${st.name} at (${uiState.hoverTile.q}, ${uiState.hoverTile.r}) Target Priority → ${nextMode.toUpperCase()}`);
+          return;
+        }
+      }
+    }
+    const curGlobal = steerConfig.defaultTargetPriority || 'warden';
+    const nextIdx = (TARGET_PRIORITY_MODES.indexOf(curGlobal) + 1) % TARGET_PRIORITY_MODES.length;
+    const nextMode = TARGET_PRIORITY_MODES[nextIdx];
+    updateSteerConfig({ defaultTargetPriority: nextMode });
+    activeSession.lockstep.issueCommand('SET_TARGET_PRIORITY', {
+      mode: nextMode,
+    }, 'player');
+    syncSteerHud();
+    showBanner(`🎯 All Friendly Offensive Towers Target Priority → ${nextMode.toUpperCase()}`);
+  };
+
+  document.getElementById('btn-cycle-target-priority')?.addEventListener('click', cyclePlayerTowerPriority);
 
   document.getElementById('steer-stabilize')?.addEventListener('input', (e) => {
     const v = Number(e.target.value);
@@ -1098,8 +1150,10 @@ function mountBrowserUI(session) {
         const st = world.getComponent(rec.structureId, 'Structure');
         const hp = world.getComponent(rec.structureId, 'Health');
         const ec = world.getComponent(rec.structureId, 'EnergyConsumer');
+        const att = world.getComponent(rec.structureId, 'Attack');
         const pwrText = ec ? (ec.powered ? '⚡Powered' : '⚠️Unpowered') : '⚡Source/Haven';
-        inspectorEl.textContent = `🏰 ${st.name} [${st.owner.toUpperCase()}] — HP ${Math.round(hp.hp)}/${hp.maxHp} • ${pwrText}`;
+        const prioText = att ? ` • 🎯Priority: ${(att.targetPriority || 'warden').toUpperCase()}` : '';
+        inspectorEl.textContent = `🏰 ${st.name} [${st.owner.toUpperCase()}] — HP ${Math.round(hp.hp)}/${hp.maxHp} • ${pwrText}${prioText}`;
       } else if (rec.bridgeTileId && world.hasEntity(rec.bridgeTileId)) {
         const bt = world.getComponent(rec.bridgeTileId, 'BridgeTile');
         inspectorEl.textContent = `🌉 Bridge Segment (${bt.state.toUpperCase()}) — Connected Islands: [${bt.connectedIslandIds.join(', ') || 'None'}]`;
@@ -1253,6 +1307,8 @@ function mountBrowserUI(session) {
     } else if (e.key === 'Tab') {
       e.preventDefault();
       activeSession.bridgeSystem.cycleQueue();
+    } else if (e.key.toLowerCase() === 't') {
+      cyclePlayerTowerPriority();
     } else if (e.key.toLowerCase() === 'c') {
       activeSession.lockstep.issueCommand('CAPTURE_WARDEN', {}, 'player');
     } else if (e.key.toLowerCase() === 'o') {
@@ -1292,7 +1348,15 @@ function mountBrowserUI(session) {
     );
     const tickStart = performance.now();
     if (!modalBlockingSim) {
-      world.tick(dt);
+      const hitStop = activeSession.combatSystem
+        ? activeSession.combatSystem.getHitStopRemaining()
+        : 0;
+      if (hitStop > 0) {
+        activeSession.combatSystem.advanceJuiceTimers(dt);
+        world.tick(dt * 0.15);
+      } else {
+        world.tick(dt);
+      }
     }
     const tickMs = performance.now() - tickStart;
     if (telemetry) {

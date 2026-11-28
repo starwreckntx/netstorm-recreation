@@ -6,6 +6,8 @@
 // explicitly attuned to an element powers only that element, at 1.15x.
 export const UNIVERSAL_ENERGY_TYPE = 'aether';
 
+export const TARGET_PRIORITY_MODES = ['warden', 'closest', 'aerial'];
+
 export const FACTIONS = {
   stone: {
     id: 'stone',
@@ -304,6 +306,9 @@ export function createAttackComponent(options = {}) {
     isAerial: Boolean(options.isAerial),
     frozenTimer: options.frozenTimer ?? 0,
     projectileType: options.projectileType || faction.projectileType,
+    targetPriority: TARGET_PRIORITY_MODES.includes(options.targetPriority)
+      ? options.targetPriority
+      : 'warden',
     lastTargetId: null,
     shotsFired: 0,
   };

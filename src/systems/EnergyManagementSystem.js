@@ -148,6 +148,7 @@ export function constructStructure(world, grid, q, r, structureType, options = {
       createAttackComponent({
         owner,
         faction: faction.id,
+        targetPriority: options.targetPriority || (owner === 'player' ? (steerConfig.defaultTargetPriority || 'warden') : 'warden'),
       })
     );
   } else if (structureType === 'barricade') {

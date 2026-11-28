@@ -1,7 +1,7 @@
 {
   "project": "Driftspire",
   "version": "3.1.0",
-  "currentGate": "P16",
+  "currentGate": "P17",
   "gateStatus": "in_progress",
   "completedGates": [
     "G0",
@@ -26,7 +26,8 @@
     "H12",
     "H13",
     "H14",
-    "P15"
+    "P15",
+    "P16"
   ],
   "steer": {
     "gridTopology": "hex-isometric",
@@ -51,6 +52,9 @@
     "stormBloom": true,
     "softShadowsAO": true,
     "showTitleOnBoot": true,
+    "screenShakeEnabled": true,
+    "floatingNumbers": true,
+    "defaultTargetPriority": "warden",
     "activeScenario": "mission_1_stone_haven",
     "aiDifficulty": "standard",
     "tutorialEnabled": true,

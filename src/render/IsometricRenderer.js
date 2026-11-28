@@ -45,6 +45,10 @@ export class IsometricRenderer {
     this.renderStats = {
       aoDraws: 0,
       bevelDraws: 0,
+      projectileDraws: 0,
+      indicatorDraws: 0,
+      lastShakeOffsetX: 0,
+      lastShakeOffsetY: 0,
       lastFrameMs: 0,
     };
   }
@@ -192,12 +196,27 @@ export class IsometricRenderer {
     const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
     this.renderStats.aoDraws = 0;
     this.renderStats.bevelDraws = 0;
+    this.renderStats.projectileDraws = 0;
+    this.renderStats.indicatorDraws = 0;
     const audioSys = world.getResource('audioSystem');
     if (audioSys && typeof audioSys.setListenerCamera === 'function') {
       audioSys.setListenerCamera(this.camera, this.worldCanvas.width, this.worldCanvas.height);
     }
     const ctx = this.worldCtx;
     ctx.clearRect(0, 0, this.worldCanvas.width, this.worldCanvas.height);
+
+    const combatSysForShake = world.getResource('combatSystem');
+    const shake = combatSysForShake && typeof combatSysForShake.getScreenShake === 'function'
+      ? combatSysForShake.getScreenShake()
+      : { offsetX: 0, offsetY: 0 };
+    const baseCamX = this.camera.x;
+    const baseCamY = this.camera.y;
+    this.camera.x = baseCamX + (shake.offsetX || 0);
+    this.camera.y = baseCamY + (shake.offsetY || 0);
+    this.renderStats.lastShakeOffsetX = shake.offsetX || 0;
+    this.renderStats.lastShakeOffsetY = shake.offsetY || 0;
+
+    try {
 
     // 1. Collect all renderable tiles & entities and sort back-to-front via Painter's Algorithm (Design §4.1)
     const drawList = [];
@@ -330,21 +349,103 @@ export class IsometricRenderer {
       }
     }
 
-    // 3. Render active combat projectiles & signature tower effects (splash, cryo beam, chain lightning)
+    // 3. Render active ballistic projectiles & signature tower effects (mortar arcs, twin volleys, cryo beams, chain arcs)
     const combatSys = world.getResource('combatSystem');
     if (combatSys) {
+      const z = this.camera.zoom;
       for (const proj of combatSys.getActiveProjectiles()) {
         if (proj.progress < 0) continue;
-        const curQ = proj.fromQ + (proj.toQ - proj.fromQ) * proj.progress;
-        const curR = proj.fromR + (proj.toR - proj.fromR) * proj.progress;
-        const scr = this.grid.gridToScreen(curQ, curR, 1.5, this.camera);
+        const sample = typeof combatSys.sampleProjectilePoint === 'function'
+          ? combatSys.sampleProjectilePoint(proj, proj.progress)
+          : {
+              q: proj.fromQ + (proj.toQ - proj.fromQ) * proj.progress,
+              r: proj.fromR + (proj.toR - proj.fromR) * proj.progress,
+              heightPx: Math.sin(proj.progress * Math.PI) * 18,
+              lateralPx: 0,
+              trajectoryKind: proj.trajectoryKind || 'mortar_arc',
+            };
+        const pStart = this.grid.gridToScreen(proj.fromQ, proj.fromR, 1.45, this.camera);
+        const pEnd = this.grid.gridToScreen(proj.toQ, proj.toR, 1.35, this.camera);
+        const groundScr = this.grid.gridToScreen(sample.q, sample.r, 1.35, this.camera);
+
+        // Compute unit normal perpendicular to screen flight vector for twin multi-bolt volley spread
+        const vx = pEnd.x - pStart.x;
+        const vy = pEnd.y - pStart.y;
+        const vLen = Math.max(1, Math.hypot(vx, vy));
+        const nx = -vy / vLen;
+        const ny = vx / vLen;
+
+        const px = groundScr.x + nx * sample.lateralPx * z;
+        const py = groundScr.y + ny * sample.lateralPx * z - sample.heightPx * z;
         const fColor = (FACTIONS[proj.faction] || FACTIONS.stone).primaryColor;
+
         ctx.save();
-        ctx.fillStyle = fColor;
-        ctx.beginPath();
-        ctx.arc(scr.x, scr.y - Math.round(Math.sin(proj.progress * Math.PI) * 18), 5, 0, Math.PI * 2);
-        ctx.fill();
+        if (sample.trajectoryKind === 'mortar_arc') {
+          // Ground shadow directly beneath parabolic Stone Mortar shell
+          ctx.fillStyle = 'rgba(2, 6, 23, 0.42)';
+          ctx.beginPath();
+          ctx.ellipse(groundScr.x, groundScr.y + 2, Math.round(5 * z), Math.round(2.5 * z), 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Smoke / ember ballistic trail behind the mortar shell
+          const trailP = Math.max(0, proj.progress - 0.12);
+          const prevSample = typeof combatSys.sampleProjectilePoint === 'function'
+            ? combatSys.sampleProjectilePoint(proj, trailP)
+            : sample;
+          const prevScr = this.grid.gridToScreen(prevSample.q, prevSample.r, 1.35, this.camera);
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
+          ctx.lineWidth = Math.max(1.5, 2.5 * z);
+          ctx.beginPath();
+          ctx.moveTo(prevScr.x, prevScr.y - prevSample.heightPx * z);
+          ctx.lineTo(px, py);
+          ctx.stroke();
+
+          ctx.fillStyle = fColor;
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(px, py, Math.max(3, Math.round(5.5 * z)), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else if (sample.trajectoryKind === 'multi_bolt_volley') {
+          // High-speed directional Gale Repeater wind dart
+          const ux = vx / vLen;
+          const uy = vy / vLen;
+          const tailLen = 14 * z;
+          ctx.strokeStyle = '#99f6e4';
+          ctx.lineWidth = Math.max(1.5, 2.2 * z);
+          ctx.beginPath();
+          ctx.moveTo(px - ux * tailLen, py - uy * tailLen);
+          ctx.lineTo(px + ux * 4 * z, py + uy * 4 * z);
+          ctx.stroke();
+
+          ctx.fillStyle = fColor;
+          ctx.beginPath();
+          ctx.arc(px, py, Math.max(2, Math.round(3.2 * z)), 0, Math.PI * 2);
+          ctx.fill();
+        } else if (sample.trajectoryKind === 'cryo_beam') {
+          // Crystalline Hailcaster frost shard
+          const rShard = Math.max(3, Math.round(4.5 * z));
+          ctx.fillStyle = '#bae6fd';
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(px, py - rShard);
+          ctx.lineTo(px + rShard, py);
+          ctx.lineTo(px, py + rShard);
+          ctx.lineTo(px - rShard, py);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          // Arc Pylon spark orb
+          ctx.fillStyle = '#e9d5ff';
+          ctx.beginPath();
+          ctx.arc(px, py, Math.max(2, Math.round(4 * z)), 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
+        this.renderStats.projectileDraws += 1;
       }
 
       if (typeof combatSys.getActiveEffects === 'function') {
@@ -354,9 +455,9 @@ export class IsometricRenderer {
           if (fx.kind === 'splash') {
             const scr = this.grid.gridToScreen(fx.q, fx.r, 1.2, this.camera);
             ctx.strokeStyle = `rgba(251, 191, 36, ${alpha})`;
-            ctx.fillStyle = `rgba(245, 158, 11, ${alpha * 0.25})`;
-            ctx.lineWidth = 2;
-            const rPx = Math.round((14 + fx.progress * 26) * this.camera.zoom);
+            ctx.fillStyle = `rgba(245, 158, 11, ${alpha * 0.28})`;
+            ctx.lineWidth = 2.2;
+            const rPx = Math.round((14 + fx.progress * 28) * z);
             ctx.beginPath();
             ctx.ellipse(scr.x, scr.y, rPx, Math.round(rPx * 0.55), 0, 0, Math.PI * 2);
             ctx.fill();
@@ -364,26 +465,71 @@ export class IsometricRenderer {
           } else if (fx.kind === 'cryo_beam') {
             const p0 = this.grid.gridToScreen(fx.fromQ, fx.fromR, 1.4, this.camera);
             const p1 = this.grid.gridToScreen(fx.toQ, fx.toR, 1.3, this.camera);
-            ctx.strokeStyle = `rgba(125, 211, 252, ${alpha})`;
-            ctx.lineWidth = 3;
+            ctx.strokeStyle = `rgba(56, 189, 248, ${alpha * 0.55})`;
+            ctx.lineWidth = 6 * z;
             ctx.beginPath();
-            ctx.moveTo(p0.x, p0.y - 10);
-            ctx.lineTo(p1.x, p1.y - 6);
+            ctx.moveTo(p0.x, p0.y - 10 * z);
+            ctx.lineTo(p1.x, p1.y - 6 * z);
+            ctx.stroke();
+
+            ctx.strokeStyle = `rgba(224, 242, 254, ${alpha})`;
+            ctx.lineWidth = 2.2 * z;
+            ctx.beginPath();
+            ctx.moveTo(p0.x, p0.y - 10 * z);
+            ctx.lineTo(p1.x, p1.y - 6 * z);
             ctx.stroke();
           } else if (fx.kind === 'chain_arc') {
-            const p0 = this.grid.gridToScreen(fx.fromQ, fx.fromR, 1.4, this.camera);
-            const p1 = this.grid.gridToScreen(fx.toQ, fx.toR, 1.4, this.camera);
-            const midX = (p0.x + p1.x) * 0.5 + Math.sin(fx.progress * 18) * 6;
-            const midY = (p0.y + p1.y) * 0.5 - 10;
-            ctx.strokeStyle = `rgba(216, 180, 254, ${alpha})`;
-            ctx.lineWidth = 2.5;
-            ctx.beginPath();
-            ctx.moveTo(p0.x, p0.y - 8);
-            ctx.lineTo(midX, midY);
-            ctx.lineTo(p1.x, p1.y - 8);
-            ctx.stroke();
+            if (Array.isArray(fx.segments) && fx.segments.length >= 2) {
+              ctx.strokeStyle = `rgba(192, 132, 252, ${alpha * 0.6})`;
+              ctx.lineWidth = 4.5 * z;
+              ctx.beginPath();
+              const s0 = this.grid.gridToScreen(fx.segments[0].q, fx.segments[0].r, 1.4, this.camera);
+              ctx.moveTo(s0.x, s0.y - 8 * z);
+              for (let idx = 1; idx < fx.segments.length; idx += 1) {
+                const sn = this.grid.gridToScreen(fx.segments[idx].q, fx.segments[idx].r, 1.4, this.camera);
+                ctx.lineTo(sn.x, sn.y - 8 * z);
+              }
+              ctx.stroke();
+
+              ctx.strokeStyle = `rgba(243, 232, 255, ${alpha})`;
+              ctx.lineWidth = 1.8 * z;
+              ctx.stroke();
+            } else {
+              const p0 = this.grid.gridToScreen(fx.fromQ, fx.fromR, 1.4, this.camera);
+              const p1 = this.grid.gridToScreen(fx.toQ, fx.toR, 1.4, this.camera);
+              const midX = (p0.x + p1.x) * 0.5 + Math.sin(fx.progress * 18) * 6;
+              const midY = (p0.y + p1.y) * 0.5 - 10;
+              ctx.strokeStyle = `rgba(216, 180, 254, ${alpha})`;
+              ctx.lineWidth = 2.5;
+              ctx.beginPath();
+              ctx.moveTo(p0.x, p0.y - 8);
+              ctx.lineTo(midX, midY);
+              ctx.lineTo(p1.x, p1.y - 8);
+              ctx.stroke();
+            }
           }
           ctx.restore();
+        }
+      }
+
+      // 3a. Render Floating Damage & Aether Shard Indicators (Gate P16)
+      if (steerConfig.floatingNumbers !== false && typeof combatSys.getFloatingIndicators === 'function') {
+        for (const ind of combatSys.getFloatingIndicators()) {
+          const scr = this.grid.gridToScreen(ind.q, ind.r, 1.45, this.camera);
+          const alpha = Math.max(0.08, 1.0 - Math.pow(ind.progress, 1.5));
+          const floatY = Math.round(scr.y - 16 * z - ind.progress * (ind.risePx || 26) * z);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
+          const pillW = Math.round(48 * z);
+          const pillH = Math.round(14 * z);
+          ctx.fillRect(Math.round(scr.x - pillW * 0.5), floatY - Math.round(10 * z), pillW, pillH);
+          ctx.fillStyle = ind.color || '#f8fafc';
+          ctx.font = 'bold 11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(ind.text, scr.x, floatY);
+          ctx.restore();
+          this.renderStats.indicatorDraws += 1;
         }
       }
     }
@@ -439,6 +585,10 @@ export class IsometricRenderer {
     // 5. Render interactive placement ghost preview
     if (uiState.hoverTile) {
       this._renderHoverPreview(ctx, world, uiState);
+    }
+    } finally {
+      this.camera.x = baseCamX;
+      this.camera.y = baseCamY;
     }
 
     const t1 = typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -785,6 +935,11 @@ export class IsometricRenderer {
         ctx.font = 'bold 11px sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('❄️ICE', center.x, center.y - Math.round(targetH - 4 * z));
+      } else if (attack && attack.targetPriority && attack.targetPriority !== 'warden') {
+        ctx.fillStyle = '#fde68a';
+        ctx.font = 'bold 9px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`🎯${attack.targetPriority.toUpperCase()}`, center.x, center.y - Math.round(targetH - 4 * z));
       }
       if (structure.structureType === 'altar' && altar && altar.ritualActive) {
         ctx.strokeStyle = '#00e5ff';

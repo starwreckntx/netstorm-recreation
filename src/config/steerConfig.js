@@ -24,6 +24,9 @@ export const DEFAULT_STEER_CONFIG = {
   "stormBloom": true,
   "softShadowsAO": true,
   "showTitleOnBoot": true,
+  "screenShakeEnabled": true,
+  "floatingNumbers": true,
+  "defaultTargetPriority": "warden",
   "activeScenario": "mission_1_stone_haven",
   "aiDifficulty": "standard",
   "tutorialEnabled": true,
@@ -31,7 +34,7 @@ export const DEFAULT_STEER_CONFIG = {
 };
 
 export const GATE_META = {
-  "currentGate": "P16",
+  "currentGate": "P17",
   "gateStatus": "in_progress",
   "completedGates": [
     "G0",
@@ -56,9 +59,10 @@ export const GATE_META = {
     "H12",
     "H13",
     "H14",
-    "P15"
+    "P15",
+    "P16"
   ],
-  "gateName": "Combat Juice, Ballistic Arcs & Smart Targeting"
+  "gateName": "Adaptive Procedural Music & Squall Tension Stems"
 };
 
 export const steerConfig = {

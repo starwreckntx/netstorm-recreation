@@ -491,6 +491,15 @@ export class LockstepCommandManager {
       return weatherSys.triggerSquallFront(this.world);
     }
 
+    if (type === 'SET_TARGET_PRIORITY') {
+      const combatSys = this.world.getResource('combatSystem');
+      if (!combatSys) return { ok: false, reason: 'No CombatSystem registered' };
+      if (payload.entityId !== undefined && payload.entityId !== null) {
+        return combatSys.setTowerTargetPriority(this.world, payload.entityId, payload.mode);
+      }
+      return combatSys.setOwnerTargetPriority(this.world, owner, payload.mode);
+    }
+
     return { ok: false, reason: `Unknown command type: ${type}` };
   }
 
@@ -550,6 +559,9 @@ export class LockstepCommandManager {
       const att = this.world.getComponent(id, 'Attack');
       if (att && att.frozenTimer > 0) {
         feed(`FR:${Math.round(att.frozenTimer * 10)};`);
+      }
+      if (att && att.targetPriority && att.targetPriority !== 'warden') {
+        feed(`TP:${att.targetPriority};`);
       }
       const mov = this.world.getComponent(id, 'Movement');
       if (mov) {
