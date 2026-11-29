@@ -198,6 +198,8 @@ export function mountFriendlyHud({ doc, win, gameFlow }) {
       const cost = parseCost(btn.querySelector('.tool-cost')?.textContent);
       const short = cost !== null && Number.isFinite(shards) && shards < cost;
       btn.classList.toggle('unaffordable', short);
+      const costEl = btn.querySelector('.tool-cost');
+      if (costEl) costEl.setAttribute('aria-label', short ? `${cost} shards — not enough yet` : `${cost === null ? 'free' : `${cost} shards`}`);
     }
   };
   // Cost labels for aircraft/spell change with faction; recheck next frame.
