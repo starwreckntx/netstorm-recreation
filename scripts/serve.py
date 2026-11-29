@@ -23,6 +23,7 @@ class DriftspireHTTPHandler(SimpleHTTPRequestHandler):
         ".png": "image/png",
         ".jpg": "image/jpeg",
         ".json": "application/json; charset=utf-8",
+        ".mp4": "video/mp4",
     }
 
     def log_message(self, format, *args):

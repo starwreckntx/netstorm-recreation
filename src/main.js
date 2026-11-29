@@ -31,6 +31,7 @@ import {
 } from './world/CampaignWorldMap.js';
 import { BridgeBuildingSystem } from './systems/BridgeBuildingSystem.js';
 import { mountFriendlyHud, tutorialCopy } from './ui/FriendlyHud.js';
+import { mountIntroPlayer } from './ui/IntroPlayer.js';
 import { AStarPathfinder, NavigationSystem } from './pathfinding/AStarPathfinder.js';
 import {
   ResourceGatheringSystem,
@@ -535,6 +536,8 @@ function mountBrowserUI(session) {
   }
   // First-time-player UI layer: tooltips, how-to-play overlay, tool hints (presentation only)
   const friendlyHud = mountFriendlyHud({ doc: document, win: window, gameFlow });
+  const introPlayer = mountIntroPlayer({ doc: document, win: window });
+
 
   const titleModal = document.getElementById('title-screen-modal');
   const atlasModal = document.getElementById('squall-atlas-modal');
@@ -1158,6 +1161,9 @@ function mountBrowserUI(session) {
   });
 
   const ensureAudioUnlocked = () => {
+    // Keep game music silent while the intro is on screen so it does not
+    // start under the cinematic on the same click that begins playback.
+    if (introPlayer && typeof introPlayer.isOpen === 'function' && introPlayer.isOpen()) return;
     if (!activeSession?.audioSystem) return;
     const ctx = activeSession.audioSystem.audioCtx;
     if (!ctx || ctx.state === 'suspended' || !activeSession.musicSystem?.audioCtx) {
@@ -1446,6 +1452,7 @@ function mountBrowserUI(session) {
 
   // Keyboard Shortcuts
   window.addEventListener('keydown', (e) => {
+    if (introPlayer && typeof introPlayer.isOpen === 'function' && introPlayer.isOpen()) return;
     if (e.key === '1') setActiveTool('bridge');
     else if (e.key === '2') setActiveTool('generator');
     else if (e.key === '3') setActiveTool('workshop');

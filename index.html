@@ -16,6 +16,19 @@
       }
     })();
   </script>
+  <script>
+    // Show the intro overlay before modules load so the title does not flash.
+    // Logic must stay in sync with shouldShowIntro() in src/ui/IntroPlayer.js.
+    (function () {
+      try {
+        var p = new URLSearchParams(location.search);
+        if (p.has('nointro') && p.get('nointro') !== '0') return;
+        var force = p.has('intro') && p.get('intro') !== '0';
+        if (!force && localStorage.getItem('driftspire.introSeen.v1')) return;
+        document.documentElement.classList.add('show-intro');
+      } catch (e) { /* private mode or missing storage */ }
+    })();
+  </script>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b1021'/%3E%3Cpolygon points='16,4 28,12 16,28 4,12' fill='%2338bdf8'/%3E%3C/svg%3E" />
   <style>
     /* ------------------------------------------------------------------
@@ -320,6 +333,63 @@
       opacity: 0; transition: opacity 0.12s ease;
     }
     #ui-tooltip.visible { opacity: 1; }
+
+    /* ---------------- Intro overlay ---------------- */
+    #intro-overlay {
+      display: none;
+      position: fixed; inset: 0; z-index: 90;
+      background: #0b1021;
+      opacity: 1;
+      transition: opacity 0.5s ease;
+    }
+    html.show-intro #intro-overlay,
+    #intro-overlay:not(.hidden) { display: block; }
+    #intro-overlay.hidden { display: none; }
+    #intro-overlay.is-fading { opacity: 0; pointer-events: none; }
+    #intro-video {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      object-fit: cover;
+      background: #0b1021;
+    }
+    #intro-start {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 14px;
+      background: linear-gradient(180deg, rgba(6, 10, 22, 0.25) 0%, rgba(6, 10, 22, 0.55) 100%);
+      text-align: center;
+      padding: 24px;
+    }
+    #intro-start.hidden { display: none; }
+    #intro-start h1 {
+      margin: 0;
+      font-size: clamp(36px, 8vw, 72px);
+      letter-spacing: 0.08em;
+      color: #f8fafc;
+      text-shadow: 0 4px 24px rgba(0, 0, 0, 0.65);
+    }
+    #intro-start .kicker {
+      color: #f7b955;
+      font-size: var(--fs-sm);
+    }
+    #intro-start .cta-primary {
+      min-width: min(320px, 86vw);
+      min-height: 52px;
+      font-size: var(--fs-xl);
+    }
+    .intro-hint { margin: 0; font-size: var(--fs-sm); color: var(--text-dim); }
+    #btn-intro-skip {
+      position: absolute; top: 16px; right: 16px;
+      z-index: 2;
+      min-height: var(--tap);
+      min-width: 72px;
+      background: rgba(11, 17, 34, 0.72);
+      border: 1px solid rgba(125, 211, 252, 0.45);
+      color: #f8fafc;
+    }
+    #btn-intro-skip:hover { border-color: #7dd3fc; }
+
     #ui-tooltip strong { color: #fde68a; }
 
     /* ---------------- Modals ---------------- */
@@ -697,6 +767,9 @@
           <button class="hud-btn" id="btn-save-checkpoint" data-tip="Save the current battle so you can come back to this moment.">💾 Save checkpoint</button>
           <button class="hud-btn" id="btn-restore-checkpoint" data-tip="Go back to your last saved checkpoint.">⏪ Load checkpoint</button>
         </div>
+        <div class="button-row">
+          <button class="hud-btn" id="btn-settings-intro" data-open-intro data-tip="Play the opening cinematic again.">▶ Watch intro</button>
+        </div>
       </section>
 
       <section class="settings-section">
@@ -803,6 +876,7 @@
           <button id="btn-title-atlas" class="cta-primary" style="min-width:280px;">▶ Play campaign</button>
           <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;">
             <button id="btn-title-skirmish" class="hud-btn btn-lg" data-tip="Jump straight into a battle on the selected map — no unlocks needed.">⚔️ Quick battle</button>
+            <button id="btn-title-intro" class="hud-btn btn-lg" data-open-intro data-tip="Play the opening cinematic again.">▶ Watch intro</button>
             <button id="btn-title-help" class="hud-btn btn-lg" data-open-help>❔ How to play</button>
             <button id="btn-title-resume" class="hud-btn btn-lg" data-tip="Close this menu and keep playing the map behind it.">↩ Continue</button>
           </div>
@@ -932,6 +1006,24 @@
         <p class="howto-tip" style="margin:0 0 16px;font-size:var(--fs-sm);color:var(--text-faint);">Tip: hover any button to see what it does. The “Next step” card on the left walks you through your first battle.</p>
 
         <button class="cta-primary" data-close-help>Got it — let’s play</button>
+      </div>
+    </div>
+
+    <!-- Opening cinematic (first visit, ?intro=1, or Watch intro) -->
+    <div id="intro-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="intro-start-label">
+      <video id="intro-video"
+        playsinline
+        webkit-playsinline
+        preload="none"
+        poster="assets/video/driftspire-intro-poster.jpg"
+        src="assets/video/driftspire-intro.mp4">
+      </video>
+      <button type="button" id="btn-intro-skip" class="hud-btn">Skip</button>
+      <div id="intro-start">
+        <div class="kicker">Hue &amp; Logic Presents</div>
+        <h1 id="intro-start-label">DRIFTSPIRE</h1>
+        <button type="button" id="btn-intro-start" class="cta-primary">▶ Click to start</button>
+        <p class="intro-hint">Sound on. Click or tap to play. Esc skips.</p>
       </div>
     </div>
 
