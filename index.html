@@ -18,914 +18,830 @@
   </script>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b1021'/%3E%3Cpolygon points='16,4 28,12 16,28 4,12' fill='%2338bdf8'/%3E%3C/svg%3E" />
   <style>
+    /* ------------------------------------------------------------------
+       Design tokens. One type scale, one spacing scale, AA-contrast text.
+       ------------------------------------------------------------------ */
     :root {
       --bg-deep: #0b1021;
-      --panel-bg: rgba(13, 20, 38, 0.88);
-      --panel-border: rgba(110, 168, 254, 0.32);
+      --panel-bg: rgba(12, 18, 34, 0.9);
+      --panel-solid: #0e1528;
+      --panel-border: rgba(125, 180, 255, 0.34);
+      --panel-border-strong: rgba(125, 211, 252, 0.6);
       --accent-stone: #f7b955;
       --accent-wind: #5eead4;
       --accent-rain: #60a5fa;
       --accent-thunder: #c084fc;
       --crystal-cyan: #38bdf8;
-      --text-main: #e2e8f0;
-      --text-dim: #94a3b8;
-      --danger: #f87171;
-      --success: #34d399;
+      --accent: #7dd3fc;
+      --text-main: #eef2f7;
+      --text-dim: #b4c0d3;      /* ~9:1 on panel background */
+      --text-faint: #8fa0b8;    /* ~5.5:1, for hints only */
+      --danger: #fca5a5;
+      --success: #6ee7b7;
+      --warn: #fcd34d;
+
+      --fs-xs: 12px;
+      --fs-sm: 13px;
+      --fs-md: 14px;
+      --fs-lg: 16px;
+      --fs-xl: 20px;
+      --fs-2xl: 28px;
+
+      --radius: 10px;
+      --tap: 38px;               /* minimum control height (pointer) */
+      --gap: 10px;
+      --dock-w: 300px;
+    }
+    @media (pointer: coarse) {
+      :root { --tap: 44px; }
     }
 
-    * {
-      box-sizing: border-box;
-      user-select: none;
-    }
+    * { box-sizing: border-box; user-select: none; }
 
     html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: var(--bg-deep);
-      color: var(--text-main);
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg-deep); color: var(--text-main);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, sans-serif;
+      font-size: var(--fs-md);
+      line-height: 1.4;
     }
 
-    #viewport {
-      position: relative;
-      width: 100vw;
-      height: 100vh;
-    }
+    #viewport { position: relative; width: 100vw; height: 100vh; }
 
     canvas.layer-canvas {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      display: block;
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block;
     }
+    #sky-canvas { z-index: 1; }
+    #world-canvas { z-index: 2; cursor: crosshair; touch-action: none; }
 
-    #sky-canvas {
-      z-index: 1;
+    /* Developer-only controls (gate approval, build pipeline info).
+       Hidden for players; shown with ?dev=1 in the URL. */
+    .dev-only { display: none !important; }
+    body.dev-mode .dev-only { display: revert !important; }
+    body.dev-mode span.dev-only { display: inline !important; }
+
+    kbd {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 20px; height: 20px; padding: 0 5px;
+      font: 700 11px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #e2e8f0; background: rgba(148, 163, 184, 0.16);
+      border: 1px solid rgba(148, 163, 184, 0.45); border-bottom-width: 2px;
+      border-radius: 5px; white-space: nowrap;
     }
+    @media (pointer: coarse) { .tool-btn kbd, .hud-btn kbd { display: none; } }
 
-    #world-canvas {
-      z-index: 2;
-      cursor: crosshair;
+    button { font-family: inherit; }
+    button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible {
+      outline: 3px solid #fde68a; outline-offset: 2px;
     }
+    button:disabled, button[aria-disabled="true"] { cursor: not-allowed; }
 
-    /* Top HUD Bar */
+    /* ---------------- Top bar ---------------- */
     #top-hud {
-      position: absolute;
-      top: 12px;
-      left: 12px;
-      right: 12px;
-      z-index: 10;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 10px 16px;
-      background: var(--panel-bg);
-      border: 1px solid var(--panel-border);
-      border-radius: 10px;
-      backdrop-filter: blur(10px);
+      position: absolute; top: 10px; left: 10px; right: 10px; z-index: 10;
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+      padding: 8px 12px;
+      background: var(--panel-bg); border: 1px solid var(--panel-border);
+      border-radius: 12px; backdrop-filter: blur(10px);
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
     }
-
-    .brand-block {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .brand-title {
-      font-weight: 700;
-      font-size: 15px;
-      letter-spacing: 0.04em;
-      color: #f8fafc;
-    }
-
+    .brand-block { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 220px; }
+    .brand-block > div { min-width: 0; }
+    .brand-title { font-weight: 800; font-size: var(--fs-lg); letter-spacing: 0.06em; color: #f8fafc; }
     .brand-sub {
-      font-size: 11px;
-      color: var(--text-dim);
+      font-size: var(--fs-sm); color: var(--text-dim);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
     }
+    .brand-sub::before { content: "🎯 Goal: "; color: var(--warn); font-weight: 700; }
 
-    .hud-stats {
-      display: flex;
-      align-items: center;
-      gap: 18px;
-      flex-wrap: wrap;
-    }
-
+    .hud-stats { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
     .stat-pill {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 13px;
-      padding: 4px 10px;
-      border-radius: 6px;
-      background: rgba(30, 41, 59, 0.75);
-      border: 1px solid rgba(148, 163, 184, 0.2);
+      display: flex; align-items: center; gap: 6px;
+      font-size: var(--fs-md); padding: 4px 10px; min-height: 34px;
+      border-radius: 8px; background: rgba(30, 41, 59, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.25); white-space: nowrap;
     }
+    .stat-pill.primary { border-color: rgba(56, 189, 248, 0.55); background: rgba(14, 116, 144, 0.28); }
+    .stat-icon { font-size: 16px; line-height: 1; }
+    .stat-label { color: var(--text-dim); font-size: var(--fs-xs); }
+    .stat-value { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--accent); font-size: var(--fs-md); }
+    .stat-pill.primary .stat-value { font-size: var(--fs-lg); }
 
-    .stat-label {
-      color: var(--text-dim);
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-    }
-
-    .stat-value {
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-      color: var(--crystal-cyan);
-    }
-
-    .hud-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
+    .hud-actions { display: flex; align-items: center; gap: 6px; }
 
     button.hud-btn {
-      background: rgba(30, 41, 59, 0.9);
-      color: var(--text-main);
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      min-height: var(--tap);
+      background: rgba(30, 41, 59, 0.92); color: var(--text-main);
       border: 1px solid var(--panel-border);
-      padding: 6px 12px;
-      border-radius: 6px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.15s ease;
+      padding: 6px 12px; border-radius: 8px;
+      font-size: var(--fs-sm); font-weight: 650; cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+      white-space: nowrap;
+    }
+    button.hud-btn:hover { background: rgba(51, 65, 85, 0.98); border-color: var(--crystal-cyan); }
+    button.hud-btn:active { transform: translateY(1px); }
+    button.hud-btn.active { background: rgba(56, 189, 248, 0.24); border-color: var(--crystal-cyan); color: #fff; }
+    button.hud-btn:disabled {
+      opacity: 1; color: var(--text-faint); background: rgba(30, 41, 59, 0.5);
+      border-style: dashed; border-color: rgba(148, 163, 184, 0.35);
+    }
+    button.hud-btn.accent { border-color: var(--crystal-cyan); color: var(--accent); }
+    .icon-btn { min-width: var(--tap); padding: 6px 10px; }
+
+    #gate-status-pill {
+      font-size: var(--fs-xs); font-weight: 700; padding: 4px 8px; border-radius: 6px;
+      background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4);
     }
 
-    button.hud-btn:hover {
-      background: rgba(51, 65, 85, 0.95);
-      border-color: var(--crystal-cyan);
-    }
-
-    button.hud-btn.active {
-      background: rgba(56, 189, 248, 0.22);
-      border-color: var(--crystal-cyan);
-      color: #fff;
-    }
-
-    /* Left Tactical Dock */
+    /* ---------------- Docks ---------------- */
     #left-dock {
-      position: absolute;
-      top: 74px;
-      left: 12px;
-      bottom: 12px;
-      width: 268px;
-      z-index: 10;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      pointer-events: none;
+      position: absolute; top: 76px; left: 10px; bottom: 10px; width: var(--dock-w); z-index: 10;
+      display: flex; flex-direction: column; gap: var(--gap);
+      overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+      pointer-events: none; padding-right: 2px;
     }
-
     .dock-card {
       pointer-events: auto;
-      background: rgba(12, 18, 32, 0.78);
-      border: 1px solid rgba(0, 229, 255, 0.22);
-      border-radius: 12px;
-      padding: 12px;
+      background: rgba(12, 18, 32, 0.86);
+      border: 1px solid rgba(0, 229, 255, 0.24);
+      border-radius: 12px; padding: 12px;
       backdrop-filter: blur(14px) saturate(135%);
       -webkit-backdrop-filter: blur(14px) saturate(135%);
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(0, 229, 255, 0.16);
-      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+      flex-shrink: 0;
     }
-
-    .dock-card:hover {
-      border-color: rgba(0, 229, 255, 0.36);
-    }
-
     .card-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 8px;
-      font-size: 12px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-bottom: 10px;
+      font-size: var(--fs-sm); font-weight: 800; letter-spacing: 0.03em;
       color: var(--accent-stone);
     }
-
-    .tool-grid {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .tool-btn {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      width: 100%;
-      padding: 7px 10px;
-      border-radius: 6px;
-      background: rgba(15, 23, 42, 0.75);
-      border: 1px solid rgba(148, 163, 184, 0.22);
-      color: var(--text-main);
-      font-size: 12px;
-      cursor: pointer;
-      text-align: left;
-      transition: all 0.12s ease;
-    }
-
-    .tool-btn:hover {
-      border-color: var(--crystal-cyan);
-      background: rgba(30, 41, 59, 0.9);
-    }
-
-    .tool-btn.active {
-      background: rgba(56, 189, 248, 0.2);
-      border-color: var(--crystal-cyan);
-      box-shadow: inset 0 0 8px rgba(56, 189, 248, 0.25);
-    }
-
-    .tool-cost {
-      font-size: 11px;
-      color: var(--accent-stone);
-      font-weight: 600;
-    }
-
-    /* Bottom-Right Minimap & Inspector */
-    #bottom-right-dock {
-      position: absolute;
-      right: 12px;
-      bottom: 12px;
-      width: 250px;
-      z-index: 10;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    #minimap-canvas {
-      width: 100%;
-      height: 140px;
-      border-radius: 6px;
-      background: #060914;
-      border: 1px solid rgba(148, 163, 184, 0.25);
-      cursor: pointer;
-    }
-
-    #tile-inspector {
-      font-size: 12px;
-      line-height: 1.45;
-      color: var(--text-dim);
-    }
-
-    /* Gate & Steer Continuity Drawer */
-    #steer-drawer {
-      position: absolute;
-      top: 74px;
-      right: 12px;
-      bottom: 12px;
-      width: 360px;
-      z-index: 20;
-      background: rgba(10, 15, 30, 0.95);
-      border: 1px solid var(--panel-border);
-      border-radius: 10px;
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      overflow-y: auto;
-      backdrop-filter: blur(14px);
-      box-shadow: -8px 0 28px rgba(0, 0, 0, 0.6);
-      transition: transform 0.22s ease, opacity 0.22s ease;
-    }
-
-    #steer-drawer.hidden {
-      transform: translateX(390px);
-      opacity: 0;
-      pointer-events: none;
-    }
-
-    .steer-field {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      font-size: 12px;
-    }
-
-    .steer-field label {
-      color: var(--text-dim);
-      font-weight: 600;
-    }
-
-    .steer-field select,
-    .steer-field input[type="number"],
-    .steer-field input[type="range"] {
-      background: #0f172a;
-      color: var(--text-main);
-      border: 1px solid rgba(148, 163, 184, 0.3);
-      border-radius: 5px;
-      padding: 6px 8px;
-      font-size: 12px;
-    }
-
-    .cli-box {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 11px;
-      background: #050811;
-      border: 1px solid rgba(56, 189, 248, 0.3);
-      border-radius: 6px;
-      padding: 8px;
-      color: #93c5fd;
-      word-break: break-all;
-      user-select: text;
-    }
-
-    #event-banner {
-      position: absolute;
-      top: 76px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 15;
-      padding: 8px 18px;
-      border-radius: 999px;
-      background: rgba(15, 23, 42, 0.92);
-      border: 1px solid var(--accent-stone);
-      color: #fef08a;
-      font-size: 13px;
-      font-weight: 600;
-      pointer-events: none;
-      transition: opacity 0.25s ease;
-    }
-
-    #event-banner.hidden {
-      opacity: 0;
-    }
-
-    /* P15: Decluttered Collapsible HUD Drawers & Frosted-Glass Entry/Overworld/Result Modals */
-    .dock-card.collapsed .card-body {
-      display: none;
-    }
-
-    .dock-card.collapsed .card-header {
-      margin-bottom: 0;
-    }
+    .card-header .muted { color: var(--text-dim); font-weight: 600; letter-spacing: 0; }
+    .card-sub { font-size: var(--fs-xs); color: var(--text-dim); font-weight: 600; }
+    .dock-card.collapsed .card-body { display: none; }
+    .dock-card.collapsed .card-header { margin-bottom: 0; }
 
     .drawer-collapse-btn {
-      background: transparent;
-      border: 1px solid rgba(148, 163, 184, 0.25);
-      color: var(--text-dim);
-      border-radius: 4px;
-      padding: 1px 6px;
-      font-size: 10px;
-      cursor: pointer;
+      min-width: 30px; min-height: 30px;
+      background: transparent; border: 1px solid rgba(148, 163, 184, 0.35);
+      color: var(--text-dim); border-radius: 6px; font-size: 13px; cursor: pointer;
+    }
+    .drawer-collapse-btn:hover { color: #fff; border-color: var(--crystal-cyan); }
+
+    /* Tutorial / next-step card */
+    #tutorial-step-title { font-size: var(--fs-md); font-weight: 800; color: #fde68a; margin-bottom: 4px; }
+    #tutorial-step-instruction { font-size: var(--fs-sm); color: var(--text-dim); line-height: 1.45; margin-bottom: 8px; }
+    #tutorial-step-pills { display: flex; flex-wrap: nowrap; gap: 4px; }
+    .tut-pill {
+      display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 24px;
+      padding: 0 7px; border-radius: 6px; font-size: var(--fs-xs); font-weight: 700; white-space: nowrap;
+      background: rgba(30, 41, 59, 0.7); color: var(--text-dim); border: 1px solid rgba(148, 163, 184, 0.3);
+    }
+    .tut-pill .tp-text { display: none; }
+    .tut-pill.done { background: rgba(16, 185, 129, 0.22); color: var(--success); border-color: rgba(52, 211, 153, 0.5); }
+    .tut-pill.current { flex: 1; justify-content: flex-start; background: rgba(245, 158, 11, 0.2); color: var(--warn); border-color: rgba(245, 158, 11, 0.55); }
+    .tut-pill.current .tp-text { display: inline; margin-left: 4px; }
+
+    /* Build palette: two-column tiles */
+    .tool-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .tool-btn {
+      position: relative;
+      display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto;
+      align-items: center; column-gap: 6px;
+      width: 100%; min-height: 46px; padding: 6px 9px;
+      border-radius: 9px; background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      color: var(--text-main); font-size: var(--fs-sm); cursor: pointer; text-align: left;
+      transition: border-color 0.12s ease, background 0.12s ease;
+    }
+    .tool-btn > span:first-child {
+      grid-column: 1 / 3; font-weight: 700; line-height: 1.2;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .tool-btn .tool-cost { grid-column: 1; grid-row: 2; font-size: var(--fs-xs); color: var(--accent-stone); font-weight: 700; }
+    .tool-btn kbd { grid-column: 2; grid-row: 2; }
+    .tool-btn:hover { border-color: var(--crystal-cyan); background: rgba(30, 41, 59, 0.95); }
+    .tool-btn.active {
+      background: rgba(56, 189, 248, 0.22); border-color: #7dd3fc;
+      box-shadow: inset 0 0 0 1px #7dd3fc, 0 0 12px rgba(56, 189, 248, 0.25);
+    }
+    .tool-btn.unaffordable .tool-cost { color: var(--danger); }
+    .tool-btn.unaffordable .tool-cost::after { content: " · need more"; font-weight: 600; }
+    .tool-btn.unaffordable > span:first-child { color: var(--text-dim); }
+    .tool-btn.wide { grid-column: 1 / 3; }
+
+    .active-tool-hint {
+      margin-top: 8px; padding: 8px 10px; border-radius: 8px;
+      background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.3);
+      font-size: var(--fs-sm); color: var(--text-dim); line-height: 1.4;
+    }
+    .active-tool-hint strong { color: #f8fafc; }
+
+    #bottom-right-dock {
+      position: absolute; right: 10px; bottom: 10px; width: 260px; z-index: 10;
+      display: flex; flex-direction: column; gap: var(--gap);
+    }
+    /* Bridge pieces only matter while the Bridge tool is in hand */
+    body:not(.tool-bridge) #bridge-queue-panel { display: none; }
+    #minimap-canvas {
+      width: 100%; height: 140px; border-radius: 6px; background: #060914;
+      border: 1px solid rgba(148, 163, 184, 0.25); cursor: pointer;
+    }
+    #tile-inspector { font-size: var(--fs-sm); line-height: 1.45; color: var(--text-dim); }
+
+    /* Bottom quick-action bar */
+    #quick-actions {
+      position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 11;
+      display: flex; gap: 6px; padding: 6px;
+      background: var(--panel-bg); border: 1px solid var(--panel-border); border-radius: 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); backdrop-filter: blur(10px);
     }
 
-    .drawer-collapse-btn:hover {
-      color: #fff;
-      border-color: var(--crystal-cyan);
+    /* ---------------- Settings drawer ---------------- */
+    #steer-drawer {
+      position: absolute; top: 76px; right: 10px; bottom: 10px; width: 380px; z-index: 20;
+      background: rgba(10, 15, 30, 0.97); border: 1px solid var(--panel-border);
+      border-radius: 12px; padding: 16px;
+      display: flex; flex-direction: column; gap: 12px; overflow-y: auto;
+      backdrop-filter: blur(14px); box-shadow: -8px 0 28px rgba(0, 0, 0, 0.6);
+      transition: transform 0.22s ease, opacity 0.22s ease;
+    }
+    #steer-drawer.hidden { transform: translateX(410px); opacity: 0; pointer-events: none; }
+    .settings-section { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid rgba(148, 163, 184, 0.2); }
+    .settings-section > h3 { margin: 0; font-size: var(--fs-sm); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+    details.settings-section > summary {
+      cursor: pointer; font-size: var(--fs-sm); letter-spacing: 0.08em; text-transform: uppercase;
+      color: var(--accent); font-weight: 700; list-style: none; min-height: 28px; display: flex; align-items: center;
+    }
+    details.settings-section > summary::before { content: "▸ "; margin-right: 4px; }
+    details.settings-section[open] > summary::before { content: "▾ "; }
+    .steer-field { display: flex; flex-direction: column; gap: 5px; font-size: var(--fs-sm); }
+    .steer-field label { color: var(--text-main); font-weight: 600; }
+    .steer-field .hint { color: var(--text-faint); font-size: var(--fs-xs); }
+    .steer-field label.check { display: flex; align-items: center; gap: 10px; min-height: 32px; cursor: pointer; font-weight: 500; }
+    .steer-field input[type="checkbox"] { width: 20px; height: 20px; accent-color: #38bdf8; flex-shrink: 0; }
+    .steer-field select, .steer-field input[type="number"] {
+      background: #0f172a; color: var(--text-main);
+      border: 1px solid rgba(148, 163, 184, 0.4); border-radius: 7px;
+      padding: 8px 10px; font-size: var(--fs-md); min-height: var(--tap);
+    }
+    .steer-field input[type="range"] { accent-color: #38bdf8; min-height: 28px; width: 100%; }
+    .button-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .button-row > .hud-btn { flex: 1 1 140px; }
+    .cli-box {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: var(--fs-xs); background: #050811; border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 6px; padding: 8px; color: #93c5fd; word-break: break-all; user-select: text; white-space: pre-wrap;
     }
 
+    /* ---------------- Banner ---------------- */
+    #event-banner {
+      position: absolute; top: 80px; left: 50%; transform: translateX(-50%); z-index: 15;
+      max-width: min(640px, calc(100vw - 40px));
+      padding: 10px 20px; border-radius: 999px;
+      background: rgba(15, 23, 42, 0.95); border: 1px solid var(--accent-stone);
+      color: #fef08a; font-size: var(--fs-md); font-weight: 650; text-align: center;
+      pointer-events: none; transition: opacity 0.25s ease;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+    #event-banner.hidden { opacity: 0; }
+
+    /* ---------------- Tooltip ---------------- */
+    #ui-tooltip {
+      position: fixed; z-index: 100; max-width: 280px; pointer-events: none;
+      padding: 9px 12px; border-radius: 9px;
+      background: #0b1224; border: 1px solid var(--panel-border-strong);
+      color: var(--text-main); font-size: var(--fs-sm); line-height: 1.45;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+      opacity: 0; transition: opacity 0.12s ease;
+    }
+    #ui-tooltip.visible { opacity: 1; }
+    #ui-tooltip strong { color: #fde68a; }
+
+    /* ---------------- Modals ---------------- */
     .modal-backdrop {
-      position: absolute;
-      inset: 0;
-      z-index: 40;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: rgba(6, 10, 22, 0.78);
+      position: absolute; inset: 0; z-index: 40;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(6, 10, 22, 0.8);
       backdrop-filter: blur(12px) saturate(130%);
       -webkit-backdrop-filter: blur(12px) saturate(130%);
-      padding: 20px;
-      transition: opacity 0.2s ease;
+      padding: 20px; transition: opacity 0.2s ease;
     }
-
-    .modal-backdrop.hidden {
-      display: none;
-    }
-
+    .modal-backdrop.hidden { display: none; }
     .modal-shell {
-      width: 100%;
-      max-width: 980px;
-      max-height: 90vh;
-      overflow-y: auto;
-      background: rgba(11, 17, 34, 0.94);
-      border: 1px solid rgba(0, 229, 255, 0.32);
-      border-radius: 16px;
-      padding: 22px 26px;
+      width: 100%; max-width: 1000px; max-height: calc(100vh - 40px); overflow-y: auto;
+      background: rgba(11, 17, 34, 0.96); border: 1px solid rgba(0, 229, 255, 0.34);
+      border-radius: 16px; padding: 24px 28px;
       box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(0, 229, 255, 0.2);
     }
+    .kicker { font-size: var(--fs-xs); font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); }
+    .modal-title { margin: 4px 0 6px; font-size: var(--fs-2xl); color: #f8fafc; letter-spacing: 0.02em; }
+    .modal-lead { margin: 0 auto 18px; max-width: 520px; font-size: var(--fs-md); line-height: 1.6; color: var(--text-dim); }
 
     .cta-primary {
-      background: linear-gradient(135deg, rgba(14, 165, 233, 0.35), rgba(56, 189, 248, 0.2));
-      color: #f8fafc;
-      border: 1px solid #38bdf8;
-      padding: 9px 18px;
-      border-radius: 8px;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-      transition: all 0.15s ease;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      min-height: 46px;
+      background: linear-gradient(135deg, #0ea5e9, #0369a1);
+      color: #fff; border: 1px solid #7dd3fc;
+      padding: 10px 22px; border-radius: 10px;
+      font-size: var(--fs-lg); font-weight: 800; cursor: pointer;
+      box-shadow: 0 6px 18px rgba(14, 165, 233, 0.35);
+      transition: filter 0.15s ease, transform 0.08s ease;
     }
+    .cta-primary:hover { filter: brightness(1.12); }
+    .cta-primary:active { transform: translateY(1px); }
+    .cta-primary:disabled { filter: grayscale(0.8) brightness(0.7); }
+    .btn-lg { min-height: 46px; padding: 10px 18px; font-size: var(--fs-md); }
 
-    .cta-primary:hover {
-      background: rgba(56, 189, 248, 0.38);
-      box-shadow: 0 0 18px rgba(56, 189, 248, 0.35);
+    .field-inline { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; }
+    .field-inline label { color: var(--text-dim); font-weight: 650; font-size: var(--fs-sm); }
+    .select-lg {
+      background: #0f172a; color: #f8fafc; border: 1px solid rgba(148, 163, 184, 0.45);
+      border-radius: 8px; padding: 8px 12px; font-size: var(--fs-md); min-height: var(--tap);
     }
 
     .atlas-map-stage {
-      position: relative;
-      width: 100%;
-      height: 220px;
-      border-radius: 12px;
-      background: radial-gradient(circle at 50% 45%, rgba(14, 116, 144, 0.22), rgba(7, 11, 24, 0.95));
-      border: 1px solid rgba(56, 189, 248, 0.24);
-      overflow: hidden;
-      margin-bottom: 14px;
+      position: relative; width: 100%; height: 240px; border-radius: 12px;
+      background: radial-gradient(circle at 50% 45%, rgba(14, 116, 144, 0.25), rgba(7, 11, 24, 0.95));
+      border: 1px solid rgba(56, 189, 248, 0.28); overflow: hidden; margin-bottom: 8px;
     }
-
+    .atlas-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: var(--fs-xs); color: var(--text-dim); margin-bottom: 14px; }
     .atlas-node-btn {
-      position: absolute;
-      transform: translate(-50%, -50%);
-      padding: 6px 10px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 700;
-      cursor: pointer;
-      border: 1px solid rgba(148, 163, 184, 0.4);
-      background: rgba(15, 23, 42, 0.92);
-      color: var(--text-main);
-      white-space: nowrap;
-      transition: all 0.15s ease;
+      position: absolute; transform: translate(-50%, -50%);
+      min-height: 36px; padding: 6px 12px; border-radius: 999px;
+      font-size: var(--fs-sm); font-weight: 700; cursor: pointer;
+      border: 1px solid rgba(148, 163, 184, 0.5); background: rgba(15, 23, 42, 0.95);
+      color: var(--text-main); white-space: nowrap; transition: box-shadow 0.15s ease, border-color 0.15s ease;
     }
+    .atlas-node-btn:hover { border-color: #7dd3fc; }
+    .atlas-node-btn.selected { border-color: #7dd3fc; border-width: 2px; box-shadow: 0 0 16px rgba(56, 189, 248, 0.55); background: rgba(14, 116, 144, 0.7); color: #fff; }
+    .atlas-node-btn.locked { color: var(--text-dim); border-style: dashed; background: rgba(15, 23, 42, 0.9); }
+    .atlas-node-btn.completed { border-color: #6ee7b7; }
 
-    .atlas-node-btn.selected {
-      border-color: #38bdf8;
-      box-shadow: 0 0 16px rgba(56, 189, 248, 0.5);
-      background: rgba(14, 116, 144, 0.55);
+    .list-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(148, 163, 184, 0.24);
     }
+    .list-row.equipped { border-color: #38bdf8; background: rgba(56, 189, 248, 0.14); }
+    .list-row .row-name { font-size: var(--fs-sm); font-weight: 750; color: #f8fafc; }
+    .list-row .row-desc { font-size: var(--fs-xs); color: var(--text-dim); line-height: 1.4; }
+    .list-row .hud-btn { flex-shrink: 0; }
 
-    .atlas-node-btn.locked {
-      opacity: 0.52;
-      border-style: dashed;
+    /* How-to-play */
+    .howto-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 16px 0; text-align: left; }
+    .howto-step { padding: 12px; border-radius: 12px; background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(56, 189, 248, 0.24); }
+    .howto-step .num { display: inline-flex; width: 26px; height: 26px; border-radius: 50%; align-items: center; justify-content: center; background: #0369a1; color: #fff; font-weight: 800; font-size: var(--fs-sm); margin-bottom: 6px; }
+    .howto-step h4 { margin: 0 0 4px; font-size: var(--fs-md); color: #f8fafc; }
+    .howto-step p { margin: 0; font-size: var(--fs-sm); color: var(--text-dim); line-height: 1.5; }
+    .controls-table { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 6px 18px; text-align: left; font-size: var(--fs-sm); color: var(--text-dim); margin-bottom: 18px; }
+    .controls-table div { display: flex; align-items: center; gap: 8px; min-height: 26px; }
+    .controls-table kbd { flex-shrink: 0; }
+
+    /* ---------------- Responsive ---------------- */
+    @media (max-width: 1360px) {
+      .stat-label { display: none; }
+      .hud-btn .btn-text { display: none; }
+      .hud-btn.keep-text .btn-text { display: inline; }
     }
-
-    .atlas-node-btn.completed {
-      border-color: #34d399;
+    @media (max-height: 800px) and (min-width: 761px) {
+      .tool-btn { min-height: 42px; padding: 5px 8px; }
+      .active-tool-hint { padding: 6px 8px; font-size: var(--fs-xs); }
+      #tutorial-step-instruction { margin-bottom: 6px; }
     }
-
-    @media (max-width: 640px) {
-      .atlas-node-btn {
-        font-size: 10px;
-        padding: 4px 7px;
-        max-width: 116px;
-        overflow: hidden;
-        text-overflow: ellipsis;
+    @media (max-width: 1100px) {
+      :root { --dock-w: 270px; }
+      #bottom-right-dock { width: 220px; }
+      #bottom-right-dock .dock-card:not(#radar-panel):not(#bridge-queue-panel) { display: none; }
+      #quick-actions { left: auto; right: 240px; transform: none; }
+    }
+    @media (max-width: 760px) {
+      :root { --gap: 8px; }
+      #top-hud { flex-wrap: wrap; top: 6px; left: 6px; right: 6px; gap: 8px; padding: 8px; }
+      .brand-block { flex: 1 1 0; order: 1; }
+      .hud-actions { flex-wrap: nowrap; }
+      .active-tool-hint { display: none; }
+      .brand-title { font-size: var(--fs-md); }
+      .hud-actions { order: 2; }
+      .hud-stats { order: 3; width: 100%; overflow-x: auto; scrollbar-width: none; }
+      .hud-btn .btn-text, .hud-btn.keep-text .btn-text { display: none; }
+      #left-dock {
+        top: auto; bottom: 64px; left: 6px; right: 6px; width: auto; max-height: 40vh;
       }
+      #tutorial-step-bar, #tech-panel { display: none; }
+      .tool-grid { grid-template-columns: repeat(3, 1fr); }
+      .tool-btn { min-height: 56px; }
+      .tool-btn > span:first-child { white-space: normal; font-size: var(--fs-xs); }
+      .tool-btn.wide { grid-column: auto; }
+      #bridge-preview-canvas { height: 56px !important; }
+      #bottom-right-dock { display: none; }
+      /* Bridge controls stay reachable on touch: show only the rotate / next buttons above the build tools */
+      body.tool-bridge #bottom-right-dock { display: flex; left: 6px; right: 6px; width: auto; bottom: calc(40vh + 72px); }
+      body.tool-bridge #bottom-right-dock > :not(#bridge-queue-panel) { display: none; }
+      body.tool-bridge #bridge-queue-panel .card-header, body.tool-bridge #bridge-preview-canvas { display: none; }
+      body.tool-bridge #bridge-queue-panel { padding: 6px; }
+      body.tool-bridge #bridge-queue-panel .card-body > div { margin-top: 0 !important; }
+      #quick-actions { left: 6px; right: 6px; transform: none; justify-content: space-between; bottom: 6px; }
+      #quick-actions .hud-btn { flex: 1; }
+      #steer-drawer { top: 6px; left: 6px; right: 6px; bottom: 6px; width: auto; }
+      #steer-drawer.hidden { transform: translateY(110%); }
+      .modal-shell { padding: 18px 16px; }
+      .modal-title { font-size: 24px; }
+      .atlas-map-stage { height: 280px; }
+      .atlas-node-btn { font-size: var(--fs-xs); padding: 4px 9px; max-width: 132px; overflow: hidden; text-overflow: ellipsis; }
+      #event-banner { top: 132px; bottom: auto; border-radius: 12px; font-size: var(--fs-sm); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; }
     }
   </style>
 </head>
 <body>
   <div id="viewport">
     <canvas id="sky-canvas" class="layer-canvas"></canvas>
-    <canvas id="world-canvas" class="layer-canvas"></canvas>
+    <canvas id="world-canvas" class="layer-canvas" aria-label="Game map"></canvas>
     <canvas id="fx-webgl-canvas" class="layer-canvas" style="z-index: 3; pointer-events: none;"></canvas>
 
-    <!-- Top HUD -->
+    <!-- Top bar: who/where, resources, menus -->
     <header id="top-hud">
       <div class="brand-block">
         <div>
           <div class="brand-title">⚡ DRIFTSPIRE</div>
-          <div class="brand-sub" id="hud-subtitle">Squall Sky Archipelago • ECS + Dual Isometric + WebGL2 Engine</div>
+          <div class="brand-sub" id="hud-subtitle">Connect the islands, stun the rival Warden and bind it at your Altar.</div>
         </div>
       </div>
 
-      <div class="hud-stats">
-        <div class="stat-pill">
-          <span class="stat-label">Aether Shards</span>
+      <div class="hud-stats" role="group" aria-label="Your resources">
+        <div class="stat-pill primary" data-tip="&lt;strong&gt;Aether Shards&lt;/strong&gt; — your money. Haulers collect them from glowing vents. Everything you build costs shards.">
+          <span class="stat-icon">💎</span>
+          <span class="stat-label">Shards</span>
           <span class="stat-value" id="hud-crystals">750</span>
         </div>
-        <div class="stat-pill">
-          <span class="stat-label">Aspect</span>
+        <div class="stat-pill" data-tip="&lt;strong&gt;Your faction&lt;/strong&gt; — decides your towers, aircraft and spell. Change it on the title screen or the campaign map.">
+          <span class="stat-icon">🛡️</span>
+          <span class="stat-label">Faction</span>
           <span class="stat-value" id="hud-faction">STONE</span>
         </div>
-        <div class="stat-pill">
-          <span class="stat-label">Power Grid</span>
+        <div class="stat-pill" data-tip="&lt;strong&gt;Powered buildings&lt;/strong&gt; — powered / total. Build a Generator (2) near Towers and Workshops so they work.">
+          <span class="stat-icon">⚡</span>
+          <span class="stat-label">Powered</span>
           <span class="stat-value" id="hud-energy">0 / 0</span>
         </div>
-        <div class="stat-pill">
+        <div class="stat-pill" data-tip="&lt;strong&gt;Haulers&lt;/strong&gt; — workers that gather shards. Build a Workshop (3) to get more.">
+          <span class="stat-icon">⛏️</span>
           <span class="stat-label">Haulers</span>
           <span class="stat-value" id="hud-haulers">1</span>
         </div>
-        <div class="stat-pill">
-          <span class="stat-label">Aerial</span>
+        <div class="stat-pill" data-tip="&lt;strong&gt;Aircraft&lt;/strong&gt; — your flying siege units. Launch one with 8.">
+          <span class="stat-icon">🦅</span>
+          <span class="stat-label">Aircraft</span>
           <span class="stat-value" id="hud-aerial">0</span>
         </div>
-        <div class="stat-pill">
+        <div class="stat-pill" data-tip="&lt;strong&gt;Bindings&lt;/strong&gt; — rival Wardens bound at your Altar. Binding one wins the mission and unlocks new tech.">
+          <span class="stat-icon">🔗</span>
           <span class="stat-label">Bindings</span>
           <span class="stat-value" id="hud-bindings">0</span>
         </div>
       </div>
 
       <div class="hud-actions">
-        <button class="hud-btn" id="btn-open-title" title="Open Driftspire Title Screen">🏛️ Title</button>
-        <button class="hud-btn" id="btn-open-atlas" style="border-color:#38bdf8;color:#7dd3fc;" title="Open Squall Atlas Campaign &amp; Relic Loadout [O]">🗺️ Squall Atlas</button>
-        <button class="hud-btn" id="btn-declutter-hud" title="Collapse / Restore Secondary HUD Drawers [H]">📐 Compact HUD</button>
-        <button class="hud-btn" id="btn-center-camera" title="Center Camera on Warden [Space]">Center [Space]</button>
-        <button class="hud-btn" id="btn-capture-warden" title="Dispatch Transport to Capture Stunned Enemy Warden [C]">Capture [C]</button>
-        <span id="gate-status-pill" style="font-size:11px;font-weight:700;padding:4px 8px;border-radius:6px;background:rgba(245,158,11,0.2);color:#fbbf24;border:1px solid rgba(245,158,11,0.4);">⏸ AWAITING GATE P18 APPROVAL</span>
-        <button class="hud-btn" id="btn-approve-gate" style="border-color:#34d399;color:#34d399;" title="Approve Current Gate">✓ Approve</button>
-        <button class="hud-btn active" id="btn-toggle-steer-drawer">🧭 Steer [<span id="hud-gate-badge">P18</span>]</button>
+        <button class="hud-btn accent keep-text" id="btn-open-atlas" data-tip="&lt;strong&gt;Campaign map&lt;/strong&gt; — pick your next mission, equip relics and spend upgrade points." aria-label="Campaign map"><span>🗺️</span><span class="btn-text">Map</span><kbd>O</kbd></button>
+        <button class="hud-btn icon-btn" id="btn-open-help" data-tip="&lt;strong&gt;How to play&lt;/strong&gt; — goal, steps and controls." aria-label="How to play"><span>❔</span><span class="btn-text">Help</span></button>
+        <button class="hud-btn icon-btn" id="btn-toggle-steer-drawer" data-tip="&lt;strong&gt;Settings&lt;/strong&gt; — difficulty, sound, graphics and save/load." aria-label="Settings"><span>⚙️</span><span class="btn-text">Settings</span><span class="dev-only">[<span id="hud-gate-badge">P18</span>]</span></button>
+        <button class="hud-btn icon-btn" id="btn-open-title" data-tip="&lt;strong&gt;Main menu&lt;/strong&gt; — back to the title screen." aria-label="Main menu"><span>☰</span><span class="btn-text">Menu</span></button>
+        <span id="gate-status-pill" class="dev-only">⏸ AWAITING GATE P18 APPROVAL</span>
+        <button class="hud-btn dev-only" id="btn-approve-gate" style="border-color:#34d399;color:#34d399;" title="Developer: approve current build gate">✓ Approve</button>
       </div>
     </header>
 
-    <div id="event-banner" class="hidden">Welcome to Squall</div>
+    <div id="event-banner" class="hidden" role="status" aria-live="polite">Welcome to Squall</div>
 
-    <!-- Left Dock (Decluttered Collapsible Drawers) -->
-    <aside id="left-dock" style="overflow-y:auto;">
+    <!-- Left dock -->
+    <aside id="left-dock" aria-label="Build and objectives">
       <div class="dock-card" id="tutorial-step-bar" data-drawer="tutorial">
         <div class="card-header">
-          <span>🎓 Tutorial Coach</span>
+          <span>🎓 Next step</span>
           <div style="display:flex;align-items:center;gap:6px;">
-            <span id="tutorial-progress-badge">🎓 STEP 1/5</span>
-            <button class="drawer-collapse-btn" data-drawer-toggle="tutorial" title="Toggle Tutorial Drawer">▾</button>
+            <span id="tutorial-progress-badge" class="muted">0 of 5 done</span>
+            <button class="drawer-collapse-btn" data-drawer-toggle="tutorial" title="Show / hide" aria-label="Show or hide next step">▾</button>
           </div>
         </div>
         <div class="card-body">
-          <div id="tutorial-step-title" style="font-size:12px;font-weight:700;color:#fde68a;margin-bottom:3px;">
-            Step 1: Select &amp; Rotate a Bridge Piece
-          </div>
-          <div id="tutorial-step-instruction" style="font-size:11px;color:var(--text-dim);line-height:1.35;margin-bottom:6px;">
-            Select the Bridge tool [1] and press [R] (or click Rotate) to orient your polyomino bridge segment.
-          </div>
-          <div id="tutorial-step-pills" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
-        </div>
-      </div>
-
-      <div class="dock-card" id="bridge-queue-panel" data-drawer="bridgeQueue">
-        <div class="card-header">
-          <span>🧩 Bridge Polyomino Queue</span>
-          <div style="display:flex;align-items:center;gap:6px;">
-            <span id="bridge-rot-label">Rot: 0°</span>
-            <button class="drawer-collapse-btn" data-drawer-toggle="bridgeQueue" title="Toggle Bridge Queue">▾</button>
-          </div>
-        </div>
-        <div class="card-body">
-          <canvas id="bridge-preview-canvas" width="240" height="76" style="width:100%;height:76px;background:#070b16;border-radius:6px;border:1px solid rgba(148,163,184,0.2);"></canvas>
-          <div style="display:flex;gap:6px;margin-top:8px;">
-            <button class="hud-btn" id="btn-rotate-bridge" style="flex:1;">Rotate [R]</button>
-            <button class="hud-btn" id="btn-reroll-bridge" style="flex:1;">Cycle Piece [Tab]</button>
-          </div>
+          <div id="tutorial-step-title">Pick a bridge piece and turn it</div>
+          <div id="tutorial-step-instruction">Press 1 (or click Bridge), then press R or click Rotate to turn the piece.</div>
+          <div id="tutorial-step-pills"></div>
         </div>
       </div>
 
       <div class="dock-card" id="build-command-panel" data-drawer="buildCommand">
         <div class="card-header">
-          <span>🏰 Build &amp; Command</span>
+          <span>🏗️ Build &amp; act</span>
           <div style="display:flex;align-items:center;gap:6px;">
-            <span id="active-tool-label">BRIDGE</span>
-            <button class="drawer-collapse-btn" data-drawer-toggle="buildCommand" title="Toggle Build Palette">▾</button>
+            <span class="muted">Using: <span id="active-tool-label" style="color:#f8fafc;">Bridge</span></span>
+            <button class="drawer-collapse-btn" data-drawer-toggle="buildCommand" title="Show / hide" aria-label="Show or hide build tools">▾</button>
           </div>
         </div>
         <div class="card-body">
           <div class="tool-grid" id="tool-palette">
-            <button class="tool-btn active" data-tool="bridge">
-              <span>[1] Bridge Segment</span>
-              <span class="tool-cost">20 💎</span>
+            <button class="tool-btn active" data-tool="bridge" data-cost="20" data-tip="&lt;strong&gt;Bridge&lt;/strong&gt; — links islands so your Warden and Haulers can cross. Place it touching an island edge or another bridge; loose pieces crumble. R rotates, Tab picks the next piece.">
+              <span>🌉 Bridge</span><span class="tool-cost">20 💎</span><kbd>1</kbd>
             </button>
-            <button class="tool-btn" data-tool="generator">
-              <span>[2] Aether Generator</span>
-              <span class="tool-cost">100 💎</span>
+            <button class="tool-btn" data-tool="generator" data-cost="100" data-tip="&lt;strong&gt;Generator&lt;/strong&gt; — powers nearby buildings. Towers, shields and Workshops only work when powered.">
+              <span>⚡ Generator</span><span class="tool-cost">100 💎</span><kbd>2</kbd>
             </button>
-            <button class="tool-btn" data-tool="workshop">
-              <span>[3] Workshop (+Hauler)</span>
-              <span class="tool-cost">150 💎</span>
+            <button class="tool-btn" data-tool="workshop" data-cost="150" data-tip="&lt;strong&gt;Workshop&lt;/strong&gt; — makes an extra Hauler that gathers shards for you.">
+              <span>⛏️ Workshop</span><span class="tool-cost">150 💎</span><kbd>3</kbd>
             </button>
-            <button class="tool-btn" data-tool="tower">
-              <span>[4] Aspect Attack Tower</span>
-              <span class="tool-cost">140 💎</span>
+            <button class="tool-btn" data-tool="tower" data-cost="140" data-tip="&lt;strong&gt;Attack tower&lt;/strong&gt; — fires at enemies in range. Needs power. Press T to choose what it aims at.">
+              <span>🏹 Tower</span><span class="tool-cost">140 💎</span><kbd>4</kbd>
             </button>
-            <button class="tool-btn" data-tool="barricade">
-              <span>[5] Shield Barrier</span>
-              <span class="tool-cost">90 💎</span>
+            <button class="tool-btn" data-tool="barricade" data-cost="90" data-tip="&lt;strong&gt;Shield&lt;/strong&gt; — protects nearby buildings and reduces damage they take.">
+              <span>🛡️ Shield</span><span class="tool-cost">90 💎</span><kbd>5</kbd>
             </button>
-            <button class="tool-btn" data-tool="altar">
-              <span>[6] Binding Altar</span>
-              <span class="tool-cost">220 💎</span>
+            <button class="tool-btn" data-tool="altar" data-cost="220" data-tip="&lt;strong&gt;Binding Altar&lt;/strong&gt; — bring a captured rival Warden here to bind it. That wins the mission.">
+              <span>🔗 Altar</span><span class="tool-cost">220 💎</span><kbd>6</kbd>
             </button>
-            <button class="tool-btn" data-tool="outpost">
-              <span>[7] Outpost Relay</span>
-              <span class="tool-cost">80 💎</span>
+            <button class="tool-btn" data-tool="outpost" data-cost="80" data-tip="&lt;strong&gt;Outpost&lt;/strong&gt; — keeps long bridges from crumbling and carries power across gaps.">
+              <span>📡 Outpost</span><span class="tool-cost">80 💎</span><kbd>7</kbd>
             </button>
-            <button class="tool-btn" data-tool="aerial" id="btn-spawn-aerial">
-              <span>🦅 [8] Basalt Barge</span>
-              <span class="tool-cost">160 💎</span>
+            <button class="tool-btn" data-tool="aerial" id="btn-spawn-aerial" data-cost="160" data-tip="&lt;strong&gt;Launch aircraft&lt;/strong&gt; — sends a flying siege unit straight across open sky. Launches as soon as you press it.">
+              <span>🦅 Aircraft</span><span class="tool-cost">160 💎</span><kbd>8</kbd>
             </button>
-            <button class="tool-btn" data-tool="warden">
-              <span>[P] Move Warden</span>
-              <span class="tool-cost">CMD</span>
+            <button class="tool-btn" data-tool="spell" id="btn-cast-spell" data-cost="120" data-tip="&lt;strong&gt;Faction spell&lt;/strong&gt; — your special power. Aim it at the rival Warden, then wait for it to recharge.">
+              <span>✨ Spell</span><span class="tool-cost">120 💎</span><kbd>F</kbd>
             </button>
-            <button class="tool-btn" data-tool="spell" id="btn-cast-spell">
-              <span>⚡ Cast Aspect Spell [F]</span>
-              <span class="tool-cost">120 💎</span>
+            <button class="tool-btn" data-tool="warden" data-tip="&lt;strong&gt;Move Warden&lt;/strong&gt; — click a tile to send your Warden there. Keep it safe: if it is captured you lose.">
+              <span>🚶 Move Warden</span><span class="tool-cost">free</span><kbd>P</kbd>
             </button>
-            <button class="tool-btn" data-tool="sculpt" id="btn-cycle-sculpt">
-              <span>🗺️ Sculpt Island [M]</span>
-              <span class="tool-cost" id="sculpt-brush-label">paint</span>
+            <button class="tool-btn wide" data-tool="sculpt" id="btn-cycle-sculpt" data-tip="&lt;strong&gt;Shape land&lt;/strong&gt; — map-editor brush. Click the button again to switch brush: add land, remove land, island edge, add vent, remove vent.">
+              <span>🪨 Shape land</span><span class="tool-cost" id="sculpt-brush-label">paint</span><kbd>M</kbd>
             </button>
           </div>
-          <div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(148,163,184,0.18);">
-            <button class="hud-btn" id="btn-cycle-target-priority" style="width:100%;" title="Cycle Tower Target Priority: Warden / Closest / Aerial [T]">
-              🎯 Tower Focus [T]: <span id="target-priority-label" style="color:#fde68a;">WARDEN</span>
-            </button>
-          </div>
+          <div class="active-tool-hint" id="active-tool-hint"><strong>Bridge:</strong> click next to an island edge to place. R rotates.</div>
         </div>
       </div>
 
       <div class="dock-card collapsed" id="tech-panel" data-drawer="techPanel">
         <div class="card-header">
-          <span>📜 Faction Tech</span>
+          <span>📜 Unlocked tech</span>
           <div style="display:flex;align-items:center;gap:6px;">
-            <span id="tech-tier-badge">Tier 1</span>
-            <button class="drawer-collapse-btn" data-drawer-toggle="techPanel" title="Toggle Tech Drawer">▸</button>
+            <span id="tech-tier-badge" class="muted">Tier 1</span>
+            <button class="drawer-collapse-btn" data-drawer-toggle="techPanel" title="Show / hide" aria-label="Show or hide unlocked tech">▸</button>
           </div>
         </div>
-        <div class="card-body" id="tech-list" style="font-size:12px;color:var(--text-dim);line-height:1.45;">
-          Binding captured enemy Wardens at an Altar unlocks higher-tier Aspect technologies.
+        <div class="card-body" id="tech-list" style="font-size:var(--fs-sm);color:var(--text-dim);line-height:1.45;">
+          Bind a rival Warden at your Altar to unlock stronger tech.
         </div>
       </div>
     </aside>
 
-    <!-- Bottom-Right Minimap & Tile Inspector -->
+    <!-- Bottom quick actions -->
+    <nav id="quick-actions" aria-label="Quick actions">
+      <button class="hud-btn" id="btn-center-camera" aria-label="Find my Warden" data-tip="&lt;strong&gt;Find my Warden&lt;/strong&gt; — moves the camera to your Warden."><span>📍</span><span class="btn-text">Find Warden</span><kbd>Space</kbd></button>
+      <button class="hud-btn" id="btn-capture-warden" aria-label="Capture stunned rival Warden" data-tip="&lt;strong&gt;Capture&lt;/strong&gt; — once the rival Warden is stunned, sends a transport to grab it and carry it to your Altar."><span>🪝</span><span class="btn-text">Capture</span><kbd>C</kbd></button>
+      <button class="hud-btn" id="btn-cycle-target-priority" aria-label="Change what towers aim at" data-tip="&lt;strong&gt;Tower aim&lt;/strong&gt; — what your towers shoot first: the rival Warden, the closest enemy, or aircraft."><span>🎯</span><span class="btn-text">Towers aim:</span> <span id="target-priority-label" style="color:#fde68a;">WARDEN</span><kbd>T</kbd></button>
+      <button class="hud-btn" id="btn-declutter-hud" aria-label="Hide or show side cards" data-tip="&lt;strong&gt;Hide / show tips&lt;/strong&gt; — folds the side cards away for a bigger view."><span>📐</span><span class="btn-text">Tidy view</span><kbd>H</kbd></button>
+    </nav>
+
+    <!-- Bottom-right: minimap + inspector -->
     <aside id="bottom-right-dock">
-      <div class="dock-card" id="radar-panel" data-drawer="radar">
+      <div class="dock-card" id="bridge-queue-panel" data-drawer="bridgeQueue">
         <div class="card-header">
-          <span>🗺️ Squall Radar</span>
+          <span>🧩 Bridge pieces</span>
           <div style="display:flex;align-items:center;gap:6px;">
-            <span id="topology-badge">HEX-ISO</span>
-            <button class="drawer-collapse-btn" data-drawer-toggle="radar" title="Toggle Radar">▾</button>
+            <span id="bridge-rot-label" class="muted">Rot: 0°</span>
+            <button class="drawer-collapse-btn" data-drawer-toggle="bridgeQueue" title="Show / hide" aria-label="Show or hide bridge pieces">▾</button>
           </div>
         </div>
         <div class="card-body">
-          <canvas id="minimap-canvas" width="224" height="140"></canvas>
+          <canvas id="bridge-preview-canvas" width="240" height="76" style="width:100%;height:76px;background:#070b16;border-radius:6px;border:1px solid rgba(148,163,184,0.2);" aria-label="Current and upcoming bridge pieces"></canvas>
+          <div style="display:flex;gap:6px;margin-top:8px;">
+            <button class="hud-btn" id="btn-rotate-bridge" style="flex:1;">↻ Rotate <kbd>R</kbd></button>
+            <button class="hud-btn" id="btn-reroll-bridge" style="flex:1;">⇥ Next piece <kbd>Tab</kbd></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="dock-card" id="radar-panel" data-drawer="radar">
+        <div class="card-header">
+          <span>🗺️ Minimap</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span id="topology-badge" class="dev-only muted">HEX-ISO</span>
+            <button class="drawer-collapse-btn" data-drawer-toggle="radar" title="Show / hide" aria-label="Show or hide minimap">▾</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <canvas id="minimap-canvas" width="224" height="140" aria-label="Minimap"></canvas>
         </div>
       </div>
       <div class="dock-card">
         <div class="card-header">
-          <span>🔍 Tile &amp; Entity Inspector</span>
-          <span id="cursor-coords">(0, 0)</span>
+          <span>🔍 What's here</span>
+          <span id="cursor-coords" class="dev-only muted">(0, 0)</span>
         </div>
-        <div id="tile-inspector">Hover any floating island tile, aether vent, or bridge segment.</div>
+        <div id="tile-inspector">Point at any tile, vent or bridge to see what it is.</div>
       </div>
     </aside>
 
-    <!-- Right Slide-Out Gate & Steer Continuity Drawer -->
-    <aside id="steer-drawer" class="hidden">
-      <div class="card-header" style="font-size:13px;">
-        <span>🧭 Gate &amp; Steer Continuity Engine</span>
-        <button class="hud-btn" id="btn-close-steer" style="padding:2px 8px;">✕</button>
+    <!-- Settings drawer (formerly "Gate & Steer") -->
+    <aside id="steer-drawer" class="hidden" aria-label="Settings">
+      <div class="card-header" style="font-size:var(--fs-lg);margin-bottom:0;">
+        <span>⚙️ Settings</span>
+        <button class="hud-btn icon-btn" id="btn-close-steer" aria-label="Close settings">✕</button>
       </div>
 
-      <div style="font-size:12px;line-height:1.4;color:var(--text-dim);">
-        <div><strong style="color:#fff;">Active Gate:</strong> <span id="drawer-gate-name">G11</span></div>
-        <div><strong style="color:#fff;">Completed Gates:</strong> <span id="drawer-completed-gates">None</span></div>
-      </div>
-
-      <div class="steer-field">
-        <label for="steer-scenario">Campaign / Skirmish Scenario (Act I &amp; Act II)</label>
-        <select id="steer-scenario">
-          <option value="mission_1_stone_haven">M1: Stone Haven Awakening (4 Isles)</option>
-          <option value="mission_2_tempest_crossing">M2: Tempest Crossing (5 Isles)</option>
-          <option value="mission_3_four_aspects">M3: Duel of the Four Aspects (6 Isles)</option>
-          <option value="mission_4_rimeveil_conflux">M4 [Act II]: Rimeveil Conflux (6 Isles, 2 AI)</option>
-          <option value="mission_5_vortex_gauntlet">M5 [Act II]: Vortex Gauntlet (7 Isles, 2 AI)</option>
-          <option value="mission_6_spire_of_dominion">M6 [Boss]: Spire of Dominion (8 Isles, Dual Binding)</option>
-        </select>
-      </div>
-
-      <div class="steer-field">
-        <label for="steer-ai-difficulty">AI Siege Planner Difficulty (Design §6.4)</label>
-        <select id="steer-ai-difficulty">
-          <option value="relaxed">Relaxed (Novice Sky)</option>
-          <option value="standard" selected>Standard (Squall Tactician)</option>
-          <option value="aggressive">Aggressive (Tempest Warlord)</option>
-        </select>
-      </div>
-
-      <div class="steer-field">
-        <label for="steer-topology">Grid Topology (Design §4.1–4.3)</label>
-        <select id="steer-topology">
-          <option value="hex-isometric">hex-isometric (6-way axial hex)</option>
-          <option value="square-isometric">square-isometric (4/8-way diamond)</option>
-        </select>
-      </div>
-
-      <div class="steer-field">
-        <label for="steer-faction">Elemental Aspect Faction (Design §2.1)</label>
-        <select id="steer-faction">
-          <option value="stone">Stone (Basalt Splash Artillery)</option>
-          <option value="wind">Wind (Rapid Aerial Crossbows &amp; Gusts)</option>
-          <option value="rain">Rain (Frost Shields &amp; Hail Cannons)</option>
-          <option value="thunder">Thunder (Chain Lightning Spires)</option>
-        </select>
-      </div>
-
-      <div class="steer-field">
-        <label for="steer-stabilize">Bridge Stabilize Time (seconds): <span id="lbl-stabilize">4.0</span>s</label>
-        <input type="range" id="steer-stabilize" min="1" max="10" step="0.5" value="4.0" />
-      </div>
-
-      <div class="steer-field">
-        <label for="steer-decay">Unconnected Bridge Decay (seconds): <span id="lbl-decay">16.0</span>s</label>
-        <input type="range" id="steer-decay" min="5" max="40" step="1" value="16.0" />
-      </div>
-
-      <div class="steer-field">
-        <label>
-          <input type="checkbox" id="steer-webgl" checked />
-          Enable WebGL2 Storm Shaders &amp; GPU Particles (Design §3.2)
-        </label>
-      </div>
-
-      <div class="steer-field">
-        <label for="steer-max-particles">GPU Particle Budget (Horizon G12): <span id="lbl-max-particles">20000</span></label>
-        <input type="range" id="steer-max-particles" min="10000" max="50000" step="5000" value="20000" />
-      </div>
-
-      <div class="steer-field">
-        <label>
-          <input type="checkbox" id="steer-particle-trails" checked />
-          GPU Particle Velocity Trails (Horizon G12)
-        </label>
-      </div>
-
-      <div class="steer-field">
-        <label for="steer-storm-intensity">Squall Storm Intensity (Horizon G13): <span id="lbl-storm-intensity">1.0</span>x</label>
-        <input type="range" id="steer-storm-intensity" min="0" max="2.0" step="0.1" value="1.0" />
-      </div>
-
-      <div class="steer-field">
-        <label>
-          <input type="checkbox" id="steer-storm-bloom" checked />
-          Multi-Pass Storm Bloom &amp; Lightning Corona (Horizon G13)
-        </label>
-      </div>
-
-      <div class="steer-field">
-        <label>
-          <input type="checkbox" id="steer-soft-ao" checked />
-          Soft Contact Shadows &amp; Ambient Occlusion (Horizon G14)
-        </label>
-      </div>
-
-      <div class="steer-field">
-        <label>
-          <input type="checkbox" id="steer-screen-shake" checked />
-          Screen-Shake &amp; Hit-Stop Combat Juice (Gate P16)
-        </label>
-      </div>
-
-      <div class="steer-field">
-        <label>
-          <input type="checkbox" id="steer-floating-numbers" checked />
-          Floating Damage &amp; Aether Shard Popups (Gate P16)
-        </label>
-      </div>
-
-      <div class="steer-field">
-        <label>
-          <input type="checkbox" id="steer-audio" checked />
-          Enable Sampled OGG Audio (Unmute)
-        </label>
-      </div>
-
-      <div class="steer-field">
-        <label for="steer-sfx-volume">Master SFX Volume: <span id="lbl-sfx-volume">75</span>%</label>
-        <input type="range" id="steer-sfx-volume" min="0" max="1" step="0.05" value="0.75" />
-      </div>
-
-      <div class="steer-field">
-        <label>
-          <input type="checkbox" id="steer-music" checked />
-          Adaptive Procedural Squall Music (Gate P17) • <span id="hud-music-state" style="color:#38bdf8;">CALM_BUILD</span>
-        </label>
-      </div>
-
-      <div class="steer-field">
-        <label for="steer-music-volume">Adaptive Music Volume: <span id="lbl-music-volume">45</span>%</label>
-        <input type="range" id="steer-music-volume" min="0" max="1" step="0.05" value="0.45" />
-      </div>
-
-      <div class="steer-field">
-        <label>
-          <input type="checkbox" id="steer-audio-bridge-stress" checked />
-          Bridge Stress &amp; Collapse Layers (Horizon G9)
-        </label>
-      </div>
-
-      <div class="steer-field">
-        <label>
-          <input type="checkbox" id="steer-audio-unit-layers" checked />
-          Unit Select / Hit / Death SFX (Horizon G10)
-        </label>
-      </div>
-
-      <div class="steer-field">
-        <label>
-          <input type="checkbox" id="steer-audio-idle-loops" checked />
-          Ambient Idle Loops: Generator / Barge / Hauler (Horizon G10)
-        </label>
-      </div>
-
-      <div class="steer-field">
-        <label>
-          <input type="checkbox" id="steer-audio-spatial" checked />
-          Spatial Stereo Pan &amp; Distance Attenuation (Horizon G11)
-        </label>
-      </div>
-
-      <div style="display:flex;flex-wrap:wrap;gap:6px;">
-        <button class="hud-btn" id="btn-steer-rebuild" style="border-color:#38bdf8;color:#38bdf8;flex:1;" title="Apply Steer &amp; Rebuild Active Scenario">↻ Rebuild</button>
-        <button class="hud-btn" id="room-sync-pill" style="border-color:#38bdf8;color:#7dd3fc;flex:1;" title="BroadcastChannel &amp; Lockstep Room Sync Status">🌐 Room Sync</button>
-        <button class="hud-btn" id="btn-save-checkpoint" style="border-color:#a78bfa;color:#c4b5fd;flex:1;" title="Save Deterministic World Snapshot Checkpoint">💾 Save</button>
-        <button class="hud-btn" id="btn-restore-checkpoint" style="border-color:#f472b6;color:#f9a8d4;flex:1;" title="Restore Saved World Snapshot Checkpoint">⏪ Restore</button>
-      </div>
-
-      <div class="steer-field">
-        <label>Persist via CLI (`scripts/gate.py steer`):</label>
-        <div class="cli-box" id="steer-cli-preview">python3 scripts/gate.py steer --set gridTopology=hex-isometric</div>
-      </div>
-
-      <div class="steer-field">
-        <label>Deterministic Lockstep Command Tail (Design §8/§9):</label>
-        <div class="cli-box" id="lockstep-log-preview" style="max-height:96px;overflow-y:auto;">[Tick 0] World initialized</div>
-      </div>
-    </aside>
-
-    <!-- P15: Driftspire Title Screen Overlay -->
-    <div id="title-screen-modal" class="modal-backdrop">
-      <div class="modal-shell" style="max-width:640px;text-align:center;">
-        <div style="font-size:12px;font-weight:700;letter-spacing:0.18em;color:#38bdf8;text-transform:uppercase;margin-bottom:6px;">
-          Warring Elemental Sky-Archipelagos
-        </div>
-        <h1 style="margin:0 0 8px 0;font-size:38px;letter-spacing:0.06em;color:#f8fafc;">⚡ DRIFTSPIRE</h1>
-        <p style="margin:0 auto 18px auto;max-width:480px;font-size:13px;line-height:1.55;color:var(--text-dim);">
-          Span the Squall void with polyomino bridges, channel Aether to Aspect towers, command aerial siege craft, and bind rival Wardens at your Altar.
-        </p>
-
-        <div style="display:inline-flex;align-items:center;gap:10px;padding:6px 14px;border-radius:999px;background:rgba(15,23,42,0.85);border:1px solid rgba(56,189,248,0.28);font-size:12px;margin-bottom:18px;">
-          <span>👑 Warden Rank: <strong id="title-warden-rank" style="color:#fde047;">Initiate</strong></span>
-          <span>•</span>
-          <span>Choose Patron Aspect:</span>
-          <select id="title-faction-select" style="background:#0f172a;color:#f8fafc;border:1px solid rgba(148,163,184,0.35);border-radius:6px;padding:3px 8px;font-size:12px;">
-            <option value="stone">Order of Stone</option>
-            <option value="wind">Heralds of Wind</option>
-            <option value="rain">Keepers of Rain</option>
-            <option value="thunder">Lords of Thunder</option>
+      <section class="settings-section" style="border-top:none;padding-top:0;">
+        <h3>Game</h3>
+        <div class="steer-field">
+          <label for="steer-scenario">Map / mission</label>
+          <select id="steer-scenario">
+            <option value="mission_1_stone_haven">1 · Stone Haven Awakening — 4 islands</option>
+            <option value="mission_2_tempest_crossing">2 · Tempest Crossing — 5 islands</option>
+            <option value="mission_3_four_aspects">3 · Duel of the Four Aspects — 6 islands</option>
+            <option value="mission_4_rimeveil_conflux">4 · Rimeveil Conflux — 6 islands, 2 rivals</option>
+            <option value="mission_5_vortex_gauntlet">5 · Vortex Gauntlet — 7 islands, 2 rivals</option>
+            <option value="mission_6_spire_of_dominion">6 · Spire of Dominion (boss) — 8 islands</option>
           </select>
         </div>
+        <div class="steer-field">
+          <label for="steer-ai-difficulty">Opponent difficulty</label>
+          <select id="steer-ai-difficulty">
+            <option value="relaxed">Easy</option>
+            <option value="standard" selected>Normal</option>
+            <option value="aggressive">Hard</option>
+          </select>
+        </div>
+        <div class="steer-field">
+          <label for="steer-faction">Faction</label>
+          <select id="steer-faction">
+            <option value="stone">Stone — heavy splash artillery</option>
+            <option value="wind">Wind — fast crossbows and gusts</option>
+            <option value="rain">Rain — frost shields and hail</option>
+            <option value="thunder">Thunder — chain lightning</option>
+          </select>
+        </div>
+        <div class="steer-field">
+          <label for="steer-topology">Map tiles</label>
+          <select id="steer-topology">
+            <option value="hex-isometric">Hexagons (6 neighbours)</option>
+            <option value="square-isometric">Squares (4 neighbours)</option>
+          </select>
+        </div>
+        <div class="button-row">
+          <button class="hud-btn accent" id="btn-steer-rebuild" data-tip="Restart the current map using the options above.">↻ Apply &amp; restart map</button>
+        </div>
+        <div class="button-row">
+          <button class="hud-btn" id="btn-save-checkpoint" data-tip="Save the current battle so you can come back to this moment.">💾 Save checkpoint</button>
+          <button class="hud-btn" id="btn-restore-checkpoint" data-tip="Go back to your last saved checkpoint.">⏪ Load checkpoint</button>
+        </div>
+      </section>
 
-        <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:12px;">
-          <button id="btn-title-atlas" class="cta-primary">🗺️ Campaign — Squall Atlas</button>
-          <button id="btn-title-skirmish" class="hud-btn" style="padding:9px 18px;font-size:13px;">⚔️ Quick Skirmish</button>
-          <button id="btn-title-resume" class="hud-btn" style="padding:9px 16px;font-size:13px;">▶ Enter Live Haven</button>
+      <section class="settings-section">
+        <h3>Sound</h3>
+        <div class="steer-field">
+          <label class="check"><input type="checkbox" id="steer-audio" checked /> Sound effects on</label>
+        </div>
+        <div class="steer-field">
+          <label for="steer-sfx-volume">Effects volume: <span id="lbl-sfx-volume">75</span>%</label>
+          <input type="range" id="steer-sfx-volume" min="0" max="1" step="0.05" value="0.75" />
+        </div>
+        <div class="steer-field">
+          <label class="check"><input type="checkbox" id="steer-music" checked /> Music on <span class="dev-only hint">· <span id="hud-music-state" style="color:#38bdf8;">CALM_BUILD</span></span></label>
+        </div>
+        <div class="steer-field">
+          <label for="steer-music-volume">Music volume: <span id="lbl-music-volume">45</span>%</label>
+          <input type="range" id="steer-music-volume" min="0" max="1" step="0.05" value="0.45" />
+        </div>
+        <details class="settings-section" style="border-top:none;padding-top:0;">
+          <summary>More sound options</summary>
+          <div class="steer-field"><label class="check"><input type="checkbox" id="steer-audio-bridge-stress" checked /> Bridge creak &amp; collapse sounds</label></div>
+          <div class="steer-field"><label class="check"><input type="checkbox" id="steer-audio-unit-layers" checked /> Unit select / hit sounds</label></div>
+          <div class="steer-field"><label class="check"><input type="checkbox" id="steer-audio-idle-loops" checked /> Background machine hum</label></div>
+          <div class="steer-field"><label class="check"><input type="checkbox" id="steer-audio-spatial" checked /> 3D stereo positioning</label></div>
+        </details>
+      </section>
+
+      <section class="settings-section">
+        <h3>Graphics &amp; effects</h3>
+        <div class="steer-field"><label class="check"><input type="checkbox" id="steer-screen-shake" checked /> Screen shake on hits</label></div>
+        <div class="steer-field"><label class="check"><input type="checkbox" id="steer-floating-numbers" checked /> Show damage &amp; shard numbers</label></div>
+        <div class="steer-field">
+          <label for="steer-storm-intensity">Storm strength: <span id="lbl-storm-intensity">1.0</span>×</label>
+          <input type="range" id="steer-storm-intensity" min="0" max="2.0" step="0.1" value="1.0" />
+        </div>
+        <details class="settings-section" style="border-top:none;padding-top:0;">
+          <summary>Performance options</summary>
+          <div class="steer-field"><label class="check"><input type="checkbox" id="steer-webgl" checked /> Storm shaders &amp; particles <span class="hint">(turn off on slow devices)</span></label></div>
+          <div class="steer-field">
+            <label for="steer-max-particles">Particle count: <span id="lbl-max-particles">20000</span></label>
+            <input type="range" id="steer-max-particles" min="10000" max="50000" step="5000" value="20000" />
+          </div>
+          <div class="steer-field"><label class="check"><input type="checkbox" id="steer-particle-trails" checked /> Particle trails</label></div>
+          <div class="steer-field"><label class="check"><input type="checkbox" id="steer-storm-bloom" checked /> Lightning glow</label></div>
+          <div class="steer-field"><label class="check"><input type="checkbox" id="steer-soft-ao" checked /> Soft shadows</label></div>
+        </details>
+      </section>
+
+      <details class="settings-section">
+        <summary>Advanced tuning</summary>
+        <div class="steer-field">
+          <label for="steer-stabilize">Time for a new bridge to settle: <span id="lbl-stabilize">4.0</span>s</label>
+          <input type="range" id="steer-stabilize" min="1" max="10" step="0.5" value="4.0" />
+        </div>
+        <div class="steer-field">
+          <label for="steer-decay">Time before a loose bridge crumbles: <span id="lbl-decay">16.0</span>s</label>
+          <input type="range" id="steer-decay" min="5" max="40" step="1" value="16.0" />
+        </div>
+        <span class="hint" style="font-size:var(--fs-xs);color:var(--text-faint);">Press “Apply &amp; restart map” to use new values.</span>
+      </details>
+
+      <!-- Developer-only build-pipeline info (visible with ?dev=1) -->
+      <section class="settings-section dev-only">
+        <h3>Developer</h3>
+        <div style="font-size:var(--fs-sm);line-height:1.45;color:var(--text-dim);">
+          <div><strong style="color:#fff;">Active Gate:</strong> <span id="drawer-gate-name">G11</span></div>
+          <div><strong style="color:#fff;">Completed Gates:</strong> <span id="drawer-completed-gates">None</span></div>
+        </div>
+        <div class="button-row">
+          <button class="hud-btn" id="room-sync-pill" title="BroadcastChannel &amp; Lockstep Room Sync Status">🌐 Room Sync</button>
+        </div>
+        <div class="steer-field">
+          <label>Persist via CLI:</label>
+          <div class="cli-box" id="steer-cli-preview">python3 scripts/gate.py steer --set gridTopology=hex-isometric</div>
+        </div>
+        <div class="steer-field">
+          <label>Lockstep command tail:</label>
+          <div class="cli-box" id="lockstep-log-preview" style="max-height:96px;overflow-y:auto;">[Tick 0] World initialized</div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Title screen -->
+    <div id="title-screen-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="title-heading">
+      <div class="modal-shell" style="max-width:640px;text-align:center;">
+        <div class="kicker">A sky-island strategy game</div>
+        <h1 id="title-heading" style="margin:6px 0 10px 0;font-size:44px;letter-spacing:0.06em;color:#f8fafc;">⚡ DRIFTSPIRE</h1>
+        <p class="modal-lead">
+          Build bridges between floating islands, power up towers, stun the rival Warden — then capture it and bind it at your Altar to win.
+        </p>
+
+        <div class="field-inline" style="margin-bottom:20px;">
+          <label for="title-faction-select">Your faction</label>
+          <select id="title-faction-select" class="select-lg">
+            <option value="stone">Order of Stone — heavy artillery</option>
+            <option value="wind">Heralds of Wind — fast and agile</option>
+            <option value="rain">Keepers of Rain — shields and frost</option>
+            <option value="thunder">Lords of Thunder — chain lightning</option>
+          </select>
+          <span style="font-size:var(--fs-sm);color:var(--text-dim);">Rank: <strong id="title-warden-rank" style="color:#fde047;">Initiate</strong></span>
+        </div>
+
+        <div style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+          <button id="btn-title-atlas" class="cta-primary" style="min-width:280px;">▶ Play campaign</button>
+          <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;">
+            <button id="btn-title-skirmish" class="hud-btn btn-lg" data-tip="Jump straight into a battle on the selected map — no unlocks needed.">⚔️ Quick battle</button>
+            <button id="btn-title-help" class="hud-btn btn-lg" data-open-help>❔ How to play</button>
+            <button id="btn-title-resume" class="hud-btn btn-lg" data-tip="Close this menu and keep playing the map behind it.">↩ Continue</button>
+          </div>
         </div>
       </div>
     </div>
 
-    <!-- P15: Interactive Squall Atlas Overworld & Relic Loadout Picker Modal -->
-    <div id="squall-atlas-modal" class="modal-backdrop hidden">
+    <!-- Campaign map -->
+    <div id="squall-atlas-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="atlas-heading">
       <div class="modal-shell">
         <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;">
           <div>
-            <div style="font-size:11px;font-weight:700;letter-spacing:0.12em;color:#38bdf8;text-transform:uppercase;">Campaign Overworld &amp; Loadout</div>
-            <h2 style="margin:2px 0 0 0;font-size:20px;color:#f8fafc;">🗺️ The Squall Atlas</h2>
+            <div class="kicker">Campaign</div>
+            <h2 id="atlas-heading" style="margin:2px 0 0 0;font-size:var(--fs-xl);color:#f8fafc;">🗺️ The Squall Atlas</h2>
           </div>
-          <div style="display:flex;align-items:center;gap:10px;font-size:12px;">
-            <span class="stat-pill">👑 <strong id="atlas-rank-badge" style="color:#fde047;">Initiate</strong> (<span id="atlas-xp-badge">0</span> XP)</span>
-            <span class="stat-pill">📘 Knowledge: <strong id="atlas-kp-badge" style="color:#38bdf8;">1</strong> KP</span>
-            <button class="hud-btn" id="btn-atlas-close">✕ Resume Match</button>
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:var(--fs-sm);">
+            <span class="stat-pill" data-tip="Your rank goes up as you earn XP from missions.">👑 <strong id="atlas-rank-badge" style="color:#fde047;">Initiate</strong> · <span id="atlas-xp-badge">0</span> XP</span>
+            <span class="stat-pill" data-tip="Upgrade points. Spend them on Upgrades below.">📘 <strong id="atlas-kp-badge" style="color:#7dd3fc;">1</strong> upgrade pts</span>
+            <button class="hud-btn" id="btn-atlas-close">✕ Close</button>
           </div>
         </div>
 
-        <!-- Interactive Archipelago Node Map -->
         <div class="atlas-map-stage" id="atlas-map-stage">
           <svg id="atlas-route-svg" width="100%" height="100%" style="position:absolute;inset:0;pointer-events:none;"></svg>
           <div id="atlas-region-nodes"></div>
         </div>
+        <div class="atlas-legend">
+          <span>⚡ Ready to play</span><span>✓ Completed</span><span>🔒 Locked — finish the mission before it</span><span>Click a mission to see its briefing.</span>
+        </div>
 
-        <!-- Mission Briefing + Relic Loadout + Knowledge Tree Grid -->
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-bottom:14px;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:14px;margin-bottom:14px;">
           <div class="dock-card">
             <div class="card-header">
-              <span>🎯 Selected Isle Briefing</span>
-              <span id="atlas-mission-lock-badge" style="color:#34d399;">UNLOCKED</span>
+              <span>🎯 Mission briefing</span>
+              <span id="atlas-mission-lock-badge" style="color:#6ee7b7;">UNLOCKED</span>
             </div>
-            <div id="atlas-mission-title" style="font-size:14px;font-weight:700;color:#f8fafc;margin-bottom:4px;">Mission 1: Stone Haven Awakening</div>
-            <div id="atlas-mission-objective" style="font-size:12px;color:var(--text-dim);line-height:1.45;margin-bottom:8px;"></div>
-            <div id="atlas-mission-rewards" style="font-size:11px;color:#fde68a;margin-bottom:10px;"></div>
-            <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;">
-              <label for="atlas-faction-select" style="color:var(--text-dim);font-weight:600;">Deployment Aspect:</label>
-              <select id="atlas-faction-select" style="background:#0f172a;color:#f8fafc;border:1px solid rgba(148,163,184,0.35);border-radius:6px;padding:4px 8px;font-size:12px;">
+            <div id="atlas-mission-title" style="font-size:var(--fs-lg);font-weight:800;color:#f8fafc;margin-bottom:6px;">Mission 1: Stone Haven Awakening</div>
+            <div id="atlas-mission-objective" style="font-size:var(--fs-sm);color:var(--text-dim);line-height:1.5;margin-bottom:8px;"></div>
+            <div id="atlas-mission-rewards" style="font-size:var(--fs-sm);color:#fde68a;margin-bottom:12px;"></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:var(--fs-sm);">
+              <label for="atlas-faction-select" style="color:var(--text-dim);font-weight:650;">Your faction</label>
+              <select id="atlas-faction-select" class="select-lg">
                 <option value="stone">Order of Stone</option>
                 <option value="wind">Heralds of Wind</option>
                 <option value="rain">Keepers of Rain</option>
@@ -936,54 +852,87 @@
 
           <div class="dock-card">
             <div class="card-header">
-              <span>🏺 Relic Loadout (Max 2)</span>
-              <span id="atlas-equipped-count">0 / 2</span>
+              <span>🏺 Relics</span>
+              <span class="muted">Equipped <span id="atlas-equipped-count">0 / 2</span></span>
             </div>
-            <div id="atlas-relic-list" style="display:flex;flex-direction:column;gap:6px;max-height:175px;overflow-y:auto;"></div>
+            <div class="card-sub" style="margin:-4px 0 8px;">Win missions to find relics. Equip up to 2.</div>
+            <div id="atlas-relic-list" style="display:flex;flex-direction:column;gap:6px;max-height:190px;overflow-y:auto;"></div>
           </div>
 
           <div class="dock-card">
             <div class="card-header">
-              <span>📘 Knowledge Tree</span>
-              <span>Passives</span>
+              <span>📘 Upgrades</span>
+              <span class="muted">Permanent bonuses</span>
             </div>
-            <div id="atlas-knowledge-list" style="display:flex;flex-direction:column;gap:6px;max-height:175px;overflow-y:auto;"></div>
+            <div class="card-sub" style="margin:-4px 0 8px;">Spend upgrade points earned from missions.</div>
+            <div id="atlas-knowledge-list" style="display:flex;flex-direction:column;gap:6px;max-height:190px;overflow-y:auto;"></div>
           </div>
         </div>
 
-        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding-top:10px;border-top:1px solid rgba(148,163,184,0.2);">
-          <div id="atlas-bonus-summary" style="font-size:12px;color:#7dd3fc;">
-            Active Loadout Bonuses: +0 Shards • +0 Structure HP • +0.00 Speed
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding-top:12px;border-top:1px solid rgba(148,163,184,0.22);">
+          <div id="atlas-bonus-summary" style="font-size:var(--fs-sm);color:#7dd3fc;flex:1 1 300px;">
+            Your bonuses: none yet
           </div>
-          <div style="display:flex;gap:8px;">
-            <button class="hud-btn" id="btn-atlas-skirmish" title="Launch any scenario in Skirmish mode without campaign locks">⚔️ Skirmish Launch</button>
-            <button class="cta-primary" id="btn-atlas-deploy">🚀 Deploy to Selected Isle</button>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button class="hud-btn btn-lg" id="btn-atlas-skirmish" data-tip="Play the selected mission as a practice battle, even if it is still locked. Does not count for the campaign.">⚔️ Practice battle</button>
+            <button class="cta-primary" id="btn-atlas-deploy">▶ Start mission</button>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- P15: Victory / Defeat End-of-Match Summary Modal -->
-    <div id="match-result-modal" class="modal-backdrop hidden">
-      <div class="modal-shell" style="max-width:600px;">
-        <div style="text-align:center;margin-bottom:14px;">
-          <div id="match-result-kicker" style="font-size:12px;font-weight:700;letter-spacing:0.14em;color:#34d399;text-transform:uppercase;">Altar Binding Complete</div>
-          <h2 id="match-result-title" style="margin:4px 0;font-size:28px;color:#f8fafc;">🏆 VICTORY IN THE SQUALL</h2>
-          <div id="match-result-subtitle" style="font-size:13px;color:var(--text-dim);">Mission 1: Stone Haven Awakening</div>
+    <!-- Victory / defeat -->
+    <div id="match-result-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="match-result-title">
+      <div class="modal-shell" style="max-width:620px;">
+        <div style="text-align:center;margin-bottom:16px;">
+          <div id="match-result-kicker" class="kicker" style="color:#6ee7b7;">Altar Binding Complete</div>
+          <h2 id="match-result-title" class="modal-title">🏆 VICTORY IN THE SQUALL</h2>
+          <div id="match-result-subtitle" style="font-size:var(--fs-md);color:var(--text-dim);">Mission 1: Stone Haven Awakening</div>
         </div>
 
-        <div id="match-result-stats" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;"></div>
+        <div id="match-result-stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:14px;"></div>
 
-        <div id="match-result-rewards" class="dock-card" style="margin-bottom:16px;font-size:12px;line-height:1.5;"></div>
+        <div id="match-result-rewards" class="dock-card" style="margin-bottom:18px;font-size:var(--fs-sm);line-height:1.55;"></div>
 
         <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;">
-          <button id="btn-result-next" class="cta-primary">⏭️ Next Campaign Isle</button>
-          <button id="btn-result-atlas" class="hud-btn" style="padding:8px 14px;">🗺️ Squall Atlas</button>
-          <button id="btn-result-retry" class="hud-btn" style="padding:8px 14px;">↻ Retry Isle</button>
-          <button id="btn-result-dismiss" class="hud-btn" style="padding:8px 14px;">👁️ Inspect Map</button>
+          <button id="btn-result-next" class="cta-primary">▶ Next mission</button>
+          <button id="btn-result-retry" class="hud-btn btn-lg">↻ Play again</button>
+          <button id="btn-result-atlas" class="hud-btn btn-lg">🗺️ Campaign map</button>
+          <button id="btn-result-dismiss" class="hud-btn btn-lg">👁️ Look at the battlefield</button>
         </div>
       </div>
     </div>
+
+    <!-- How to play (shown once on first play, reopen with ❔ or ?) -->
+    <div id="howto-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="howto-heading">
+      <div class="modal-shell" style="max-width:900px;text-align:center;">
+        <div class="kicker">How to play</div>
+        <h2 id="howto-heading" class="modal-title">Win by binding the rival Warden</h2>
+        <p class="modal-lead" style="margin-bottom:0;">Each side has a <strong style="color:#f8fafc;">Warden</strong>. Stun theirs, capture it, and bind it at your Altar. Keep yours safe.</p>
+
+        <div class="howto-grid">
+          <div class="howto-step"><span class="num">1</span><h4>🌉 Bridge the gaps</h4><p>Press <kbd>1</kbd>, turn the piece with <kbd>R</kbd>, click next to an island edge. Loose pieces crumble.</p></div>
+          <div class="howto-step"><span class="num">2</span><h4>💎 Gather shards</h4><p>Haulers collect shards from glowing vents. Build a Workshop <kbd>3</kbd> for more Haulers.</p></div>
+          <div class="howto-step"><span class="num">3</span><h4>⚡ Power &amp; defend</h4><p>A Generator <kbd>2</kbd> powers nearby Towers <kbd>4</kbd> and Shields <kbd>5</kbd>.</p></div>
+          <div class="howto-step"><span class="num">4</span><h4>🎯 Stun the rival</h4><p>Towers, aircraft <kbd>8</kbd> and your spell <kbd>F</kbd> wear the rival Warden down until it is stunned.</p></div>
+          <div class="howto-step"><span class="num">5</span><h4>🔗 Capture &amp; bind</h4><p>Build an Altar <kbd>6</kbd>, then press <kbd>C</kbd> to capture the stunned Warden. Binding it wins.</p></div>
+        </div>
+
+        <div class="controls-table">
+          <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows — move the camera</div>
+          <div><kbd>Right-drag</kbd> or <kbd>Shift</kbd>+drag — pan · wheel — zoom</div>
+          <div><kbd>Space</kbd> — find your Warden</div>
+          <div><kbd>O</kbd> — campaign map</div>
+          <div><kbd>H</kbd> — tidy view (fold side cards)</div>
+          <div><kbd>?</kbd> — this help · <kbd>Esc</kbd> — close windows</div>
+        </div>
+        <p style="margin:0 0 16px;font-size:var(--fs-sm);color:var(--text-faint);">Tip: hover any button to see what it does. The “Next step” card on the left walks you through your first battle.</p>
+
+        <button class="cta-primary" data-close-help>Got it — let’s play</button>
+      </div>
+    </div>
+
+    <div id="ui-tooltip" role="tooltip"></div>
   </div>
 
   <script type="module" src="./src/main.js"></script>
