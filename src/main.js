@@ -30,6 +30,7 @@ import {
   WARDEN_RANKS,
 } from './world/CampaignWorldMap.js';
 import { BridgeBuildingSystem } from './systems/BridgeBuildingSystem.js';
+import { mountFriendlyHud, tutorialCopy } from './ui/FriendlyHud.js';
 import { AStarPathfinder, NavigationSystem } from './pathfinding/AStarPathfinder.js';
 import {
   ResourceGatheringSystem,
@@ -447,11 +448,12 @@ function mountBrowserUI(session) {
     });
 
     sess.world.on('tutorial:step_completed', (p) => {
-      showBanner(`🎓 Tutorial Complete: ${p.title} (${p.progress.completedCount}/${p.progress.totalSteps})`);
+      const copy = tutorialCopy(p.stepId ? { id: p.stepId, title: p.title } : { title: p.title });
+      showBanner(`✅ Step done: ${copy.title || p.title} (${p.progress.completedCount}/${p.progress.totalSteps})`);
     });
 
     sess.world.on('tutorial:completed', () => {
-      showBanner('🏅 All 5 Squall Onboarding Steps Mastered!');
+      showBanner('🏅 Tutorial complete — you know the basics!');
     });
 
     sess.world.on('spell:cast', (p) => {
@@ -515,6 +517,7 @@ function mountBrowserUI(session) {
     const subEl = document.getElementById('hud-subtitle');
     if (subEl) {
       subEl.textContent = `${activeSession.scenarioSpec.title} • ${activeSession.scenarioSpec.objectiveText}`;
+      subEl.setAttribute('data-tip', `<strong>${activeSession.scenarioSpec.title}</strong> — ${activeSession.scenarioSpec.objectiveText}`);
     }
     const inspEl = document.getElementById('tile-inspector');
     if (inspEl) {
@@ -530,6 +533,8 @@ function mountBrowserUI(session) {
   if (gameFlow) {
     gameFlow.onDeployMission = (scenarioId, deployOpts) => switchScenario(scenarioId, deployOpts);
   }
+  // First-time-player UI layer: tooltips, how-to-play overlay, tool hints (presentation only)
+  const friendlyHud = mountFriendlyHud({ doc: document, win: window, gameFlow });
 
   const titleModal = document.getElementById('title-screen-modal');
   const atlasModal = document.getElementById('squall-atlas-modal');
@@ -574,7 +579,13 @@ function mountBrowserUI(session) {
             !r.unlocked ? 'locked' : '',
             r.completed ? 'completed' : '',
           ].filter(Boolean).join(' ');
-          return `<button class="${cls}" data-atlas-scenario="${r.scenarioId}" style="left:clamp(62px,${(r.mapCoords.x * 100).toFixed(1)}%,calc(100% - 62px));top:clamp(22px,${(r.mapCoords.y * 100).toFixed(1)}%,calc(100% - 22px));">${statusIcon} ${r.name}</button>`;
+          const pre = r.prerequisiteRegionId ? regById.get(r.prerequisiteRegionId) : null;
+          const tipText = r.completed
+            ? `<strong>${r.name}</strong> — completed. Play it again any time.`
+            : (r.unlocked
+              ? `<strong>${r.name}</strong> — ready to play.`
+              : `<strong>${r.name}</strong> — locked. Win ${pre ? pre.name : 'the previous mission'} first (or try it as a practice battle).`);
+          return `<button class="${cls}" data-atlas-scenario="${r.scenarioId}" data-tip="${tipText.replace(/"/g, '&quot;')}" aria-label="${r.name}${r.unlocked ? '' : ' (locked)'}" style="left:clamp(62px,${(r.mapCoords.x * 100).toFixed(1)}%,calc(100% - 62px));top:clamp(22px,${(r.mapCoords.y * 100).toFixed(1)}%,calc(100% - 22px));">${statusIcon} ${r.name}</button>`;
         })
         .join('');
 
@@ -595,12 +606,15 @@ function mountBrowserUI(session) {
     if (objEl && vm.selectedScenario) objEl.textContent = vm.selectedScenario.objectiveText;
     const lockBadge = document.getElementById('atlas-mission-lock-badge');
     if (lockBadge && selReg) {
-      lockBadge.textContent = selReg.completed ? 'COMPLETED' : (selReg.unlocked ? 'UNLOCKED' : 'LOCKED');
-      lockBadge.style.color = selReg.unlocked ? '#34d399' : '#f87171';
+      lockBadge.textContent = selReg.completed ? '✓ Completed' : (selReg.unlocked ? '⚡ Ready' : '🔒 Locked');
+      lockBadge.style.color = selReg.unlocked ? '#6ee7b7' : '#fca5a5';
     }
     const rewEl = document.getElementById('atlas-mission-rewards');
     if (rewEl && selReg) {
-      rewEl.textContent = `Rewards: +${selReg.rewardXp} XP • +${selReg.rewardKnowledgePoints} KP${selReg.rewardRelicId ? ` • Relic: ${selReg.rewardRelicId.replace(/_/g, ' ')}` : ''}`;
+      const relicName = selReg.rewardRelicId
+        ? selReg.rewardRelicId.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+        : '';
+      rewEl.textContent = `🎁 Win to earn: +${selReg.rewardXp} XP · +${selReg.rewardKnowledgePoints} upgrade pts${relicName ? ` · relic “${relicName}”` : ''}`;
     }
 
     const eqCount = document.getElementById('atlas-equipped-count');
@@ -609,14 +623,13 @@ function mountBrowserUI(session) {
     if (relicList) {
       relicList.innerHTML = vm.relics
         .map((rel) => {
-          const btnLabel = !rel.owned ? '🔒 Unowned' : (rel.equipped ? '✓ Equipped' : 'Equip');
-          const border = rel.equipped ? 'border-color:#38bdf8;background:rgba(56,189,248,0.16);' : '';
-          return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:6px;border:1px solid rgba(148,163,184,0.2);${border}">
+          const btnLabel = !rel.owned ? '🔒 Not found yet' : (rel.equipped ? '✓ Equipped' : 'Equip');
+          return `<div class="list-row${rel.equipped ? ' equipped' : ''}">
             <div style="min-width:0;">
-              <div style="font-size:12px;font-weight:700;color:#f8fafc;">${rel.name}</div>
-              <div style="font-size:10px;color:var(--text-dim);">${rel.description}</div>
+              <div class="row-name">${rel.name}</div>
+              <div class="row-desc">${rel.description}</div>
             </div>
-            <button class="hud-btn" data-toggle-relic="${rel.id}" ${!rel.owned ? 'disabled style="opacity:0.45;cursor:not-allowed;"' : ''}>${btnLabel}</button>
+            <button class="hud-btn${rel.equipped ? ' active' : ''}" data-toggle-relic="${rel.id}" ${!rel.owned ? 'disabled' : ''} aria-pressed="${rel.equipped ? 'true' : 'false'}">${btnLabel}</button>
           </div>`;
         })
         .join('');
@@ -633,13 +646,13 @@ function mountBrowserUI(session) {
     if (knList) {
       knList.innerHTML = vm.knowledge
         .map((kn) => {
-          const btnText = kn.unlocked ? '✓ Mastered' : `Unlock (${kn.cost} KP)`;
-          return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:6px;border:1px solid rgba(148,163,184,0.2);">
+          const btnText = kn.unlocked ? '✓ Owned' : `Buy · ${kn.cost} pt${kn.cost === 1 ? '' : 's'}`;
+          return `<div class="list-row${kn.unlocked ? ' equipped' : ''}">
             <div style="min-width:0;">
-              <div style="font-size:12px;font-weight:700;color:#f8fafc;">${kn.name}</div>
-              <div style="font-size:10px;color:var(--text-dim);">${kn.description}</div>
+              <div class="row-name">${kn.name}</div>
+              <div class="row-desc">${kn.description}</div>
             </div>
-            <button class="hud-btn" data-unlock-kn="${kn.id}" ${!kn.canUnlock ? 'disabled style="opacity:0.5;cursor:not-allowed;"' : ''}>${btnText}</button>
+            <button class="hud-btn${kn.canUnlock ? ' accent' : ''}" data-unlock-kn="${kn.id}" ${!kn.canUnlock ? 'disabled' : ''}>${btnText}</button>
           </div>`;
         })
         .join('');
@@ -655,7 +668,16 @@ function mountBrowserUI(session) {
     const bonusEl = document.getElementById('atlas-bonus-summary');
     if (bonusEl && vm.activeBonuses) {
       const b = vm.activeBonuses;
-      bonusEl.textContent = `Active Loadout Bonuses: +${b.startingShardsBonus}💎 Shards • +${b.structureHpBonus} Structure HP • +${b.generatorRadiusBonus} Gen Radius • +${b.unitSpeedBonus} Speed • ${Math.round((1 - b.spellCooldownMultiplier) * 100)}% Faster Spells`;
+      const parts = [];
+      if (b.startingShardsBonus) parts.push(`+${b.startingShardsBonus} starting shards`);
+      if (b.structureHpBonus) parts.push(`+${b.structureHpBonus} building health`);
+      if (b.generatorRadiusBonus) parts.push(`+${b.generatorRadiusBonus} generator range`);
+      if (b.unitSpeedBonus) parts.push(`+${b.unitSpeedBonus} unit speed`);
+      const spellPct = Math.round((1 - b.spellCooldownMultiplier) * 100);
+      if (spellPct) parts.push(`${spellPct}% faster spells`);
+      bonusEl.textContent = parts.length
+        ? `✨ Your bonuses: ${parts.join(' · ')}`
+        : 'Your bonuses: none yet — equip a relic or buy an upgrade.';
     }
   };
 
@@ -676,12 +698,12 @@ function mountBrowserUI(session) {
     const statsEl = document.getElementById('match-result-stats');
     if (statsEl) {
       const cells = [
-        ['Duration', `${s.durationSeconds}s`],
-        ['Shards Harvested', `${s.shardsCollected} 💎`],
-        ['Ending Reserve', `${s.endingShards} 💎`],
-        ['Bridges Spanned', String(s.bridgesBuilt)],
-        ['Structures Standing', String(s.structuresStanding)],
-        ['Altar Bindings', String(s.bindingsCompleted)],
+        ['Time', (() => { const t = Math.max(0, Math.round(Number(s.durationSeconds) || 0)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; })()],
+        ['Shards gathered', `${s.shardsCollected} 💎`],
+        ['Shards left', `${s.endingShards} 💎`],
+        ['Bridges built', String(s.bridgesBuilt)],
+        ['Buildings standing', String(s.structuresStanding)],
+        ['Wardens bound', String(s.bindingsCompleted)],
       ];
       statsEl.innerHTML = cells
         .map(
@@ -696,19 +718,19 @@ function mountBrowserUI(session) {
     const rewardsEl = document.getElementById('match-result-rewards');
     if (rewardsEl) {
       if (isWin) {
-        const relicLine = s.awardedRelic ? `<div>🏺 <strong>Relic Unlocked:</strong> ${s.awardedRelic.name} — ${s.awardedRelic.description}</div>` : '';
+        const relicLine = s.awardedRelic ? `<div>🏺 <strong>New relic found:</strong> ${s.awardedRelic.name} — ${s.awardedRelic.description}</div>` : '';
         rewardsEl.innerHTML = `
-          <div style="color:#fde68a;font-weight:700;margin-bottom:4px;">👑 Warden Rank: ${s.wardenRank.name} (+${s.xpGain} XP • +${s.kpGain} Knowledge Points)</div>
+          <div style="color:#fde68a;font-weight:700;margin-bottom:4px;">👑 Rank: ${s.wardenRank.name} · +${s.xpGain} XP · +${s.kpGain} upgrade points</div>
           ${relicLine}
         `;
       } else {
-        rewardsEl.innerHTML = '<div style="color:var(--text-dim);">Your Warden was bound at a rival Altar. Adjust your Relic loadout in the Squall Atlas or retry this isle!</div>';
+        rewardsEl.innerHTML = '<div style="color:var(--text-dim);">Your Warden was captured and bound at a rival Altar. Tip: build towers and shields around your Warden, then try again — or change relics on the campaign map.</div>';
       }
     }
 
     const nextBtn = document.getElementById('btn-result-next');
     if (nextBtn) {
-      nextBtn.style.display = isWin && s.nextScenarioId ? 'inline-block' : 'none';
+      nextBtn.style.display = isWin && s.nextScenarioId ? 'inline-flex' : 'none';
     }
   };
 
@@ -764,11 +786,11 @@ function mountBrowserUI(session) {
     const anyOpen = gameFlow.drawers.tutorial || gameFlow.drawers.techPanel;
     if (anyOpen) {
       gameFlow.collapseSecondaryDrawers();
-      showBanner('📐 Secondary HUD drawers collapsed for maximum Squall viewport');
+      showBanner('📐 Side cards folded away — press H to bring them back');
     } else {
       gameFlow.toggleDrawer('tutorial', true);
       gameFlow.toggleDrawer('techPanel', true);
-      showBanner('📐 Restored Tutorial & Faction Tech drawers');
+      showBanner('📐 Side cards restored');
     }
   });
 
@@ -805,8 +827,12 @@ function mountBrowserUI(session) {
   // Tool Palette Selection
   const setActiveTool = (toolName) => {
     uiState.activeTool = toolName;
-    const label = document.getElementById('active-tool-label');
-    if (label) label.textContent = toolName.toUpperCase();
+    if (friendlyHud) {
+      friendlyHud.onToolChanged(toolName);
+    } else {
+      const label = document.getElementById('active-tool-label');
+      if (label) label.textContent = toolName.toUpperCase();
+    }
     document.querySelectorAll('#tool-palette .tool-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.tool === toolName);
     });
@@ -888,7 +914,7 @@ function mountBrowserUI(session) {
     const step = activeSession.bridgeSystem.rotateActivePiece(1);
     const deg = activeSession.grid.topology === 'hex-isometric' ? step * 60 : step * 90;
     const lbl = document.getElementById('bridge-rot-label');
-    if (lbl) lbl.textContent = `Rot: ${deg}°`;
+    if (lbl) lbl.textContent = `↻ ${deg}°`;
   });
 
   document.getElementById('btn-reroll-bridge')?.addEventListener('click', () => {
@@ -967,7 +993,7 @@ function mountBrowserUI(session) {
     if (rotLbl && activeSession?.bridgeSystem) {
       const step = activeSession.bridgeSystem.rotationSteps || 0;
       const deg = activeSession.grid.topology === 'hex-isometric' ? step * 60 : step * 90;
-      rotLbl.textContent = `Rot: ${deg}°`;
+      rotLbl.textContent = `↻ ${deg}°`;
     }
     const audioCheck = document.getElementById('steer-audio');
     if (audioCheck) audioCheck.checked = steerConfig.audioEnabled !== false;
@@ -1281,7 +1307,7 @@ function mountBrowserUI(session) {
       const world = activeSession.world;
       const rec = getTileRecord(world, tile.q, tile.r);
       if (!rec) {
-        inspectorEl.textContent = `Sky Void (${tile.q}, ${tile.r}) — Place a bridge segment or use 🗺️ Sculpt Island to paint new terrain.`;
+        inspectorEl.textContent = '☁️ Open sky — place a bridge here to cross the gap.';
       } else if (rec.ventId && world.hasEntity(rec.ventId)) {
         const g = world.getComponent(rec.ventId, 'AetherVent');
         inspectorEl.textContent = `💎 Aether Vent (${tile.q}, ${tile.r}) — ${Math.floor(g.crystals)} / ${g.maxCrystals} crystals.`;
@@ -1442,7 +1468,7 @@ function mountBrowserUI(session) {
       const step = activeSession.bridgeSystem.rotateActivePiece(1);
       const deg = activeSession.grid.topology === 'hex-isometric' ? step * 60 : step * 90;
       const lbl = document.getElementById('bridge-rot-label');
-      if (lbl) lbl.textContent = `Rot: ${deg}°`;
+      if (lbl) lbl.textContent = `↻ ${deg}°`;
     } else if (e.key === 'Tab') {
       e.preventDefault();
       activeSession.bridgeSystem.cycleQueue();
@@ -1484,7 +1510,7 @@ function mountBrowserUI(session) {
       gameFlow.isSimulationPaused() &&
       ((gameFlow.screen === 'title' && titleModal && !titleModal.classList.contains('hidden')) ||
         (gameFlow.screen === 'atlas' && atlasModal && !atlasModal.classList.contains('hidden')))
-    );
+    ) || Boolean(friendlyHud && friendlyHud.isHelpOpen());
     const tickStart = performance.now();
     if (!modalBlockingSim) {
       const hitStop = activeSession.combatSystem
@@ -1508,7 +1534,8 @@ function mountBrowserUI(session) {
 
     // Update top HUD metrics
     const crystalsEl = document.getElementById('hud-crystals');
-    if (crystalsEl) crystalsEl.textContent = String(getAetherShards(world, 'player'));
+    const playerShards = getAetherShards(world, 'player');
+    if (crystalsEl) crystalsEl.textContent = String(playerShards);
     const musicStateEl = document.getElementById('hud-music-state');
     if (musicStateEl && activeSession.musicSystem) {
       musicStateEl.textContent = activeSession.musicSystem.currentState.toUpperCase();
@@ -1524,7 +1551,7 @@ function mountBrowserUI(session) {
     const aerialBtn = document.getElementById('btn-spawn-aerial') || document.querySelector('[data-tool="aerial"]');
     if (aerialBtn) {
       const aSpec = resolveAerialUnitSpec(steerConfig.defaultFaction);
-      const labelText = `🦅 [8] ${aSpec.name}`;
+      const labelText = `🦅 ${aSpec.name}`;
       const costSpan = aerialBtn.querySelector('.tool-cost');
       const labelSpan = aerialBtn.querySelector('span:first-child');
       if (costSpan && labelSpan && labelSpan !== costSpan) {
@@ -1542,8 +1569,8 @@ function mountBrowserUI(session) {
         const spec = ASPECT_SPELL_CATALOG[spellId];
         const cd = aspectSpellSystem.getCooldownRemaining('player', spellId);
         const labelText = cd > 0
-          ? `⚡ Cast Aspect Spell [F] (${Math.ceil(cd)}s)`
-          : '⚡ Cast Aspect Spell [F]';
+          ? `✨ Spell · ${Math.ceil(cd)}s`
+          : '✨ Spell';
         const costSpan = spellBtn.querySelector('.tool-cost');
         const labelSpan = spellBtn.querySelector('span:first-child');
         if (costSpan && labelSpan && labelSpan !== costSpan) {
@@ -1554,6 +1581,8 @@ function mountBrowserUI(session) {
         }
       }
     }
+
+    if (friendlyHud) friendlyHud.updateAffordability(playerShards);
 
     if (multiplayerAdapter) {
       const roomPill = document.getElementById('room-sync-pill');
@@ -1604,32 +1633,29 @@ function mountBrowserUI(session) {
       const tutBadge = document.getElementById('tutorial-progress-badge');
       if (tutBadge) {
         tutBadge.textContent = tut.allCompleted
-          ? '🏅 5/5 COMPLETE'
-          : `🎓 STEP ${tut.completedCount + 1}/${tut.totalSteps}`;
+          ? '🏅 All done'
+          : `${tut.completedCount} of ${tut.totalSteps} done`;
       }
       const tutTitle = document.getElementById('tutorial-step-title');
       if (tutTitle && tut.currentStep) {
         tutTitle.textContent = tut.allCompleted
-          ? 'All Onboarding Objectives Complete!'
-          : tut.currentStep.title;
+          ? 'You know the basics!'
+          : tutorialCopy(tut.currentStep).title;
       }
       const tutInst = document.getElementById('tutorial-step-instruction');
       if (tutInst && tut.currentStep) {
         tutInst.textContent = tut.allCompleted
-          ? 'Conquer all 3 Squall Campaign Scenarios or challenge Aggressive AI!'
-          : tut.currentStep.instruction;
+          ? 'Now stun the rival Warden, capture it (C) and bind it at your Altar. Open the campaign map (O) for more missions.'
+          : tutorialCopy(tut.currentStep).instruction;
       }
       const tutPills = document.getElementById('tutorial-step-pills');
       if (tutPills) {
         tutPills.innerHTML = tut.steps
           .map((s) => {
-            const mark = s.completed ? '✓' : s.order;
-            const style = s.completed
-              ? 'background:rgba(16,185,129,0.22);color:#34d399;border:1px solid rgba(52,211,153,0.45);'
-              : (tut.currentStep && tut.currentStep.id === s.id
-                ? 'background:rgba(245,158,11,0.22);color:#fbbf24;border:1px solid rgba(245,158,11,0.5);'
-                : 'background:rgba(30,41,59,0.6);color:#94a3b8;border:1px solid rgba(148,163,184,0.25);');
-            return `<span style="padding:1px 6px;border-radius:4px;font-size:11px;font-weight:600;${style}" title="${s.title}">[${mark}] ${s.shortLabel.replace(/^\d+\.\s*/, '')}</span>`;
+            const isCurrent = tut.currentStep && tut.currentStep.id === s.id;
+            const state = s.completed ? 'done' : (isCurrent ? 'current' : 'todo');
+            const mark = s.completed ? '✓' : (isCurrent ? '▶' : '○');
+            return `<span class="tut-pill ${state}" title="${tutorialCopy(s).title}">${mark}<span class="tp-text"> ${tutorialCopy(s).short}</span></span>`;
           })
           .join('');
       }
