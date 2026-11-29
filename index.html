@@ -88,7 +88,10 @@
       border: 1px solid rgba(148, 163, 184, 0.45); border-bottom-width: 2px;
       border-radius: 5px; white-space: nowrap;
     }
-    @media (pointer: coarse) { .tool-btn kbd, .hud-btn kbd { display: none; } }
+    @media (pointer: coarse) {
+      .tool-btn kbd, .hud-btn kbd { display: none; }
+      .controls-table, .howto-tip { display: none; }
+    }
 
     button { font-family: inherit; }
     button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible {
@@ -926,7 +929,7 @@
           <div><kbd>H</kbd> — tidy view (fold side cards)</div>
           <div><kbd>?</kbd> — this help · <kbd>Esc</kbd> — close windows</div>
         </div>
-        <p style="margin:0 0 16px;font-size:var(--fs-sm);color:var(--text-faint);">Tip: hover any button to see what it does. The “Next step” card on the left walks you through your first battle.</p>
+        <p class="howto-tip" style="margin:0 0 16px;font-size:var(--fs-sm);color:var(--text-faint);">Tip: hover any button to see what it does. The “Next step” card on the left walks you through your first battle.</p>
 
         <button class="cta-primary" data-close-help>Got it — let’s play</button>
       </div>

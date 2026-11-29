@@ -143,8 +143,10 @@ export function mountFriendlyHud({ doc, win, gameFlow }) {
     if (!howto) return;
     hideTip();
     howto.classList.remove('hidden');
+    const shell = howto.querySelector('.modal-shell');
+    if (shell) shell.scrollTop = 0;
     const btn = howto.querySelector('[data-close-help]');
-    if (btn) btn.focus();
+    if (btn) btn.focus({ preventScroll: true });
   };
   const closeHelp = () => {
     if (!howto) return;
